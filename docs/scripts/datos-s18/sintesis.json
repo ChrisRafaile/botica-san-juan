@@ -1,0 +1,190 @@
+{
+  "aplicar": 21,
+  "nota": "Con las 21 primeras operaciones el informe queda en 83 páginas (medido con Word el 2026-11-28). Las 25 dan 81: demasiado cerca del mínimo de 80.",
+  "operaciones": [
+    {
+      "op": "resumir",
+      "desde": "[1274]",
+      "hasta": "[1287]",
+      "texto": "Las capturas de operación vigentes en producción (v0.9.0) se presentan en el capítulo XXVI (puntos 28 a 33). El resto del archivo histórico de capturas (cobro con vuelto, conteo por ciclos, tablero y módulo SUNAT en modo simulado) se conserva en docs/evidencias/ del repositorio.",
+      "paginas": 2.5,
+      "motivo": "Sintetizar Anexo D (4 capturas previas) cuyo contenido ya está cubierto en el capítulo XXVI"
+    },
+    {
+      "op": "resumir",
+      "desde": "[1260]",
+      "hasta": "[1272]",
+      "texto": "Las salidas de consola que respaldan las migraciones en Neon, el recuento de 884 productos sin usuarios reales, las cinco suites de reglas de negocio y la medición de contraste WCAG AA (0,015 CLS y 21:1) se conservan reproducibles en docs/evidencias/ y se resumen en las secciones XIII, XVI, XVII y XXVI.",
+      "paginas": 1.0,
+      "motivo": "Sintetizar Anexo C eliminando 4 capturas de consola repetidas en capítulos XIII, XVI y XVII"
+    },
+    {
+      "op": "quitar",
+      "desde": "[1230]",
+      "hasta": "[1237]",
+      "paginas": 2.0,
+      "motivo": "Reducir Anexo A conservando 4 capturas representativas del sistema legacy (A.1 a A.4) y quitando A.5 a A.8"
+    },
+    {
+      "op": "resumir",
+      "desde": "[258]",
+      "hasta": "[293]",
+      "texto": "Las doce historias de usuario priorizadas (Tabla 10) y su asignación por Sprint en el Product Backlog (Tabla 11) cuentan con criterios de aceptación verificables en el tablero GitHub Projects del repositorio y se trazan directamente a los casos de prueba de la sección XVI.",
+      "paginas": 3.5,
+      "motivo": "Reemplazar las 12 fichas repetitivas de historias de usuario (3.2) por resumen, manteniendo Tablas 10 y 11"
+    },
+    {
+      "op": "quitar",
+      "desde": "[660]",
+      "hasta": "[669]",
+      "paginas": 2.0,
+      "motivo": "Quitar capturas de consola Figuras 35 a 39 cuyos datos ya están completos en las Tablas 48 y 49"
+    },
+    {
+      "op": "quitar",
+      "desde": "[675]",
+      "hasta": "[680]",
+      "paginas": 1.5,
+      "motivo": "Quitar capturas de consola Figuras 40 a 42 cuyos resultados ya están completos en la Tabla 50"
+    },
+    {
+      "op": "resumir",
+      "desde": "[802]",
+      "hasta": "[809]",
+      "texto": "Las evidencias técnicas del desarrollo (E1–E13: repositorio, PR #13, migraciones en producción, catálogo de 884 productos, suite de 743 pruebas, 5 suites de negocio, capturas de interfaz y smoke test en nube) se encuentran indexadas con sus comandos reproducibles en docs/EVIDENCIAS-APF2.md y distribuidas en los capítulos XIII, XVI, XVII, XXIV, XXVI y anexos.",
+      "paginas": 1.5,
+      "motivo": "Sintetizar capítulo XIX eliminando la tabla y párrafos que duplican evidencias de otros capítulos"
+    },
+    {
+      "op": "quitar",
+      "desde": "[446]",
+      "hasta": "[450]",
+      "paginas": 0.7,
+      "motivo": "Quitar Figuras 15 y 16 de Sistema Construido; se conservan vistas clave (17, 18, 20, 23) y las finales en XXVI"
+    },
+    {
+      "op": "quitar",
+      "desde": "[454]",
+      "hasta": "[455]",
+      "paginas": 0.4,
+      "motivo": "Quitar Figura 19 (inventario) de IX; cubierta en XXVI con alertas FEFO"
+    },
+    {
+      "op": "quitar",
+      "desde": "[458]",
+      "hasta": "[461]",
+      "paginas": 0.7,
+      "motivo": "Quitar Figuras 21 y 22 de IX; se conservan vistas principales y Tabla 25"
+    },
+    {
+      "op": "resumir",
+      "desde": "[471]",
+      "hasta": "[494]",
+      "texto": "Siguiendo el PMBOK (2021), cada riesgo se formula con causa, evento incierto y consecuencia, distinguiéndose de un problema ya ocurrido. Se aplicó una escala de probabilidad e impacto de 1 a 3 (nivel resultante de 1 a 9) y estrategias de mitigación y aceptación sobre las categorías de proyecto, técnico, seguridad, organizacional y operación, detalladas en el registro de la sección 10.6.",
+      "paginas": 1.0,
+      "motivo": "Sintetizar el marco teórico general de riesgos (10.1 a 10.4); se conservan 10.5 (escala de valoración, necesaria para leer la matriz), el registro y el mapa de calor."
+    },
+    {
+      "op": "quitar",
+      "desde": "[736]",
+      "hasta": "[737]",
+      "paginas": 0.5,
+      "motivo": "Quitar Figura 45 (historial de despliegues en Vercel) duplicada con Figura 66 en XXIV"
+    },
+    {
+      "op": "quitar",
+      "desde": "[763]",
+      "hasta": "[768]",
+      "paginas": 1.0,
+      "motivo": "Quitar Figuras 48 y 49 en XVII cuyos resultados (884 productos y desglose IGV) ya están en el texto y en XIV"
+    },
+    {
+      "op": "resumir",
+      "desde": "[770]",
+      "hasta": "[775]",
+      "texto": "Entre el 5 y el 7 de octubre un desfase entre PHP 8.4 en local y PHP 8.3 en la imagen base impidió actualizar producción mientras /api/salud seguía devolviendo 200. Se corrigió actualizando el contenedor a PHP 8.4 y fijando config.platform.php, incorporando la verificación de endpoints específicos tras cada despliegue (49 migraciones aplicadas en ese corte).",
+      "paginas": 1.0,
+      "motivo": "Sintetizar 17.6 y quitar Figura 50 redundante con la explicación técnica y con INC-01"
+    },
+    {
+      "op": "quitar",
+      "desde": "[379]",
+      "hasta": "[380]",
+      "paginas": 0.4,
+      "motivo": "Quitar Figura 5 (historial de commits) en VI; el repositorio ya se evidencia en Figura 4"
+    },
+    {
+      "op": "quitar",
+      "desde": "[383]",
+      "hasta": "[384]",
+      "paginas": 0.4,
+      "motivo": "Quitar Figura 6 (ramas) en VI; el esquema de ramas se describe en Tabla 20"
+    },
+    {
+      "op": "quitar",
+      "desde": "[394]",
+      "hasta": "[395]",
+      "paginas": 0.4,
+      "motivo": "Quitar Figura 8 (issues) en VI; el tablero Scrum ya se muestra en Figura 7"
+    },
+    {
+      "op": "quitar",
+      "desde": "[851]",
+      "hasta": "[852]",
+      "paginas": 0.4,
+      "motivo": "Quitar Figura 60 (ficha SOL-004 en tablero); el caso completo figura en Tabla 68"
+    },
+    {
+      "op": "resumir",
+      "desde": "[865]",
+      "hasta": "[873]",
+      "texto": "La solicitud SOL-004 recorrió los siete pasos del ciclo (Tabla 65): registrada en la issue #17, clasificada como acceso, validada y denegada por el propietario por mínimo privilegio, con verificación automática mediante respuestas 401/403 y cierre documentado como «not planned».",
+      "paginas": 0.8,
+      "motivo": "Sintetizar los 7 párrafos repetitivos de SOL-004 y quitar Figura 61"
+    },
+    {
+      "op": "quitar",
+      "desde": "[917]",
+      "hasta": "[918]",
+      "paginas": 0.4,
+      "motivo": "Quitar Figura 64 (historial de fallos CI); las cifras (71 ejecuciones, 44 detenidas) quedan en el texto"
+    },
+    {
+      "op": "resumir",
+      "desde": "[934]",
+      "hasta": "[939]",
+      "texto": "Los cinco cambios ejecutados (CAM-001 a CAM-005) recorrieron el ciclo completo de prueba y plan de vuelta atrás, quedando trazados en las Tablas 72 y 75; a partir de CAM-005 todo cambio ingresa por rama, Pull Request y pipeline en verde.",
+      "paginas": 0.8,
+      "motivo": "Sintetizar Tabla 77 (22.9) que repite información de las Tablas 72 y 75"
+    },
+    {
+      "op": "quitar",
+      "desde": "[824]",
+      "hasta": "[825]",
+      "paginas": 0.4,
+      "motivo": "Quitar Figura 53 en 20.3 conservando Figuras 54, 57 y 58 de comparación antes/después"
+    },
+    {
+      "op": "quitar",
+      "desde": "[828]",
+      "hasta": "[831]",
+      "paginas": 0.8,
+      "motivo": "Quitar Figuras 55 y 56 en 20.3 conservando las capturas más representativas (54, 57, 58)"
+    },
+    {
+      "op": "quitar",
+      "desde": "[967]",
+      "hasta": "[970]",
+      "paginas": 0.8,
+      "motivo": "Quitar Figuras 66 y 67 en XXIV; el despliegue en Vercel y /api/salud ya se evidencian en XVII y XXVI"
+    },
+    {
+      "op": "resumir",
+      "desde": "[698]",
+      "hasta": "[706]",
+      "texto": "Se verificó mediante pos:venta-demostracion el despacho FEFO sobre lotes reales (pedido 186, descuento exacto en pedido_detalle_lotes y movimientos_stock) y la atomicidad transaccional (RNF06) revirtiendo operaciones fallidas sin filas huérfanas. Asimismo, la corrección del esqueleto de carga redujo el salto de maquetación (CLS) del catálogo de 0,44382 a 0,01524 (96,6 % de mejora).",
+      "paginas": 0.9,
+      "motivo": "Sintetizar 16.8 a 16.10 manteniendo los datos verificados de FEFO, RNF06 y CLS"
+    }
+  ]
+}

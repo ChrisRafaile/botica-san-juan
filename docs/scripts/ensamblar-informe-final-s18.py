@@ -42,9 +42,20 @@ INFORME = RAIZ / 'docs/entregables/INFORME-FINAL-S18.md'
 RUC = re.compile(r'\b[12]0\d{9}\b')
 
 SALIDA_DEFECTO = RAIZ / 'docs/entregables/PROYECTO-FINAL-S18-Botica-San-Juan-ChristopherRafaile.docx'
-MODO_ACTUALIZAR = len(sys.argv) == 1
+DATOS = RAIZ / 'docs/scripts/datos-s18'
+ARGS = sys.argv[1:]
+# --desde BASE: igual que sin argumentos, pero leyendo una copia fija del informe.
+# Así se puede repetir el ensamblado sin que cada pasada recorte lo ya recortado.
+# --prioridad N aplica solo las N primeras operaciones de sintesis.json.
+PRIORIDAD = None
+if '--prioridad' in ARGS:
+    k = ARGS.index('--prioridad')
+    PRIORIDAD = int(ARGS[k + 1])
+    del ARGS[k:k + 2]
+MODO_ACTUALIZAR = not ARGS or ARGS[0] == '--desde'
 if MODO_ACTUALIZAR:
-    origen = salida = SALIDA_DEFECTO
+    origen = Path(ARGS[1]) if ARGS else SALIDA_DEFECTO
+    salida = SALIDA_DEFECTO
 else:
     origen, salida = Path(sys.argv[1]), Path(sys.argv[2])
     if origen.resolve() == salida.resolve():
@@ -53,6 +64,20 @@ else:
 d = docx.Document(str(origen))
 B = list(d.element.body)  # indices del documento ORIGINAL
 T = [e for e in B if e.tag == qn('w:tbl')]
+
+
+def _numero_rotulo(e):
+    """('T'|'F', n) si el elemento es un rótulo «Tabla n» o un pie «Figura n. …»."""
+    if e.tag != qn('w:p'):
+        return None
+    t = Paragraph(e, d._body).text.strip()
+    m = re.fullmatch(r'Tabla (\d+)', t) or re.match(r'Figura (\d+)\. ', t)
+    return (('T' if t.startswith('Tabla') else 'F'), int(m[1])) if m else None
+
+
+# Número de cada rótulo en el documento de partida: al quitar tablas o figuras,
+# las citas del texto se renumeran con esta tabla de equivalencias.
+ROTULO_ORIGINAL = {e: n for e in B if (n := _numero_rotulo(e))}
 
 
 def par(i: int) -> Paragraph:
@@ -399,6 +424,54 @@ if not MODO_ACTUALIZAR:
     poner(1129, 'XXVII.', 'XXVIII. REFERENCIAS')
     cur = Cursor(B[1118])
 else:
+    import json
+
+    def _titulo(i):
+        return Paragraph(B[i], d._body).text.strip() if B[i].tag == qn('w:p') else ''
+
+    _xxvi = next(i for i in range(len(B)) if _titulo(i) == 'XXVI. OPERACIÓN DEL SISTEMA')
+    _xxvii = next(i for i in range(len(B)) if _titulo(i) == 'XXVII. CONCLUSIONES')
+
+    # ---------------------------------------- síntesis (datos-s18/sintesis.json)
+    # Rangos [desde, hasta] de índices del documento de partida, en orden de prioridad.
+    SINTESIS = json.loads((DATOS / 'sintesis.json').read_text(encoding='utf8')) if (DATOS / 'sintesis.json').exists() else []
+    if isinstance(SINTESIS, dict):  # {"aplicar": N, "operaciones": [...]}: N es el corte medido
+        PRIORIDAD = SINTESIS['aplicar'] if PRIORIDAD is None else PRIORIDAD
+        SINTESIS = SINTESIS['operaciones']
+    if PRIORIDAD is not None:
+        SINTESIS = SINTESIS[:PRIORIDAD]
+    _indice = lambda v: int(str(v).strip('[]'))
+    for op in SINTESIS:
+        a, b = _indice(op['desde']), _indice(op['hasta'])
+        assert a <= b and not (a <= _xxvii and b >= _xxvi), f'rango fuera de lo heredado: {op}'
+        assert all(B[i].tag != qn('w:p') or Paragraph(B[i], d._body).style.name != 'Heading 1' for i in range(a, b + 1)), f'el rango quita un capítulo: {op}'
+        vivos = [i for i in range(a, b + 1) if B[i].getparent() is not None]
+        if op['op'] == 'resumir':
+            destino = next((i for i in vivos if B[i].tag == qn('w:p') and Paragraph(B[i], d._body).style.name == 'Normal'
+                            and not _numero_rotulo(B[i]) and not B[i].findall('.//' + qn('a:blip'))), None)
+            assert destino is not None, f'resumir sin párrafo normal en el rango: {op}'
+            escribe(Paragraph(B[destino], d._body), op['texto'])
+            vivos.remove(destino)
+        else:
+            assert op['op'] == 'quitar', op
+        for i in vivos:
+            B[i].getparent().remove(B[i])
+
+    # ---------------------------------- coherencia (datos-s18/coherencia.json)
+    COHERENCIA = json.loads((DATOS / 'coherencia.json').read_text(encoding='utf8')) if (DATOS / 'coherencia.json').exists() else []
+    SIN_APLICAR = []
+    _parrafos = [p for p in d.paragraphs if not (p.style.name or '').lower().startswith('toc')]
+    _parrafos += [q for t in d.tables for r in t.rows for c in r.cells for q in c.paragraphs]
+    for regla in COHERENCIA:
+        hechos = 0
+        for q in _parrafos:
+            # "exacto": la celda o el párrafo entero (una «Figura 5» suelta sin tocar «Figura 54»).
+            if (q.text.strip() == regla['buscar']) if regla.get('exacto') else (regla['buscar'] in q.text):
+                fijar(q, q.text.replace(regla['buscar'], regla['reemplazar']))
+                hechos += 1
+        if not hechos:
+            SIN_APLICAR.append(regla['buscar'][:70])
+
     # En modo actualizar, actualizamos las cifras de I-XXV y Anexos y regeneramos XXVI
     REEMPLAZOS = [
         ('v0.8.0', 'v0.9.0'),
@@ -449,12 +522,24 @@ else:
         'fig': copy.deepcopy(next(el for el in B[i_xxvi:i_xxvii] if el.tag == qn('w:p') and re.match(r'Figura \d+\. ', Paragraph(el, d._body).text.strip()))),
     }
     for el in B[i_xxvi:i_xxvii]:
-        el.getparent().remove(el)
+        if el.getparent() is not None:
+            el.getparent().remove(el)
     cur = Cursor(B[i_xxvii])
     cur.h1 = lambda t: cur.clon(PROTO['h1'], t)
     cur.h2 = lambda t: cur.clon(PROTO['h2'], t)
     cur.h3 = lambda t: cur.clon(PROTO['h3'], t)
     cur.normal = lambda t: cur.clon(PROTO['normal'], t)
+
+    def _vineta_upd(t):
+        # Cursor.vineta clona B[852], que solo es un párrafo normal en el APF3: aquí
+        # sería un pie de figura (centrado y en cursiva).
+        p = cur.clon(PROTO['normal'], '• ' + t)
+        p.paragraph_format.left_indent = Cm(0.8)
+        p.paragraph_format.first_line_indent = Cm(-0.4)
+        p.alignment = WD_ALIGN_PARAGRAPH.LEFT
+        return p
+
+    cur.vineta = _vineta_upd
 
     def _tabla_upd(titulo, filas, anchos):
         cur.clon(PROTO['tbl_lbl'], 'Tabla 0')
@@ -485,12 +570,11 @@ cur.normal('Este capítulo cubre los puntos 28 a 34 de la rúbrica. El sistema e
 
 md = INFORME.read_text(encoding='utf8')
 md = md[md.index('## 28.'):]
-# La 33.5 repite las figuras que aqui se insertan una a una, y la 33.4 es
-# anterior a la prueba real de correo: la sustituye correos().
-md = re.sub(r'### 33\.4\..*?(?=\n## 34)', '@@CORREOS@@\n', md, flags=re.S)
-md = md.replace('ver 29.4', 'ver 26.2.4').replace('en las secciones **29**, **32**, **33** y **34**', 'en los apartados 26.2, 26.5, 26.6 y 26.7')
-# La tabla del punto 28 es la Tabla 64: no se repite.
-md = re.sub(r'La \*\*Tabla 64\*\* de.*?(?=\n> \*\*Nota)', 'Las cuatro observaciones abiertas del APF3 (O-B1 a O-B4) se cierran en la Tabla 64, apartado 20.2. Además se unificó el estado del documento a proyecto finalizado en v0.9.0 y se compactaron las fichas de solicitudes y los expedientes de cambio.\n', md, flags=re.S)
+# Los puntos 28-34 son los apartados 26.1-26.7 del informe: las citas «ver 32.3»
+# del Markdown se traducen a la numeración del documento.
+md = re.sub(r'\b(apartados?|ver|véase|secci[oó]n(?:es)?)(\s+)(\*\*)?(2[89]|3[0-4])(?:\.(\d+))?\b',
+            lambda m: f'{m[1]}{m[2]}{m[3] or ""}26.{int(m[4]) - 27}' + (f'.{m[5]}' if m[5] else ''), md)
+CON_MARCAS = '@@FIGURA:' in md  # el Markdown coloca él mismo sus figuras
 lineas, i, dg, seccion, sub = md.split('\n'), 0, 0, '', ''
 
 FIGURAS = {
@@ -523,8 +607,17 @@ def limpia(t: str) -> str:
 
 
 def cierra_seccion() -> None:
+    if CON_MARCAS:
+        return
     for png, pie in FIGURAS.get(seccion, []):
         cur.figura(EVID / png, pie)
+
+
+def marca_figura(linea: str) -> None:
+    """@@FIGURA:a.png,b.png|Pie.@@ → la primera imagen que exista en EVID."""
+    archivos, pie = linea.strip()[len('@@FIGURA:'):-2].split('|', 1)
+    candidatos = [EVID / a.strip() for a in archivos.split(',') if a.strip()]
+    cur.figura(next((c for c in candidatos if c.exists()), candidatos[0]), limpia(pie))
 
 
 def correos() -> None:
@@ -553,6 +646,8 @@ while i < len(lineas):
     elif l.startswith('###'):
         sub = re.sub(r'^\d\d\.\d\. ', '', limpia(l.lstrip('# '))).replace('`', '')
         cur.h3(re.sub(r'^(\d\d)\.(\d)\.', lambda m: f'26.{int(m[1]) - 27}.{m[2]}.', limpia(l.lstrip('# '))))
+    elif l.startswith('@@FIGURA:'):
+        marca_figura(l)
     elif l.startswith('@@CORREOS@@'):
         correos()
     elif l.startswith('```mermaid'):
@@ -569,7 +664,11 @@ while i < len(lineas):
                 filas.append(c)
             i += 1
         i -= 1
-        largo = [max(18, min(40, max(len(f[k]) for f in filas))) for k in range(len(filas[0]))]
+        # Peso de cada columna por su texto más largo, pero nunca más estrecha que su
+        # palabra más larga: si no, «Preventivo» se parte en «Preventiv / o».
+        largo = [max(18, min(40, max(len(f[k]) for f in filas)),
+                     int(1.9 * min(14, max((len(w) for f in filas for w in f[k].split()), default=0))))
+                 for k in range(len(filas[0]))]
         cur.tabla(sub or TITULOS[seccion], filas, [9070 * x // sum(largo) for x in largo])
     elif l.startswith('!['):
         pass  # las figuras se insertan al cerrar cada seccion
@@ -714,6 +813,48 @@ for e in list(d.element.body):
         if not p.text.strip().startswith(f'Figura {nf}.'):
             fijar(p, re.sub(r'^\s*Figura \d+', f'Figura {nf}', p.text))
 
+# Citas «Tabla 25», «Figuras 23 y 43» del texto heredado: del número de partida al
+# nuevo. El capítulo XXVI se escribe ya con la numeración final (o cita el APF3), así
+# que no se toca. Una cita a algo retirado se informa para corregirla en coherencia.json.
+EQUIV = {'T': {}, 'F': {}}
+for e, (k, viejo) in ROTULO_ORIGINAL.items():
+    if e.getparent() is not None and (nuevo := _numero_rotulo(e)) and nuevo[0] == k:
+        EQUIV[k][viejo] = nuevo[1]
+RETIRADOS = {k: {v for (kk, v) in ROTULO_ORIGINAL.values() if kk == k} - set(EQUIV[k]) for k in 'TF'}
+CITAS_ROTAS = []
+if any(EQUIV[k].get(v, v) != v for k in 'TF' for v in EQUIV[k]) or any(RETIRADOS.values()):
+    # «Tablas 33 y 34 del APF1» cita la numeración de otro documento: no se toca.
+    CITA = re.compile(r'\b(Tablas?|Figuras?)(\s+)(\d+(?:\s*(?:,|y|a|–|-)\s*\d+)*)(?![\d.,]*\d)(?!\s+del\s+(?:informe\s+)?APF)')
+
+    def _renumera(m):
+        k = m[1][0]
+
+        def num(x):
+            v = int(x[0])
+            if v in RETIRADOS[k]:
+                CITAS_ROTAS.append(f'{m[1]} {v}')
+            return str(EQUIV[k].get(v, v))
+        return m[1] + m[2] + re.sub(r'\d+', num, m[3])
+
+    cuerpo = list(d.element.body)
+    i26 = next(i for i, e in enumerate(cuerpo) if e.tag == qn('w:p') and Paragraph(e, d._body).text.strip() == 'XXVI. OPERACIÓN DEL SISTEMA')
+    i27 = next(i for i, e in enumerate(cuerpo) if e.tag == qn('w:p') and Paragraph(e, d._body).text.strip() == 'XXVII. CONCLUSIONES')
+    for n_e, e in enumerate(cuerpo):
+        if i26 <= n_e < i27:
+            continue
+        ps = [Paragraph(e, d._body)] if e.tag == qn('w:p') else [q for r in Table(e, d._body).rows for c in r.cells for q in c.paragraphs] if e.tag == qn('w:tbl') else []
+        for q in ps:
+            rot = _numero_rotulo(q._p)
+            if (q.style.name or '').lower().startswith('toc') or (rot and rot[0] == 'T'):
+                continue
+            if rot:  # pie de figura: solo las citas que siguen a su propio «Figura n.»
+                cabeza, resto = re.match(r'(\s*Figura \d+\.)(.*)', q.text, re.S).groups()
+                nuevo_t = cabeza + CITA.sub(_renumera, resto)
+            else:
+                nuevo_t = CITA.sub(_renumera, q.text)
+            if nuevo_t != q.text:
+                fijar(q, nuevo_t)
+
 # Las imagenes añadidas reciben de python-docx un id que puede repetirse, y Word
 # da por dañado un documento con dos docPr iguales.
 for n, e in enumerate(d.element.body.iter(qn('wp:docPr')), 1):
@@ -739,3 +880,6 @@ for rid, rel in list(d.part.rels.items()):
 
 d.save(str(salida))
 print(f'{salida.name}: {nt} tablas, {nf} figuras; capturas pendientes: {FALTAN or "ninguna"}')
+if MODO_ACTUALIZAR:
+    print(f'síntesis: {len(SINTESIS)} operaciones · coherencia sin aplicar: {SIN_APLICAR or "ninguna"}')
+print(f'citas a tablas o figuras retiradas: {sorted(set(CITAS_ROTAS)) or "ninguna"}')
