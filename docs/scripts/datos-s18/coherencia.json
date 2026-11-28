@@ -1,0 +1,113 @@
+[
+  {
+    "buscar": "Eloquent ORM, 49 migraciones versionadas y PostgreSQL 16",
+    "reemplazar": "Eloquent ORM, 62 migraciones versionadas y PostgreSQL 16",
+    "motivo": "Actualizar el conteo de migraciones en Tabla 21 al cierre v0.9.0"
+  },
+  {
+    "buscar": "Al cierre de esta entrega no se había recibido retroalimentación formal sobre el APF1.",
+    "reemplazar": "Al cierre del APF2 no se había recibido retroalimentación formal sobre el APF1.",
+    "motivo": "Ubicar temporalmente la frase en el hito APF2 dentro de la sección XII"
+  },
+  {
+    "buscar": "49 migraciones en el repositorio; cada cambio de tabla es un archivo con su fecha y su reversión.",
+    "reemplazar": "62 migraciones en el repositorio al cierre v0.9.0; cada cambio de tabla es un archivo con su fecha y su reversión.",
+    "motivo": "Actualizar el conteo de migraciones en Tabla 41 al cierre v0.9.0"
+  },
+  {
+    "buscar": "Dos endpoints se incorporaron en este avance y conviene explicarlos porque sostienen el flujo de compra.",
+    "reemplazar": "Dos endpoints se incorporaron en el APF2 y conviene explicarlos porque sostienen el flujo de compra.",
+    "motivo": "Evitar ambigüedad temporal de 'este avance' en la sección XIV"
+  },
+  {
+    "buscar": "Controles de integridad añadidos en este avance",
+    "reemplazar": "Controles de integridad añadidos en el APF2",
+    "motivo": "Evitar ambigüedad temporal de 'este avance' en Tabla 46"
+  },
+  {
+    "buscar": "El segundo son 500 pruebas automatizadas que protegen contra regresiones.",
+    "reemplazar": "El segundo son 526 pruebas automatizadas de backend y 217 de frontend (743 en total) que protegen contra regresiones.",
+    "motivo": "Alinear el conteo de pruebas de la sección 16.1 con el corte v0.9.0"
+  },
+  {
+    "buscar": "La suite reúne hoy 198 casos con 603 aserciones y corre sobre PostgreSQL, el mismo motor que producción.",
+    "reemplazar": "La suite del servidor reúne 526 pruebas con 1 764 aserciones (v0.9.0) y corre sobre PostgreSQL 16, el mismo motor que producción.",
+    "motivo": "Corregir cifra obsoleta (198 casos) en 16.10 para coherencia con 16.7 y v0.9.0"
+  },
+  {
+    "buscar": "y cerrar las observaciones que permanecen abiertas, empezando por las figuras que muestran cifras ya superadas.",
+    "reemplazar": "y mantener actualizadas las figuras ante cada nuevo corte, como se ejecutó en el cierre v0.9.0.",
+    "motivo": "Eliminar contradicción temporal en 25.3 dado que O-B1 a O-B4 ya fueron cerradas"
+  },
+  {
+    "buscar": "ANEXO B. EVIDENCIA DEL CÓDIGO FUENTE DEL SISTEMA EN CONSTRUCCIÓN",
+    "reemplazar": "ANEXO B. EVIDENCIA DEL CÓDIGO FUENTE DEL SISTEMA",
+    "motivo": "El sistema está finalizado en v0.9.0, ya no en construcción"
+  },
+  {
+    "buscar": "El primer caso se presenta en el formato completo. Los cuatro restantes se resumen en una tabla y su ejecución se reproduce en las figuras, que contienen los mismos campos.",
+    "reemplazar": "El primer caso se presenta en el formato completo y los cinco casos funcionales se resumen en la Tabla 49 con su evidencia en base de datos.",
+    "motivo": "Actualizar referencia en 16.3 tras sintetizar las capturas de consola Figuras 35 a 39"
+  },
+  {
+    "buscar": "SELECT SUM(cantidad_actual) FROM lotes WHERE producto_id = 1 · Figura 36",
+    "reemplazar": "SELECT SUM(cantidad_actual) FROM lotes WHERE producto_id = 1 · php artisan servicio:validar",
+    "motivo": "Actualizar referencia en Tabla 48 tras sintetizar Figura 36"
+  },
+  {
+    "buscar": "Figura 35 y consulta en usuarios",
+    "reemplazar": "Tabla 49 y consulta en usuarios",
+    "motivo": "Actualizar referencia en Tabla 51 tras sintetizar Figura 35"
+  },
+  {
+    "buscar": "Figura 36 y consulta en lotes",
+    "reemplazar": "Tabla 48 y consulta en lotes",
+    "motivo": "Actualizar referencia en Tabla 51 tras sintetizar Figura 36"
+  },
+  {
+    "buscar": "Figuras 36 y 38",
+    "reemplazar": "Tablas 48 y 49",
+    "motivo": "Actualizar referencia en Tabla 51 tras sintetizar Figuras 36 y 38"
+  },
+  {
+    "buscar": "Figura 37 y detalle del pedido",
+    "reemplazar": "Tabla 49 y detalle del pedido",
+    "motivo": "Actualizar referencia en Tabla 51 tras sintetizar Figura 37"
+  },
+  {
+    "buscar": "Figura 39 y estado del pedido",
+    "reemplazar": "Tabla 49 y estado del pedido",
+    "motivo": "Actualizar referencia en Tabla 51 tras sintetizar Figura 39"
+  },
+  {
+    "buscar": "Figura 40, medición sobre el catálogo real",
+    "reemplazar": "Tabla 50, medición sobre el catálogo real",
+    "motivo": "Actualizar referencia en Tabla 51 tras sintetizar Figura 40"
+  },
+  {
+    "buscar": "Figura 41, conteos antes y después",
+    "reemplazar": "Tabla 50, conteos antes y después",
+    "motivo": "Actualizar referencia en Tabla 51 tras sintetizar Figura 41"
+  },
+  {
+    "buscar": "Figura 42, matriz de códigos HTTP",
+    "reemplazar": "Tabla 50 y Figura 33, matriz HTTP",
+    "motivo": "Actualizar referencia en Tabla 51 tras sintetizar Figura 42"
+  },
+  {
+    "buscar": "Se conserva una fotografía representativa por hallazgo (H-01 a H-08).",
+    "reemplazar": "Se conservan cuatro fotografías representativas del sistema anterior (hallazgos H-01 a H-04).",
+    "motivo": "Alinear texto del Anexo A tras sintetizar Figuras A.5 a A.8"
+  },
+  {
+    "buscar": "frente a 4 501 de la Tabla 62",
+    "reemplazar": "frente a las 4 501 medidas en producción",
+    "motivo": "La Tabla 62 (registro de evidencias del capítulo XIX) se resume."
+  },
+  {
+    "buscar": "Figura 5",
+    "exacto": true,
+    "reemplazar": "Figura 9",
+    "motivo": "La Tabla 101 citaba la Figura 5 (historial de commits) para la estructura del monorepo, que es la Figura 9; además la 5 se retira."
+  }
+]

@@ -111,3 +111,4 @@ __pycache__/
 # El informe final contiene datos personales y fotografias del negocio: se regenera
 # con docs/scripts/ensamblar-informe-final-s18.py y no se publica en el repositorio.
 /docs/entregables/*.docx
+/docs/entregables/*.pdf

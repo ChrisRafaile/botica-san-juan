@@ -1,0 +1,26 @@
+{
+  "titulo": "Simulacro DRP en Neon PostgreSQL 16 · rama temporal · 28-11-2026 (UTC)",
+  "lineas": [
+    ["prompt", "neon create_branch simulacro-drp-20261128 --parent production"],
+    ["info", "23:04:58Z  rama br-royal-bread-aryulixi lista (copia de production, LSN 0/8AF1BB0)"],
+    ["prompt", "linea base en la rama temporal"],
+    ["info", "productos=884  lotes=886  unidades=4509  migraciones=62"],
+    ["info", "huella productos=786f60e5a42776d9678d75dba5b7d620"],
+    ["info", "huella lotes    =0239327028174b86bca375ba39f2687e"],
+    ["info", "23:05:47.054Z  punto de restauracion registrado (catalogo intacto)"],
+    ["prompt", "TRUNCATE TABLE lotes, productos CASCADE;   -- dano simulado"],
+    ["fail", "23:05:49.430Z  incidente detectado: productos=0  lotes=0"],
+    ["prompt", "neon POST /branches parent_timestamp=2026-11-28T23:05:47.054Z"],
+    ["info", "23:05:56.987Z  restauracion solicitada (punto en el tiempo, PITR)"],
+    ["info", "23:05:57Z      rama br-late-frost-ar3v1aw7 creada (Neon fija el punto en 23:05:44Z)"],
+    ["prompt", "verificacion en la rama restaurada"],
+    ["pass", "23:06:08.830Z  productos=884  lotes=886  unidades=4509  migraciones=62"],
+    ["pass", "huella productos=786f60e5a42776d9678d75dba5b7d620  (identica)"],
+    ["pass", "huella lotes    =0239327028174b86bca375ba39f2687e  (identica)"],
+    ["prompt", "comprobacion de production (solo lectura)"],
+    ["ok", "23:06:22.542Z  productos=884  lotes=886  huella identica: production no se toco"],
+    ["prompt", "neon delete_branch (restaurada y temporal)"],
+    ["ok", "ramas temporales eliminadas; queda solo production"],
+    ["tenue", "RTO medido: 19,4 s (deteccion -> datos verificados) | 11,8 s de restauracion | RPO: 0 filas perdidas"]
+  ]
+}
