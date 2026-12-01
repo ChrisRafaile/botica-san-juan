@@ -576,6 +576,7 @@ md = md[md.index('## 28.'):]
 md = re.sub(r'\b(apartados?|ver|véase|secci[oó]n(?:es)?)(\s+)(\*\*)?(2[89]|3[0-4])(?:\.(\d+))?\b',
             lambda m: f'{m[1]}{m[2]}{m[3] or ""}26.{int(m[4]) - 27}' + (f'.{m[5]}' if m[5] else ''), md)
 CON_MARCAS = '@@FIGURA:' in md  # el Markdown coloca él mismo sus figuras
+titulo_tabla = ''  # @@TABLA:...@@ da a la tabla siguiente un titulo distinto del subapartado
 lineas, i, dg, seccion, sub = md.split('\n'), 0, 0, '', ''
 
 FIGURAS = {
@@ -649,6 +650,8 @@ while i < len(lineas):
         cur.h3(re.sub(r'^(\d\d)\.(\d)\.', lambda m: f'26.{int(m[1]) - 27}.{m[2]}.', limpia(l.lstrip('# '))))
     elif l.startswith('@@FIGURA:'):
         marca_figura(l)
+    elif l.startswith('@@TABLA:'):
+        titulo_tabla = limpia(l.strip()[len('@@TABLA:'):-2])  # titulo propio de la tabla siguiente
     elif l.startswith('@@CORREOS@@'):
         correos()
     elif l.startswith('```mermaid'):
@@ -670,7 +673,8 @@ while i < len(lineas):
         largo = [max(18, min(40, max(len(f[k]) for f in filas)),
                      int(1.9 * min(14, max((len(w) for f in filas for w in f[k].split()), default=0))))
                  for k in range(len(filas[0]))]
-        cur.tabla(sub or TITULOS[seccion], filas, [9070 * x // sum(largo) for x in largo])
+        cur.tabla(titulo_tabla or sub or TITULOS[seccion], filas, [9070 * x // sum(largo) for x in largo])
+        titulo_tabla = ''
     elif l.startswith('!['):
         pass  # las figuras se insertan al cerrar cada seccion
     elif re.match(r'^(- |\d+\. )', l):

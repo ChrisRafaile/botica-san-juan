@@ -16,7 +16,7 @@ La **Tabla 64** de `docs/INFORME-APF3.md` dejó cuatro observaciones de contenid
 | **O-B2** | La Figura 11 rotulaba «26 migraciones» dentro del PNG (en APF3 eran 46/49). | Se creó `docs/scripts/generar-figura11.py` para contar dinámicamente las migraciones y regenerar el diagrama sin cifras fijas (**62** al cierre). | `docs/evidencias/figura11/LEEME.md`; Figura 11 |
 | **O-B3** | Cifras del portal público desalineadas entre Inicio, Sobre Nosotros y pie. | Texto homologado en `Hero.vue`, `Stats.vue`, `AboutContent.vue` y `Footer.vue` («+800 productos farmacéuticos», «Más de 8 años de servicio»). | Portal público en producción |
 | **O-B4** | 884 productos apuntaban a `images/default_image.png` con respuesta `404`. | Respaldo verificado con `200` (`image/png`, 512×512) y extracción/emparejamiento de fotografías reales (**194** productos con foto en producción). | `docs/evidencias/produccion/INFORME-QA-PROD.md` |
-| **O-F1** | Extensión excesiva del informe acumulado (111 páginas) por capturas y tablas repetidas. | Síntesis estructural de capítulos I–XXV, XXVI y anexos manteniendo los 34 puntos de la guía dentro del presupuesto de 80–90 páginas. | Documento final S18 |
+| **O-F1** | Extensión excesiva del informe acumulado (111 páginas) por capturas y tablas repetidas. | Síntesis estructural de capítulos I–XXV, XXVI y anexos manteniendo los 34 puntos de la guía dentro del tope máximo de 96 páginas (91 páginas al cierre). | Documento final S18 |
 | **O-F2** | Temas adelantados de semanas posteriores presentados antes de tiempo. | Reordenamiento por etapa (APF1, APF2, APF3, S18) delimitando el cierre operativo en el capítulo XXVI. | Estructura I–XXVIII |
 | **O-F3** | Inconsistencias de estado entre Sprints (tiempos futuros y conteos de pruebas desactualizados). | Unificación temporal al estado final cerrado: Sprints 1–6 completados, versión **v0.9.0** en producción y brechas declaradas como trabajo futuro. | Capítulos I–XXVI |
 
@@ -151,8 +151,9 @@ Al contrastar la bitácora interna con la bandeja de destino en Gmail, se compru
 | **Medio** (un flujo o subconjunto) | **P2 · Alta** (mismo día) | **P3 · Media** (siguiente iteración) | **P4 · Baja** (planificada) |
 | **Bajo** (sin bloqueo operativo) | **P3 · Media** (siguiente iteración) | **P4 · Baja** (planificada) | **P4 · Baja** (planificada) |
 
-En la operación del proyecto, los tres roles del ciclo de vida del incidente recaen en **Christopher Rafaile** como responsable de operación, con entrada desde alertas de Better Stack o Sentry por correo electrónico, verificación manual post-despliegue y reportes de usuario:
+En la operación del proyecto, los tres roles del ciclo de vida del incidente recaen en mi persona (Christopher Rafaile) como responsable de operación, con entrada desde alertas de Better Stack o Sentry por correo electrónico, verificación manual post-despliegue y reportes de usuario:
 
+@@TABLA:Roles en el ciclo de atención de incidentes@@
 | Rol | Quién | Qué hace | Herramienta |
 |---|---|---|---|
 | **Recibe** | Christopher Rafaile (responsable de operación) | Registra el ticket, clasifica impacto × urgencia (P1–P4) y asigna código `INC-2026-NNN`. | Alerta Better Stack / Sentry (correo), verificación manual o reporte de usuario; GitHub Issues |
@@ -246,6 +247,7 @@ Los límites globales comprometidos son **RTO ≤ 60 min** y **RPO ≤ 24 h**. E
 
 @@FIGURA:S18-12-backup-corrida-ok.png|Primera corrida real del respaldo diario en GitHub Actions: estado Success en 53 s y artefacto cifrado de 57,2 KB con su huella SHA-256.@@
 
+@@TABLA:Comparativa Antes, Pérdida y Después de los simulacros de restauración (CON-01 y CON-04)@@
 | Fase | CON-01 · PostgreSQL 16 local | CON-04 · Neon PITR (nube) |
 |---|---|---|
 | **Antes** (registros y huella de partida) | `04-11-2026 16:10` (Lima): `botica_san_juan` → `botica_staging`; `884` productos, `5` filas en `digemid_catalogos`, `50` pedidos, `9` usuarios; respaldo `0,16 MB` (`0,19 s`), SHA-256 `3C2D1D6C2811…`. | `28-11-2026 23:04:58–23:05:47 UTC` en rama temporal `br-royal-bread-aryulixi` (desde `production`, LSN `0/8AF1BB0`, ~`16 MB`): `884` productos (MD5 `786f60e5a42776d9678d75dba5b7d620`), `886` lotes (MD5 `0239327028174b86bca375ba39f2687e`), `4 509` unidades, `62` migraciones. |

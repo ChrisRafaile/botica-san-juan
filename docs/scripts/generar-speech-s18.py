@@ -199,23 +199,31 @@ def parsear_speech(speech_md: Path) -> tuple[str, list[dict]]:
     titulo = "Guion de Sustentación Final — Botica San Juan (Semana 18)"
     bloques: list[dict] = []
     actual: dict | None = None
+    apoyo = False  # tras @@APOYO@@: material de consulta, fuera del reloj del recorrido
 
     for raw in lineas:
         s = raw.strip()
         if not s:
+            continue
+        if s == "@@APOYO@@":
+            apoyo, actual = True, None
             continue
         if s.startswith("# ") and not s.startswith("## "):
             titulo = s[2:].strip()
             continue
         if s.startswith("## "):
             encabezado = s[3:].strip()
-            actual = {"titulo": encabezado, "elementos": []}
+            actual = {"titulo": encabezado, "elementos": [], "apoyo": apoyo}
             bloques.append(actual)
             continue
         if actual is None:
             continue
         if s.startswith("[") and s.endswith("]"):
             actual["elementos"].append(("cue", s))
+        elif s.startswith("|"):
+            actual["elementos"].append(("tabla", s))
+        elif s.startswith("> "):
+            actual["elementos"].append(("nota", s[2:].strip()))
         else:
             actual["elementos"].append(("decir", s))
 
@@ -284,6 +292,8 @@ def generar_docx(titulo: str, bloques: list[dict], sin_informe: bool, salida_doc
     total_palabras = 0
     acumulado = 0.0
     filas_reloj = [("Bloque", "Palabras", "Tramo", "Duración")]
+    de_apoyo = [b for b in bloques if b.get("apoyo")]
+    bloques = [b for b in bloques if not b.get("apoyo")]
     for b in bloques:
         palabras_b = sum(len(t.split()) for tipo, t in b["elementos"] if tipo == "decir")
         dur_b = palabras_b / PALABRAS_POR_MINUTO * 60.0
@@ -392,9 +402,99 @@ def generar_docx(titulo: str, bloques: list[dict], sin_informe: bool, salida_doc
                 p_d = doc.add_paragraph(texto)
                 p_d.paragraph_format.left_indent = Inches(0.12)
 
+    if de_apoyo:
+        anexar_apoyo(doc, de_apoyo)
+
     salida_docx.parent.mkdir(parents=True, exist_ok=True)
     doc.save(str(salida_docx))
     return total_palabras, acumulado
+
+
+def sin_markdown(texto: str) -> str:
+    """Quita las marcas de código y de cursiva del Markdown (la negrita se trata aparte)."""
+    texto = texto.replace("`", "")
+    return re.sub(r"(?<!\*)\*(?!\*)([^*]+?)\*(?!\*)", lambda m: m.group(1), texto)
+
+
+def anexar_apoyo(doc, bloques: list[dict]) -> None:
+    """Material de consulta para la exposición en vivo: no suma al reloj del recorrido."""
+    doc.add_page_break()
+    p = doc.add_paragraph()
+    r = p.add_run("Material de apoyo para la exposición en vivo")
+    r.bold = True
+    r.font.size = Pt(16)
+    r.font.color.rgb = AZUL
+    p = doc.add_paragraph()
+    r = p.add_run("No forma parte del reloj del recorrido: se consulta durante las preguntas o la demostración.")
+    r.italic = True
+    r.font.size = Pt(10)
+    r.font.color.rgb = GRIS
+
+    for b in bloques:
+        p_h = doc.add_paragraph()
+        p_h.paragraph_format.space_before = Pt(12)
+        p_h.paragraph_format.space_after = Pt(2)
+        p_h.paragraph_format.keep_with_next = True
+        r_h = p_h.add_run(b["titulo"])
+        r_h.bold = True
+        r_h.font.size = Pt(14)
+        r_h.font.color.rgb = AZUL
+        palabras = sum(len(t.split()) for tipo, t in b["elementos"] if tipo == "decir")
+        if palabras:
+            p_rel = doc.add_paragraph()
+            p_rel.paragraph_format.keep_with_next = True
+            r_rel = p_rel.add_run(f"Duración estimada de lo que se dice: {mmss(palabras / PALABRAS_POR_MINUTO * 60.0)} ({palabras} palabras), más el tiempo de navegación")
+            r_rel.bold = True
+            r_rel.font.size = Pt(9.5)
+            r_rel.font.color.rgb = GRIS
+        b["palabras"] = palabras
+
+        filas: list[list[str]] = []
+
+        def volcar_tabla() -> None:
+            if not filas:
+                return
+            t = doc.add_table(rows=len(filas), cols=len(filas[0]))
+            t.style = "Light Grid Accent 1"
+            t.alignment = WD_TABLE_ALIGNMENT.CENTER
+            for i, fila in enumerate(filas):
+                for j, val in enumerate(fila):
+                    celda = t.rows[i].cells[j]
+                    celda.text = ""
+                    partes = re.split(r"(\*\*[^*]+\*\*)", val)
+                    for parte in partes:
+                        run = celda.paragraphs[0].add_run(parte.strip("*") if parte.startswith("**") else parte)
+                        run.font.size = Pt(9)
+                        run.bold = i == 0 or parte.startswith("**")
+            doc.add_paragraph().paragraph_format.space_after = Pt(2)
+            filas.clear()
+
+        for tipo, texto in b["elementos"]:
+            texto = sin_markdown(texto)
+            if tipo == "tabla":
+                celdas = [c.strip() for c in texto.strip().strip("|").split("|")]
+                if not all(re.fullmatch(r":?-+:?", c) for c in celdas):
+                    filas.append(celdas)
+                continue
+            volcar_tabla()
+            if tipo == "cue":
+                p_c = doc.add_paragraph()
+                p_c.paragraph_format.left_indent = Inches(0.12)
+                r_c = p_c.add_run(texto)
+                r_c.italic = True
+                r_c.bold = True
+                r_c.font.size = Pt(10.5)
+                r_c.font.color.rgb = VERDE
+            elif tipo == "nota":
+                p_n = doc.add_paragraph()
+                p_n.paragraph_format.left_indent = Inches(0.12)
+                r_n = p_n.add_run(texto)
+                r_n.font.size = Pt(10)
+                r_n.font.color.rgb = AMBAR
+            else:
+                p_d = doc.add_paragraph(texto)
+                p_d.paragraph_format.left_indent = Inches(0.12)
+        volcar_tabla()
 
 
 def exportar_pdf_word(docx_path: Path, pdf_path: Path) -> None:
