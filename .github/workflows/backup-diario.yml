@@ -1,0 +1,109 @@
+# Respaldo diario de la base de producción (Neon PostgreSQL 16).
+#
+# - Se ejecuta todos los días a las 03:00 hora de Perú (08:00 UTC) y a demanda.
+# - El volcado se valida con pg_restore --list y se cifra con AES-256 ANTES de salir
+#   del runner: el repositorio es público y cualquiera puede descargar sus artefactos.
+# - La cadena de conexión y la frase de cifrado son secretos del repositorio
+#   (NEON_DATABASE_URL, BACKUP_PASSPHRASE) y nunca se imprimen.
+# - El artefacto se conserva 14 días; GitHub avisa por correo si una corrida falla.
+#
+# Restaurar: descargar el artefacto, `gpg --decrypt respaldo.dump.gpg > respaldo.dump`
+# y `pg_restore --no-owner --no-privileges -d <destino> respaldo.dump`
+# (detalle en infra/backup/README.md).
+name: Respaldo diario PostgreSQL (Neon)
+
+on:
+  schedule:
+    - cron: '0 8 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: respaldo-diario
+  cancel-in-progress: false
+
+jobs:
+  respaldo:
+    name: pg_dump cifrado de producción
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      RETENCION_DIAS: 14
+      PGCONNECT_TIMEOUT: 60
+    steps:
+      - name: Comprobar secretos
+        env:
+          NEON_DATABASE_URL: ${{ secrets.NEON_DATABASE_URL }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          test -n "$NEON_DATABASE_URL" || { echo '::error::Falta el secreto NEON_DATABASE_URL'; exit 1; }
+          test -n "$BACKUP_PASSPHRASE" || { echo '::error::Falta el secreto BACKUP_PASSPHRASE'; exit 1; }
+
+      - name: Instalar cliente PostgreSQL 16
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-client-16 >/dev/null
+          /usr/lib/postgresql/16/bin/pg_dump --version
+
+      - name: Volcar, validar y cifrar
+        id: respaldo
+        env:
+          NEON_DATABASE_URL: ${{ secrets.NEON_DATABASE_URL }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          PGBIN=/usr/lib/postgresql/16/bin
+          MARCA=$(TZ=America/Lima date +%Y%m%d-%H%M%S)
+          mkdir -p salida
+          DUMP="salida/botica-$MARCA.dump"
+          INICIO=$(date +%s)
+
+          # Neon puede estar suspendido: el primer intento lo despierta.
+          for intento in 1 2 3; do
+            if "$PGBIN/pg_dump" --dbname="$NEON_DATABASE_URL" --schema=public \
+                 --format=custom --compress=9 --no-owner --no-privileges --file="$DUMP"; then
+              break
+            fi
+            [ "$intento" = 3 ] && exit 1
+            echo "Intento $intento fallido; reintento en 20 s"; sleep 20
+          done
+
+          # Un archivo que pg_restore no sabe listar no es un respaldo.
+          TABLAS=$("$PGBIN/pg_restore" --list "$DUMP" | grep -c ' TABLE DATA public ')
+          PRODUCTOS=$("$PGBIN/psql" "$NEON_DATABASE_URL" -tAc 'select count(*) from public.productos')
+          DURACION=$(( $(date +%s) - INICIO ))
+          TAM_DUMP=$(stat -c %s "$DUMP")
+
+          gpg --batch --yes --quiet --pinentry-mode loopback --passphrase-fd 0 \
+              --symmetric --cipher-algo AES256 --output "$DUMP.gpg" "$DUMP" <<< "$BACKUP_PASSPHRASE"
+          shred -u "$DUMP"
+          SHA=$(sha256sum "$DUMP.gpg" | cut -d' ' -f1)
+          TAM_GPG=$(stat -c %s "$DUMP.gpg")
+
+          echo "nombre=respaldo-neon-$MARCA" >> "$GITHUB_OUTPUT"
+          {
+            echo "## Respaldo diario · $(TZ=America/Lima date '+%d-%m-%Y %H:%M:%S') (hora de Perú)"
+            echo
+            echo '| Campo | Valor |'
+            echo '|---|---|'
+            echo "| Origen | Neon PostgreSQL 16 · esquema public |"
+            echo "| Archivo | \`$(basename "$DUMP").gpg\` (AES-256) |"
+            echo "| Tamaño | $(numfmt --to=iec "$TAM_DUMP") volcado · $(numfmt --to=iec "$TAM_GPG") cifrado |"
+            echo "| SHA-256 (cifrado) | \`$SHA\` |"
+            echo "| Validación | \`pg_restore --list\`: $TABLAS tablas con datos |"
+            echo "| Productos en la base | $PRODUCTOS |"
+            echo "| Duración | ${DURACION} s |"
+            echo "| Retención | $RETENCION_DIAS días (artefacto del workflow) |"
+            echo "| Programación | \`cron: 0 8 * * *\` = 03:00 diario hora de Perú |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Guardar respaldo cifrado
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.respaldo.outputs.nombre }}
+          path: salida/*.gpg
+          retention-days: 14
+          if-no-files-found: error
+          compression-level: 0
