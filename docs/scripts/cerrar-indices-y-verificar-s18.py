@@ -70,8 +70,8 @@ finally:
 fallos: list[str] = []
 pd = fitz.open(str(pdf))
 n = pd.page_count
-if not 80 <= n <= 90:
-    fallos.append(f'{n} páginas: deben ser entre 80 y 90')
+if not 80 <= n <= 96:
+    fallos.append(f'{n} páginas: deben ser entre 80 y 96')
 blancas = []
 for i, pg in enumerate(pd):
     texto = re.sub(r'\d', '', pg.get_text()).strip()

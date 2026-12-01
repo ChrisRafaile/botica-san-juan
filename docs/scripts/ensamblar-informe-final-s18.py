@@ -20,6 +20,7 @@ numero de AnyDesk del equipo de la botica.
 from __future__ import annotations
 
 import copy
+import hashlib
 import io
 import re
 import sys
@@ -744,13 +745,33 @@ if not MODO_ACTUALIZAR:
 
 # ------------------------------------------------ maquetacion compacta
 TOPE, ANCHO = int(Cm(6.9)), int(Cm(13))
+TOPE_ALTA, ANCHO_ALTA = int(Cm(9.5)), int(Cm(16))  # todo el ancho de la caja de texto
+# Figuras densas del capitulo XXVI (S18-06 en adelante y diagramas DG-05+: tablero, Better
+# Stack, PostHog, Gmail, incidentes, respaldo, conmutacion): con el tope general de 6,9 cm de alto su texto no se lee. Se reconocen
+# por el contenido de la imagen, no por su nombre, que Word no conserva.
+ALTAS = {hashlib.sha1(f.read_bytes()).hexdigest() for f in EVID.glob('*.png')
+         if re.match(r'S18-(0[6-9]|1\d)-|DG-0[5-9]-', f.name)}
+
+
+def es_alta(dibujo) -> bool:
+    for b in dibujo.iter(qn('a:blip')):
+        parte = d.part.related_parts.get(b.get(qn('r:embed')))
+        if parte is not None and hashlib.sha1(parte.blob).hexdigest() in ALTAS:
+            return True
+    return False
+
+
 for e in d.element.body.iter(qn('w:drawing')):
     ext = e.findall('.//' + qn('wp:extent'))
     if not ext:
         continue
     cx, cy = int(ext[0].get('cx')), int(ext[0].get('cy'))
-    k = min(1, TOPE / cy, ANCHO / cx)
-    if k < 1:
+    alta = es_alta(e)
+    if alta:  # se amplia hasta el tope, no solo se reduce
+        k = min(TOPE_ALTA / cy, ANCHO_ALTA / cx)
+    else:
+        k = min(1, TOPE / cy, ANCHO / cx)
+    if k != 1:
         for x in ext + e.findall('.//' + qn('a:ext')):
             if x.get('cx'):
                 x.set('cx', str(int(cx * k)))

@@ -1,0 +1,223 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "Conmutación y reducción de interrupciones · Botica San Juan",
+    "output": ".archify/architecture-conmutacion-20261130-214229/conmutacion.html",
+    "quality_profile": "showcase",
+    "locale": "es"
+  },
+  "components": [
+    {
+      "id": "cajero",
+      "type": "external",
+      "label": "Cajero",
+      "sublabel": "mostrador de la botica",
+      "pos": [
+        30,
+        250
+      ],
+      "size": [
+        150,
+        62
+      ]
+    },
+    {
+      "id": "cliente",
+      "type": "external",
+      "label": "Cliente",
+      "sublabel": "portal web",
+      "pos": [
+        30,
+        30
+      ],
+      "size": [
+        150,
+        62
+      ]
+    },
+    {
+      "id": "vercel",
+      "type": "cloud",
+      "label": "Vercel CDN",
+      "sublabel": "portal y POS en el borde",
+      "pos": [
+        240,
+        28
+      ],
+      "size": [
+        230,
+        66
+      ]
+    },
+    {
+      "id": "pos",
+      "type": "frontend",
+      "label": "POS en el navegador",
+      "sublabel": "stores/offline.ts",
+      "tag": "cola + reintentos",
+      "pos": [
+        240,
+        240
+      ],
+      "size": [
+        230,
+        82
+      ]
+    },
+    {
+      "id": "idb",
+      "type": "database",
+      "label": "IndexedDB",
+      "sublabel": "catálogo + ventas UUID v4",
+      "pos": [
+        240,
+        420
+      ],
+      "size": [
+        230,
+        70
+      ]
+    },
+    {
+      "id": "api",
+      "type": "backend",
+      "label": "API Laravel 12",
+      "sublabel": "Render · 1 instancia gratuita",
+      "tag": "punto único de fallo",
+      "pos": [
+        650,
+        240
+      ],
+      "size": [
+        230,
+        82
+      ]
+    },
+    {
+      "id": "neon",
+      "type": "database",
+      "label": "Neon PostgreSQL 16",
+      "sublabel": "pedidos.uuid_local UNIQUE",
+      "tag": "punto único de fallo",
+      "pos": [
+        650,
+        420
+      ],
+      "size": [
+        230,
+        82
+      ]
+    }
+  ],
+  "boundaries": [
+    {
+      "kind": "region",
+      "label": "PC de la botica",
+      "wraps": [
+        "pos",
+        "idb"
+      ]
+    },
+    {
+      "kind": "region",
+      "label": "Nube · capa gratuita",
+      "wraps": [
+        "api",
+        "neon"
+      ]
+    }
+  ],
+  "connections": [
+    {
+      "id": "cliente-portal",
+      "from": "cliente",
+      "to": "vercel",
+      "label": "HTTPS",
+      "variant": "emphasis"
+    },
+    {
+      "id": "cdn-sirve-pos",
+      "from": "vercel",
+      "to": "pos",
+      "label": "sirve la app"
+    },
+    {
+      "id": "cajero-cobra",
+      "from": "cajero",
+      "to": "pos",
+      "label": "cobra",
+      "variant": "emphasis"
+    },
+    {
+      "id": "guarda-local",
+      "from": "pos",
+      "to": "idb",
+      "label": "1. guarda primero",
+      "variant": "emphasis",
+      "fromSide": "bottom",
+      "toSide": "top"
+    },
+    {
+      "id": "sincroniza",
+      "from": "pos",
+      "to": "api",
+      "label": "2. sincroniza la cola",
+      "variant": "emphasis"
+    },
+    {
+      "id": "reintento",
+      "from": "idb",
+      "to": "pos",
+      "label": "reintenta al reconectar",
+      "variant": "dashed",
+      "fromSide": "top",
+      "toSide": "bottom"
+    },
+    {
+      "id": "portal-api",
+      "from": "vercel",
+      "to": "api",
+      "label": "API del portal (sin offline)",
+      "variant": "dashed",
+      "fromSide": "right",
+      "toSide": "top"
+    },
+    {
+      "id": "api-sql",
+      "from": "api",
+      "to": "neon",
+      "label": "SQL idempotente",
+      "fromSide": "bottom",
+      "toSide": "top"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "emerald",
+      "title": "Conmutación del POS",
+      "items": [
+        "Sin API o sin red, la caja sigue vendiendo con IndexedDB",
+        "Cada venta lleva un UUID v4: reenviar es seguro",
+        "duplicada = éxito; la cola baja a 0 al volver el servicio"
+      ]
+    },
+    {
+      "dot": "cyan",
+      "title": "Reducción de interrupciones",
+      "items": [
+        "Vercel CDN sirve el frontend aunque la API caiga",
+        "Better Stack sondea /api/salud cada 3 min"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "Limitaciones",
+      "items": [
+        "Render: 1 instancia, suspensión a los 15 min",
+        "Neon: 1 sola base",
+        "El portal y los pagos en línea no tienen modo offline"
+      ]
+    }
+  ]
+}
