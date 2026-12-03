@@ -60,9 +60,14 @@ function etiquetaTipo(tipo: string): string {
 function etiquetaSunat(estado?: string | null): string {
   if (!estado) return 'Emitido'
   const normal = estado.toLowerCase()
-  if (normal === 'aceptado') return 'Aceptado SUNAT'
-  if (normal === 'rechazado') return 'Rechazado'
+  /* El backend envía el estado del CDR en femenino (aceptada/rechazada); se
+     aceptan también las formas en masculino por compatibilidad con datos
+     antiguos. */
+  if (normal === 'aceptada' || normal === 'aceptado') return 'Aceptado SUNAT'
+  if (normal === 'rechazada' || normal === 'rechazado') return 'Rechazado'
   if (normal === 'pendiente') return 'Por enviar'
+  if (normal === 'anulada') return 'Anulado'
+  if (normal === 'observada') return 'Observado'
   return estado
 }
 
