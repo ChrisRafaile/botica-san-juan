@@ -8,6 +8,7 @@ use App\Models\Pedido;
 use App\Services\ComprobanteService;
 use App\Services\NombreArchivoSunat;
 use App\Services\Sunat\ConstanciaRecepcion;
+use App\Services\Sunat\PayloadComprobante;
 use App\Services\Sunat\RepresentacionImpresa;
 use App\Services\SunatClient;
 use Carbon\Carbon;
@@ -22,6 +23,7 @@ class FacturacionController extends Controller
         private readonly NombreArchivoSunat $nombres,
         private readonly ConstanciaRecepcion $constancias,
         private readonly RepresentacionImpresa $representacion,
+        private readonly PayloadComprobante $payloadComprobante,
     )
     {
     }
@@ -99,15 +101,7 @@ class FacturacionController extends Controller
             'force_status' => ['nullable', 'in:aceptada,rechazada'],
         ]);
 
-        $payload = [
-            'tipo_comprobante' => $doc->tipo_comprobante,
-            'serie' => $doc->serie,
-            'numero' => $doc->numero,
-            'cliente_nombre' => $doc->cliente_nombre,
-            'cliente_documento' => $doc->cliente_documento,
-            'total' => (float) $doc->total,
-            'fecha_emision' => optional($doc->fecha_emision)->toDateTimeString(),
-        ];
+        $payload = $this->payloadComprobante->desde($doc);
 
         if (!empty($validated['force_status'])) {
             $payload['__force_status'] = $validated['force_status'];

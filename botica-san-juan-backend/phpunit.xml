@@ -40,6 +40,8 @@
         <env name="DB_DATABASE" value="botica_san_juan_test"/>
         <env name="MAIL_MAILER" value="array"/>
         <env name="QUEUE_CONNECTION" value="sync"/>
+        <!-- Las pruebas nunca salen a SUNAT, aunque el .env local este en beta. -->
+        <env name="SUNAT_MODE" value="simulado"/>
         <env name="SESSION_DRIVER" value="array"/>
         <env name="PULSE_ENABLED" value="false"/>
         <env name="TELESCOPE_ENABLED" value="false"/>

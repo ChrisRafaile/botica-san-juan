@@ -112,3 +112,9 @@ __pycache__/
 # con docs/scripts/ensamblar-informe-final-s18.py y no se publica en el repositorio.
 /docs/entregables/*.docx
 /docs/entregables/*.pdf
+
+# Diagnóstico de la PC de la botica (rutas, certificados y datos del negocio): nunca se versiona.
+/diag-botica*.txt
+
+# Respaldos de la base sysvfarm y certificado digital de la botica: datos de clientes y clave de firma.
+/respaldos-botica/

@@ -1,0 +1,100 @@
+<?php
+
+namespace App\Services\Sunat;
+
+use App\Models\ComprobanteElectronico;
+use App\Models\Producto;
+use App\Services\DesgloseFiscalService;
+
+/**
+ * Arma el payload que el backend envía al microservicio de facturación.
+ * ---------------------------------------------------------------------------
+ * POR QUE EN UN SOLO SITIO
+ *
+ * El trabajo en cola y el controlador mandaban, cada uno por su lado, el mismo
+ * arreglo plano (serie, número, total…). En cuanto hubo que añadir el detalle
+ * por línea, mantener dos copias era pedir que una se quedara atrás. Esta clase
+ * es la única que sabe cómo se ve un comprobante para el firmante.
+ *
+ * EL VALOR UNITARIO VA SIN IGV
+ *
+ * Los precios de botica YA incluyen el IGV (precio de venta al público). El UBL,
+ * en cambio, declara el valor unitario SIN IGV y lo añade aparte. Para las
+ * líneas gravadas se extrae con la misma regla que `DesgloseFiscalService`
+ * —base = precio / (1 + tasa)— y se conserva precisión para que, al volver a
+ * sumar el IGV, el total cuadre con lo que pagó el cliente. Las exoneradas e
+ * inafectas van tal cual: su precio ya es el importe final.
+ *
+ * LA AFECTACION ES LA CONGELADA EN LA LINEA
+ *
+ * Se usa `pedido_detalle.tipo_afectacion_igv`, la foto tomada el día de la
+ * venta, no la del producto hoy: una boleta ya emitida debe seguir declarando
+ * lo que declaró aunque mañana cambie la lista de exonerados.
+ */
+class PayloadComprobante
+{
+    public function __construct(private readonly DesgloseFiscalService $desglose)
+    {
+    }
+
+    /** @return array<string, mixed> */
+    public function desde(ComprobanteElectronico $comprobante): array
+    {
+        $comprobante->loadMissing('pedido.detalles.producto');
+        $tasa = $this->desglose->tasa();
+
+        $lineas = [];
+        foreach ($comprobante->pedido?->detalles ?? [] as $detalle) {
+            $afectacion = $detalle->tipo_afectacion_igv
+                ?: ($detalle->producto?->tipo_afectacion_igv ?? Producto::GRAVADO);
+
+            $precioConIgv = (float) $detalle->precio_unitario;
+            $gravado = $afectacion === Producto::GRAVADO;
+
+            $valorUnitario = ($gravado && $tasa > 0)
+                ? round($precioConIgv / (1 + $tasa), 6)
+                : round($precioConIgv, 6);
+
+            $lineas[] = [
+                'codigo' => $this->codigo($detalle->producto),
+                'descripcion' => $this->descripcion($detalle->producto),
+                'cantidad' => (int) $detalle->cantidad,
+                'valor_unitario' => $valorUnitario,
+                'afectacion' => $afectacion,
+                'unidad' => 'NIU',
+            ];
+        }
+
+        return [
+            'tipo_comprobante' => $comprobante->tipo_comprobante,
+            'serie' => $comprobante->serie,
+            'numero' => $comprobante->numero,
+            'cliente_nombre' => $comprobante->cliente_nombre,
+            'cliente_documento' => $comprobante->cliente_documento,
+            'total' => (float) $comprobante->total,
+            'fecha_emision' => optional($comprobante->fecha_emision)->toDateTimeString(),
+            /* Sin detalle (p. ej. un comprobante heredado sin pedido con
+               líneas) el arreglo va vacío y el microservicio degrada a una
+               línea a partir del total: nunca se queda sin algo que enviar. */
+            'lineas' => $lineas,
+        ];
+    }
+
+    private function codigo(?Producto $producto): string
+    {
+        if ($producto === null) {
+            return 'VARIOS';
+        }
+
+        return (string) ($producto->codigo_barras ?: $producto->codigo_digemid ?: $producto->id);
+    }
+
+    private function descripcion(?Producto $producto): string
+    {
+        if ($producto === null) {
+            return 'PRODUCTO';
+        }
+
+        return trim(($producto->nombre ?? 'Producto').' '.($producto->concentracion ?? ''));
+    }
+}

@@ -3,6 +3,7 @@
 namespace App\Jobs;
 
 use App\Models\ComprobanteElectronico;
+use App\Services\Sunat\PayloadComprobante;
 use App\Services\SunatClient;
 use Carbon\Carbon;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
@@ -62,15 +63,7 @@ class EnviarComprobanteASunat implements ShouldQueue, ShouldBeUnique
             return;
         }
 
-        $payload = [
-            'tipo_comprobante' => $doc->tipo_comprobante,
-            'serie' => $doc->serie,
-            'numero' => $doc->numero,
-            'cliente_nombre' => $doc->cliente_nombre,
-            'cliente_documento' => $doc->cliente_documento,
-            'total' => (float) $doc->total,
-            'fecha_emision' => optional($doc->fecha_emision)->toDateTimeString(),
-        ];
+        $payload = app(PayloadComprobante::class)->desde($doc);
 
         if (in_array($this->forzarEstado, ['aceptada', 'rechazada'], true)) {
             $payload['__force_status'] = $this->forzarEstado;
