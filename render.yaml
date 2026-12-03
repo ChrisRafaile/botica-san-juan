@@ -124,3 +124,54 @@ services:
         sync: false             # cuenta de demostracion, DNI 10000001
       - key: DEMO_CLIENTE_PASSWORD
         sync: false             # cuenta de demostracion, DNI 10000002
+
+      # --- Integración SUNAT (microservicio OSE-Greenter) ---
+      - key: SUNAT_MODE
+        sync: false             # simulado | beta | produccion
+      - key: SUNAT_BASE_URL
+        sync: false             # URL pública del servicio botica-san-juan-sunat
+      - key: SUNAT_TOKEN
+        sync: false             # debe coincidir con SERVICE_TOKEN de botica-san-juan-sunat
+
+  - type: web
+    name: botica-san-juan-sunat
+    runtime: docker
+    plan: free
+    region: oregon
+    branch: main
+    rootDir: servicio-sunat
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /salud
+    envVars:
+      - key: SUNAT_ENV
+        sync: false             # beta | produccion
+      - key: SERVICE_TOKEN
+        sync: false             # Bearer token compartido con botica-san-juan-api
+      - key: SUNAT_CERT_BASE64
+        sync: false             # .p12/.pfx codificado en Base64 (sin saltos obligatorios)
+      - key: SUNAT_CERT_CLAVE
+        sync: false
+      - key: SUNAT_SOL_USUARIO
+        sync: false
+      - key: SUNAT_SOL_CLAVE
+        sync: false
+      - key: COMPANY_RUC
+        sync: false
+      - key: COMPANY_RAZON_SOCIAL
+        sync: false
+      - key: COMPANY_NOMBRE_COMERCIAL
+        sync: false
+      - key: COMPANY_DIRECCION
+        sync: false
+      - key: COMPANY_UBIGEO
+        sync: false
+      - key: COMPANY_DEPARTAMENTO
+        sync: false
+      - key: COMPANY_PROVINCIA
+        sync: false
+      - key: COMPANY_DISTRITO
+        sync: false
+      - key: COMPANY_URBANIZACION
+        value: "-"
+      - key: COMPANY_COD_LOCAL
+        value: "0000"

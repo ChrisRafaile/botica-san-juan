@@ -11,12 +11,27 @@ use RuntimeException;
  * firma.
  * ---------------------------------------------------------------------------
  * Acepta un .p12/.pfx (lo que entrega una entidad certificadora) o un .pem ya
- * convertido. El .p12 se abre con su clave y se vuelca a PEM en memoria: la
- * clave privada no se escribe nunca a disco en claro.
+ * convertido, tanto desde archivo local (`SUNAT_CERT_PATH`) como desde Base64
+ * en variable de entorno (`SUNAT_CERT_BASE64`, pensado para contenedores con
+ * disco efímero como Render). El .p12 se abre con su clave y se vuelca a PEM
+ * en memoria: la clave privada no se escribe nunca a disco en claro.
  */
 final class CertificadoLoader
 {
-    /** Devuelve el PEM (certificado + clave privada) listo para Greenter. */
+    /** Resuelve el certificado desde Config: prioriza SUNAT_CERT_BASE64 sobre SUNAT_CERT_PATH. */
+    public static function cargarDesdeConfig(Config $config): string
+    {
+        $clave = $config->get('SUNAT_CERT_CLAVE', '') ?? '';
+        $base64 = trim((string) ($config->get('SUNAT_CERT_BASE64', '') ?? ''));
+
+        if ($base64 !== '') {
+            return self::pemDesdeBase64($base64, $clave);
+        }
+
+        return self::pem($config->obligatorio('SUNAT_CERT_PATH'), $clave);
+    }
+
+    /** Devuelve el PEM (certificado + clave privada) leyendo un archivo .p12/.pfx o .pem. */
     public static function pem(string $ruta, string $clave): string
     {
         $ruta = self::resolver($ruta);
@@ -28,7 +43,28 @@ final class CertificadoLoader
         $contenido = (string) file_get_contents($ruta);
         $ext = strtolower((string) pathinfo($ruta, PATHINFO_EXTENSION));
 
-        if ($ext === 'pem') {
+        return self::extraerPem($contenido, $clave, $ext === 'pem' ? 'pem' : null);
+    }
+
+    /** Devuelve el PEM (certificado + clave privada) decodificando SUNAT_CERT_BASE64 en memoria. */
+    public static function pemDesdeBase64(string $base64, string $clave): string
+    {
+        $limpio = preg_replace('/\s+/', '', $base64) ?? '';
+        $contenido = base64_decode($limpio, true);
+
+        if ($contenido === false || $contenido === '') {
+            throw new RuntimeException('SUNAT_CERT_BASE64 no contiene un Base64 válido.');
+        }
+
+        return self::extraerPem($contenido, $clave);
+    }
+
+    private static function extraerPem(string $contenido, string $clave, ?string $ext = null): string
+    {
+        $esPem = $ext === 'pem'
+            || (str_contains($contenido, 'PRIVATE KEY') && str_contains($contenido, 'CERTIFICATE'));
+
+        if ($esPem) {
             if (! str_contains($contenido, 'PRIVATE KEY') || ! str_contains($contenido, 'CERTIFICATE')) {
                 throw new RuntimeException('El .pem debe contener la clave privada Y el certificado.');
             }

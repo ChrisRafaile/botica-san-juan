@@ -1,0 +1,6 @@
+.env
+storage/
+vendor/
+tests/
+bin/
+.git/

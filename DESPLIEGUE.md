@@ -116,7 +116,19 @@ cambiarla exige volver a compilar. Es la diferencia entre una variable de
 build y una de tiempo de ejecución, y confundirlas produce un front que apunta
 a la API equivocada sin ningún error visible.
 
-### 5.3. Cerrar el círculo
+### 5.3. Microservicio SUNAT (`botica-san-juan-sunat`) en Render
+
+El envío a SUNAT corre en un servicio separado (`servicio-sunat/`) que aísla el certificado digital (`.p12`/`.pfx`) y la clave SOL respecto de la API principal:
+
+1. En Render, el blueprint (`render.yaml`) propone automáticamente el segundo servicio **`botica-san-juan-sunat`** (`rootDir: servicio-sunat`, `healthCheckPath: /salud`).
+2. Como el contenedor tiene disco efímero, el certificado se carga mediante la variable **`SUNAT_CERT_BASE64`** (en lugar de subir el `.p12` al repositorio). Para convertir un `.p12`/`.pfx` a Base64 en una sola línea:
+   - **PowerShell:** `[Convert]::ToBase64String([IO.File]::ReadAllBytes("ruta\certificado.p12")) | Set-Clipboard`
+   - **Linux / macOS:** `base64 -w 0 certificado.p12`
+3. Completar en `botica-san-juan-sunat` las variables `SUNAT_ENV`, `SERVICE_TOKEN`, `SUNAT_CERT_BASE64`, `SUNAT_CERT_CLAVE`, `SUNAT_SOL_USUARIO`, `SUNAT_SOL_CLAVE` y `COMPANY_*`.
+4. En **`botica-san-juan-api`**, configurar `SUNAT_MODE` (`beta` o `produccion`), `SUNAT_BASE_URL` (URL HTTPS de `botica-san-juan-sunat`) y `SUNAT_TOKEN` (idéntico a `SERVICE_TOKEN`).
+5. Comprobación: `GET https://<sunat-service>/salud` → `{"ok":true,"ambiente":"..."}`.
+
+### 5.4. Cerrar el círculo
 
 Con la URL del Front-End ya conocida, actualizar `CORS_ALLOWED_ORIGINS` en la
 API. Hasta ese momento el navegador bloquea cada respuesta, aunque la API

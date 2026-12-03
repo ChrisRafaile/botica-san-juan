@@ -16,6 +16,7 @@
     },
     "scripts": {
         "smoke": "php bin/smoke.php",
+        "test": "php tests/CertificadoLoaderTest.php",
         "serve": "php -S 127.0.0.1:8081 -t public"
     },
     "config": {

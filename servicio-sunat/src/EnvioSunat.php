@@ -41,10 +41,7 @@ final class EnvioSunat
             return $this->see;
         }
 
-        $pem = CertificadoLoader::pem(
-            $this->config->obligatorio('SUNAT_CERT_PATH'),
-            $this->config->get('SUNAT_CERT_CLAVE', '') ?? ''
-        );
+        $pem = CertificadoLoader::cargarDesdeConfig($this->config);
 
         $see = new See();
         $see->setCertificate($pem);
