@@ -152,7 +152,7 @@
                     </p>
                   </div>
 
-                  <!-- Tipo -->
+                  <!-- Categoría -->
                   <div>
                     <label class="block text-sm font-medium text-texto-secundario mb-2">
                       Categoría
@@ -197,34 +197,35 @@
                     </select>
                   </div>
 
-                  <!-- Tipo -->
+                  <!-- Tipo de venta. Antes ofrecía "Medicamentos / Suplementos /
+                       Higiene...", que repetía la Categoría y no coincidía con
+                       ningún valor guardado (SYSVGES escribe UNIDAD, FRASCO,
+                       CAJA...): al editar salía vacío y, por ser obligatorio,
+                       impedía guardar. -->
                   <div>
-                    <label class="block text-sm font-medium text-texto-secundario mb-2">
-                      Tipo de Producto *
+                    <label
+                      for="tipo-venta"
+                      class="block text-sm font-medium text-texto-secundario mb-2"
+                    >
+                      Tipo de venta *
                     </label>
                     <select
+                      id="tipo-venta"
                       v-model="form.tipo"
                       required
                       :disabled="props.readonly"
+                      data-test="tipo-venta"
                       class="w-full px-4 py-3 border border-borde-base rounded-lg focus:ring-2 focus:ring-botica-500/20 focus:border-transparent transition-all disabled:bg-superficie-interactiva disabled:cursor-not-allowed"
                     >
                       <option value="">
                         Seleccionar tipo
                       </option>
-                      <option value="medicamentos">
-                        Medicamentos
-                      </option>
-                      <option value="suplementos">
-                        Suplementos
-                      </option>
-                      <option value="higiene">
-                        Higiene Personal
-                      </option>
-                      <option value="bebes">
-                        Productos para Bebés
-                      </option>
-                      <option value="otros">
-                        Otros
+                      <option
+                        v-for="opcion in opcionesTipo"
+                        :key="opcion"
+                        :value="opcion"
+                      >
+                        {{ etiquetaTipo(opcion) }}
                       </option>
                     </select>
                     <p
@@ -615,7 +616,6 @@
               @photo-captured="onPhotoCaptured"
               @error="onPhotoCaptureError"
             />
-            <!-- Debug: PhotoCapture component rendered -->
           </div>
         </Transition>
       </div>
@@ -724,6 +724,18 @@ const removingImage = ref(false)
 const showPhotoCapture = ref(false)
 const hydratingForm = ref(false)
 
+/* Unidades de venta que usa el catálogo importado de SYSVGES. */
+const TIPOS_VENTA = ['UNIDAD', 'CAJA', 'BLISTER', 'FRASCO', 'TUBO', 'SOBRE', 'AMPOLLA', 'TABLETA', 'LATAS']
+
+/* Incluye siempre el tipo del producto que se edita, aunque sea uno raro:
+   si no estuviera entre las opciones, el select lo mostraría vacío. */
+const opcionesTipo = computed(() => {
+  const actual = (form.value.tipo || '').trim()
+  return actual && !TIPOS_VENTA.includes(actual) ? [actual, ...TIPOS_VENTA] : TIPOS_VENTA
+})
+
+const etiquetaTipo = (tipo: string) => tipo.charAt(0) + tipo.slice(1).toLowerCase()
+
 // Computed
 const isEditing = computed(() => !!props.product)
 const tieneImagenPrevia = computed(() => Boolean(urlDeMedia(currentImage.value)))
@@ -783,7 +795,7 @@ const loadProduct = () => {
       presentacion: props.product.presentacion,
       categoria_id: props.product.categoria_id ? String(props.product.categoria_id) : '',
       subcategoria_id: props.product.subcategoria_id ? String(props.product.subcategoria_id) : '',
-      tipo: props.product.tipo,
+      tipo: (props.product.tipo || '').trim().toUpperCase(),
       codigo_digemid: props.product.codigo_digemid || '',
       principio_activo: props.product.principio_activo || '',
       requiere_receta: Boolean(props.product.requiere_receta),
@@ -904,9 +916,10 @@ const onPhotoCaptured = (photoData: string) => {
     })
 }
 
+/* El propio PhotoCapture explica el fallo y ofrece elegir un archivo: aquí
+   no se repite con un alert(). */
 const onPhotoCaptureError = (error: string) => {
-  console.error('Photo capture error:', error)
-  alert('Error al capturar foto: ' + error)
+  console.warn('Cámara no disponible:', error)
 }
 
 const openPhotoCapture = () => {
@@ -926,7 +939,11 @@ const handleSubmit = async () => {
       if ((key === 'categoria_id' || key === 'subcategoria_id') && value === '') {
         return
       }
-      if (value !== null && value !== undefined) {
+      /* multipart/form-data solo transporta texto: los booleanos van como
+         '1'/'0', que la regla `boolean` de Laravel acepta sin ambigüedad. */
+      if (typeof value === 'boolean') {
+        formData.append(key, value ? '1' : '0')
+      } else if (value !== null && value !== undefined) {
         formData.append(key, value.toString())
       }
     })

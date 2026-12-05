@@ -230,6 +230,7 @@ class ProductoController extends Controller
      */
     public function store(Request $request)
     {
+        $this->normalizarBooleanos($request);
         $request->validate([
             'nombre' => 'required|string|max:255',
             'concentracion' => 'required|string|max:255',
@@ -296,6 +297,7 @@ class ProductoController extends Controller
     {
         $producto = Producto::findOrFail($id);
 
+        $this->normalizarBooleanos($request);
         $request->validate([
             'nombre' => 'sometimes|required|string|max:255',
             'concentracion' => 'sometimes|required|string|max:255',
@@ -490,6 +492,42 @@ class ProductoController extends Controller
      * Con bucket configurado devuelve la URL pública absoluta; sin él,
      * `storage/productos/...`. Ver AlmacenImagenesProductos.
      */
+    /**
+     * Un formulario con foto viaja como multipart/form-data, donde todo es
+     * texto: "true", "false", "1", "0", "on" o "". La regla `boolean` de
+     * Laravel rechaza "true"/"false" y `(bool) "false"` da true, así que se
+     * traducen antes de validar. Un valor que no se reconoce se deja tal cual
+     * para que la validación lo rechace con su 422.
+     */
+    private function normalizarBooleanos(Request $request): void
+    {
+        $verdaderos = ['1', 'true', 'on', 'yes', 'si', 'sí'];
+        $falsos = ['0', 'false', 'off', 'no', ''];
+        $normalizados = [];
+
+        foreach (['venta_fraccionada', 'requiere_receta', 'quitar_imagen'] as $campo) {
+            if (! $request->exists($campo)) {
+                continue;
+            }
+            $valor = $request->input($campo);
+            if ($valor === null || is_bool($valor)) {
+                $normalizados[$campo] = (bool) $valor;
+
+                continue;
+            }
+            $texto = mb_strtolower(trim((string) $valor));
+            if (in_array($texto, $verdaderos, true)) {
+                $normalizados[$campo] = true;
+            } elseif (in_array($texto, $falsos, true)) {
+                $normalizados[$campo] = false;
+            }
+        }
+
+        if ($normalizados !== []) {
+            $request->merge($normalizados);
+        }
+    }
+
     private function guardarImagenSubida(Request $request): string
     {
         return app(AlmacenImagenesProductos::class)->guardar($request->file('imagen'));
