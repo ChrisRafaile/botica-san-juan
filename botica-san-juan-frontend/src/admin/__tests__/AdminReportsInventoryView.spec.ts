@@ -201,4 +201,68 @@ describe('AdminReportsInventoryView', () => {
 
     expect(wrapper.get('[data-test="vacio"]').text()).toContain('No hay productos')
   })
+  describe('gráficos restaurados', () => {
+    const conVentas = (filas: Array<{ fecha: string; productos: number }>) => {
+      const original = vi.mocked(api.get).getMockImplementation()!
+      vi.mocked(api.get).mockImplementation(async (url: string, config?: { params?: unknown }) => {
+        if (url === '/reportes/ventas') return { data: { daily_rows: filas } }
+        return original(url, config)
+      })
+    }
+
+    it('la dona usa los mismos contadores del servidor que los chips', async () => {
+      const wrapper = mount(AdminReportsInventoryView)
+      await flushPromises()
+
+      const dona = wrapper.get('[data-test="grafico-distribucion"]')
+      expect(dona.text()).toContain('60 productos')
+      expect(wrapper.get('[data-test="leyenda-vencido"]').text()).toContain('3')
+      expect(wrapper.get('[data-test="leyenda-agotado"]').text()).toContain('5')
+      // 20 de 60 no están vigentes.
+      expect(wrapper.get('[data-test="riesgo"]').text()).toBe('33%')
+    })
+
+    it('la leyenda filtra por estado como los chips', async () => {
+      const wrapper = mount(AdminReportsInventoryView)
+      await flushPromises()
+
+      await wrapper.get('[data-test="leyenda-por_vencer"]').trigger('click')
+      await flushPromises()
+
+      expect(ultimosParametrosDelListado()).toMatchObject({ estado: 'por_vencer', page: 1 })
+      expect(wrapper.get('[data-test="chip-por_vencer"]').attributes('aria-pressed')).toBe('true')
+    })
+
+    it('traza la tendencia de salida del mes con las filas diarias de ventas', async () => {
+      conVentas([
+        { fecha: '2026-12-01', productos: 4 },
+        { fecha: '2026-12-02', productos: 9 },
+        { fecha: '2026-12-03', productos: 12 },
+      ])
+      const wrapper = mount(AdminReportsInventoryView)
+      await flushPromises()
+
+      expect(api.get).toHaveBeenCalledWith('/reportes/ventas', { params: { period: 'month' } })
+      const grafico = wrapper.get('[data-test="grafico-tendencia"]')
+      expect(grafico.findAll('circle')).toHaveLength(3)
+      expect(grafico.get('[data-test="tendencia"]').text()).toBe('Tendencia al alza')
+      expect(grafico.text()).toContain('Máx: 12')
+    })
+
+    it('si la tendencia falla, el reporte sigue sin mostrar error', async () => {
+      const original = vi.mocked(api.get).getMockImplementation()!
+      vi.mocked(api.get).mockImplementation(async (url: string, config?: { params?: unknown }) => {
+        if (url === '/reportes/ventas') throw new Error('caída')
+        return original(url, config)
+      })
+      vi.spyOn(console, 'error').mockImplementation(() => {})
+
+      const wrapper = mount(AdminReportsInventoryView)
+      await flushPromises()
+
+      expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+      expect(wrapper.findAll('[data-test="fila"]')).toHaveLength(2)
+      expect(wrapper.get('[data-test="grafico-tendencia"]').text()).toContain('Sin suficiente data')
+    })
+  })
 })

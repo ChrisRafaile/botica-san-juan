@@ -13,6 +13,12 @@
  *
  * El CSV se pide al endpoint de exportación con los mismos filtros, así
  * descarga todas las filas que cumplen, no sólo las que están en pantalla.
+ *
+ * Los dos gráficos (distribución por estado y tendencia de salida) se habían
+ * quedado en el componente compartido al separar los reportes y desaparecieron
+ * de la pantalla. La dona lee los mismos `conteos` que los chips y su leyenda
+ * filtra igual que ellos; la tendencia se pide aparte y, si falla, sólo deja el
+ * gráfico vacío: no es motivo para tapar el reporte con un error.
  */
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { Download, RefreshCw, Search, SearchX, TriangleAlert } from 'lucide-vue-next'
@@ -20,6 +26,8 @@ import api from '@/services/api'
 import BoticaBadge from '../components/ui/BoticaBadge.vue'
 import BoticaButton from '../components/ui/BoticaButton.vue'
 import BoticaEstadoVacio from '../components/ui/BoticaEstadoVacio.vue'
+import GraficoDistribucionInventario from '../components/graficos/GraficoDistribucionInventario.vue'
+import GraficoTendenciaSalida, { type PuntoTendencia } from '../components/graficos/GraficoTendenciaSalida.vue'
 import { useAdminToast } from '../composables/useAdminToast'
 
 type EstadoInventario = 'vigente' | 'por_vencer' | 'vencido' | 'agotado'
@@ -84,6 +92,8 @@ const respuesta = ref<RespuestaInventario | null>(null)
 const cargando = ref(false)
 const error = ref('')
 const descargando = ref(false)
+const tendencia = ref<PuntoTendencia[]>([])
+const cargandoTendencia = ref(false)
 
 const filas = computed(() => respuesta.value?.data ?? [])
 const conteos = computed(() => respuesta.value?.conteos)
@@ -118,6 +128,26 @@ const cargar = async () => {
   } finally {
     if (peticion === ultimaPeticion) cargando.value = false
   }
+}
+
+const cargarTendencia = async () => {
+  cargandoTendencia.value = true
+  try {
+    const { data } = await api.get<{ daily_rows?: Array<{ fecha: string; productos: number }> }>('/reportes/ventas', {
+      params: { period: 'month' },
+    })
+    tendencia.value = (data.daily_rows ?? []).map(fila => ({ fecha: fila.fecha, unidades: Number(fila.productos || 0) }))
+  } catch (e) {
+    console.error('Error cargando la tendencia de salida:', e)
+    tendencia.value = []
+  } finally {
+    cargandoTendencia.value = false
+  }
+}
+
+const actualizar = () => {
+  cargar()
+  cargarTendencia()
 }
 
 const alEscribir = () => {
@@ -212,7 +242,7 @@ const detalleProducto = (fila: FilaInventario) =>
 
 const codigoProducto = (fila: FilaInventario) => fila.codigo_barras || fila.codigo_digemid || ''
 
-onMounted(cargar)
+onMounted(actualizar)
 onBeforeUnmount(() => clearTimeout(temporizador))
 </script>
 
@@ -235,7 +265,7 @@ onBeforeUnmount(() => clearTimeout(temporizador))
         <BoticaButton
           :icono="RefreshCw"
           :disabled="cargando"
-          @click="cargar"
+          @click="actualizar"
         >
           Actualizar
         </BoticaButton>
@@ -295,6 +325,18 @@ onBeforeUnmount(() => clearTimeout(temporizador))
         </button>
       </div>
     </section>
+
+    <div class="grid grid-cols-1 gap-6 xl:grid-cols-2">
+      <GraficoDistribucionInventario
+        :conteos="conteos"
+        :activo="estado"
+        @filtrar="elegirEstado"
+      />
+      <GraficoTendenciaSalida
+        :puntos="tendencia"
+        :cargando="cargandoTendencia"
+      />
+    </div>
 
     <p
       v-if="error"
