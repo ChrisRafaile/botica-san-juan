@@ -99,8 +99,11 @@ class ProductoImagenCatalogoTest extends TestCase
             ['archivo' => '20734-blister.webp', 'nombre' => 'DEXAMETASONA', 'concentracion' => '4 mg', 'presentacion' => 'Caja Envase Blister Tabletas'],
         ]);
 
+        /* Cada subcadena tiene que ser exclusiva de su línea: Mockery asigna
+           cada escritura a la primera expectativa que coincide, y un
+           '[Simulación]' a secas se tragaría también la línea del resumen. */
         $this->artisan('catalogo:poblar-imagenes', ['--archivo' => $ruta, '--simular' => true])
-            ->expectsOutputToContain('[Simulación]')
+            ->expectsOutputToContain('[Simulación] Catálogo analizado')
             ->expectsOutputToContain('Asignadas: 0 | Ambiguas: 1 | Sin pareja: 0')
             ->expectsOutputToContain('Ambiguas (no se asignan):')
             ->assertSuccessful();
