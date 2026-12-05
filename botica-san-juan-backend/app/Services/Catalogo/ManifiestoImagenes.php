@@ -21,7 +21,7 @@ final class ManifiestoImagenes
     }
 
     /**
-     * @return list<array{archivo: string, nombre: string, concentracion: string, presentacion: string, laboratorios: list<string>, codigo_barras: ?string}>
+     * @return list<array{archivo: string, nombre: string, concentracion: string, presentacion: string, titulo: string, laboratorios: list<string>, codigo_barras: ?string}>
      *
      * @throws InvalidArgumentException si falta el archivo o el formato no es reconocible
      */
@@ -54,6 +54,9 @@ final class ManifiestoImagenes
                 'nombre' => trim((string) ($item['nombre'] ?? '')),
                 'concentracion' => trim((string) ($item['concentracion'] ?? '')),
                 'presentacion' => trim((string) ($item['presentacion'] ?? '')),
+                /* Título de la ficha de origen ("Clobetasol 0.05% Ungüento - Tubo 25 G"):
+                   solo desempata, por forma y unidades del envase. */
+                'titulo' => trim((string) ($item['fuente_titulo'] ?? '')),
                 'laboratorios' => [],
                 'codigo_barras' => isset($item['codigo_barras']) && trim((string) $item['codigo_barras']) !== ''
                     ? trim((string) $item['codigo_barras'])

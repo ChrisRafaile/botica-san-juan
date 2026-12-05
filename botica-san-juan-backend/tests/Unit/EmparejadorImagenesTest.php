@@ -157,6 +157,127 @@ class EmparejadorImagenesTest extends TestCase
         $this->assertCount(2, $r['ambiguas']);
     }
 
+    public function test_la_forma_del_titulo_separa_la_crema_del_unguento(): void
+    {
+        $productos = [
+            $this->producto(1, 'CLOBETASOL UNG 0.05% X25GR AC', 'AC FARMA GENERICOS', null, '0.05%'),
+            $this->producto(2, 'CLOBETASOL 0.05% (FARM) 25GR', 'AC FARMA S.A.', null, '0.05%'),
+        ];
+        $r = (new EmparejadorImagenes())->emparejar([
+            $this->foto('ung.webp', 'CLOBETASOL', '0.05 %', 'Tubo X 25 g', ['titulo' => 'Clobetasol 0.05% Ungüento - Tubo 25 G']),
+            $this->foto('cre.webp', 'CLOBETASOL', '0.05 %', 'Tubo X 25 g', ['titulo' => 'Clobetasol 0.05% Crema - Tubo 25 G']),
+        ], $productos);
+
+        $this->assertSame([
+            1 => ['archivo' => 'ung.webp', 'metodo' => 'nombre_forma'],
+            2 => ['archivo' => 'cre.webp', 'metodo' => 'nombre_forma'],
+        ], $r['asignaciones']);
+    }
+
+    public function test_las_unidades_del_titulo_desempatan_por_envase(): void
+    {
+        $r = (new EmparejadorImagenes())->emparejar(
+            [$this->foto('ena.webp', 'ENALAPRIL', '20 mg', 'Caja Envase Blister Tabletas', ['titulo' => 'Enalapril 20 Mg Tableta - Caja 100 UN'])],
+            [
+                $this->producto(1, 'ENALAPRIL 20MG X200 TAB PORTUGAL'),
+                $this->producto(2, 'ENALAPRIL 20MG X100 TAB PORTUGAL'),
+            ]
+        );
+
+        $this->assertSame([2 => ['archivo' => 'ena.webp', 'metodo' => 'nombre_envase']], $r['asignaciones']);
+    }
+
+    public function test_un_titulo_que_no_distingue_deja_la_foto_sin_asignar(): void
+    {
+        /* Mismas 100 tabletas en los dos: el blíster de 10 de la foto no elige. */
+        $r = (new EmparejadorImagenes())->emparejar(
+            [$this->foto('dexa.webp', 'DEXAMETASONA', '4 mg', 'Caja Envase Blister Tabletas', ['titulo' => 'Dexametasona 4Mg - Blister 10 UN'])],
+            [
+                $this->producto(1, 'DEXAMETASONA 4MG X 100 TAB LABOGEN', 'LABOGEN'),
+                $this->producto(2, 'DEXAMETASONA 4MG X 100TB PORTUGAL'),
+            ]
+        );
+
+        $this->assertSame([], $r['asignaciones']);
+        $this->assertSame([1, 2], $r['ambiguas'][0]['candidatos']);
+    }
+
+    public function test_farmaindustria_del_catalogo_es_farmindustria_de_la_foto(): void
+    {
+        $r = (new EmparejadorImagenes())->emparejar(
+            [$this->foto('sim.webp', 'SIMETICONA', '80 mg', 'Caja Envase Blister Tabletas', ['laboratorios' => ['FARMINDUSTRIA']])],
+            [
+                $this->producto(1, 'SIMETICONA 80MG (FARM) X30', 'FARMAINDUSTRIA GENERICOS'),
+                $this->producto(2, 'SIMETICONA 80MG X30', 'ABBO LABORATORIO'),
+            ]
+        );
+
+        $this->assertSame([1 => ['archivo' => 'sim.webp', 'metodo' => 'nombre_laboratorio']], $r['asignaciones']);
+    }
+
+    public function test_la_abreviatura_port_y_las_erratas_con_el_laboratorio_no_son_otro_producto(): void
+    {
+        $r = (new EmparejadorImagenes())->emparejar([
+            $this->foto('alb.webp', 'ALBENDAZOL', '100 mg/5 mL', 'Caja Frasco x 20 mL'),
+            $this->foto('fen.webp', 'FENAZOPIRIDINA', '100 mg'),
+        ], [
+            $this->producto(1, 'ALBENDAZOL JBE 100MGx20ML-PORT - GENE', 'GENERICOS'),
+            $this->producto(2, 'FENAZOPIRIDINA 100MG X100 TAB IPORTUGAL'),
+        ]);
+
+        $this->assertSame(['alb.webp', 'fen.webp'], array_column($r['asignaciones'], 'archivo'));
+    }
+
+    public function test_la_tableta_vaginal_es_el_ovulo_de_la_foto(): void
+    {
+        $r = (new EmparejadorImagenes())->emparejar(
+            [$this->foto('clo.webp', 'CLOTRIMAZOL', '500 mg', 'Caja Envase Blister Ovulos')],
+            [
+                $this->producto(1, 'CLOTRIMAZOL 500MG X10 TAB VAG. PORTUGAL'),
+                $this->producto(2, 'CLOTRIMAZOL 1% CREMA X20GR PORTUGAL'),
+            ]
+        );
+
+        $this->assertSame([1 => ['archivo' => 'clo.webp', 'metodo' => 'nombre']], $r['asignaciones']);
+    }
+
+    public function test_un_jarabe_sin_fuerza_escrita_casa_por_el_volumen_del_frasco(): void
+    {
+        $r = (new EmparejadorImagenes())->emparejar(
+            [$this->foto('para.webp', 'PARACETAMOL', '120 mg/5 mL', 'Frasco X 60 mL')],
+            [
+                $this->producto(1, 'PARACETAMOL JBE 60ML PORTUGAL'),
+                $this->producto(2, 'PARACETAMOL JBE 120ML PORTUGAL'),
+                $this->producto(3, 'PARACETAMOL 500MG X100 TAB PORTUGAL'),
+            ]
+        );
+
+        $this->assertSame([1 => ['archivo' => 'para.webp', 'metodo' => 'nombre']], $r['asignaciones']);
+    }
+
+    public function test_la_fuerza_escrita_gana_al_frasco_que_solo_coincide_en_volumen(): void
+    {
+        $r = (new EmparejadorImagenes())->emparejar(
+            [$this->foto('alb.webp', 'ALBENDAZOL', '100 mg/5 mL', 'Caja Frasco x 20 mL', ['laboratorios' => ['FARMINDUSTRIA']])],
+            [
+                $this->producto(1, 'ALBENDAZOL (FARM) 20ML X2', 'FARMAINDUSTRIA GENERICOS'),
+                $this->producto(2, 'ALBENDAZOL JBE 100MGx20ML-PORT - GENE', 'GENERICOS'),
+            ]
+        );
+
+        $this->assertSame([2 => ['archivo' => 'alb.webp', 'metodo' => 'nombre_concentracion']], $r['asignaciones']);
+    }
+
+    public function test_lee_las_unidades_del_envase_sin_confundirlas_con_volumenes(): void
+    {
+        $this->assertSame(['100'], EmparejadorImagenes::unidadesDelNombre('ENALAPRIL 20MG X100 TAB PORTUGAL'));
+        $this->assertSame(['2'], EmparejadorImagenes::unidadesDelNombre('FLUCONAZOL 150MG CJA X 2 CAP'));
+        $this->assertSame([], EmparejadorImagenes::unidadesDelNombre('ALBENDAZOL JBE 100MGx20ML-PORT'));
+        $this->assertSame('30', EmparejadorImagenes::unidadesDelTitulo('Simeticona 80 mg  - Caja 30UN'));
+        $this->assertSame('100', EmparejadorImagenes::unidadesDelTitulo('Orfenadrina Citrato 100MG - Caja 100 tabletas'));
+        $this->assertNull(EmparejadorImagenes::unidadesDelTitulo('Clobetasol 0.05% Crema - Tubo 25 G'));
+    }
+
     public function test_es_determinista_al_repetir_la_misma_entrada(): void
     {
         $emparejador = new EmparejadorImagenes();

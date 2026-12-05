@@ -29,9 +29,13 @@ use Illuminate\Support\Str;
  *  3. La concentración de la foto tiene que estar entera en el producto
  *     (400 mg + 30 mg / 5 mL exige los tres valores) y la forma farmacéutica,
  *     si ambos la declaran, tiene que coincidir (tabletas no casa con jarabe).
- *  4. Si quedan varios candidatos, el laboratorio de la foto desempata. Si aun
- *     así quedan varios, NO se asigna: un genérico de tres laboratorios es
- *     ambiguo y poner la caja de uno en el producto de otro confunde al cliente.
+ *  4. Si quedan varios candidatos se desempata, en este orden y quedándose en
+ *     cada paso con los que mejor encajan: la concentración escrita completa,
+ *     el laboratorio de la foto, la forma que nombra el título de la ficha de
+ *     origen ("... Ungüento - Tubo 25 G" frente a una crema) y las unidades del
+ *     envase ("Caja 100 UN" frente a "X200"). Si aun así quedan varios, NO se
+ *     asigna: dos productos idénticos en todo lo que la foto deja ver son
+ *     ambiguos y poner la caja de uno en el producto de otro confunde al cliente.
  *
  * Igual que el importador de SYSVGES, no empareja por parecido difuso: dejar un
  * producto sin foto es mejor que mostrar la de otro medicamento.
@@ -92,6 +96,19 @@ final class EmparejadorImagenes
         'EFERV', 'EFERVESCENTE', 'BLANDA', 'BLANDAS', 'SA', 'SAC', 'EIRL', 'LAB', 'LABORATORIO', 'LABORATORIOS',
         'GENERICO',
     ];
+
+    /**
+     * Laboratorios que SYSVGES y las fichas de origen escriben distinto:
+     * "FARMAINDUSTRIA" en el catálogo, "FARMINDUSTRIA" en la foto.
+     */
+    private const ALIAS_LABORATORIO = ['FARMAINDUSTRIA' => 'FARMINDUSTRIA'];
+
+    /**
+     * Abreviaturas de laboratorio que SYSVGES pega al nombre aunque el campo
+     * laboratorio diga otra cosa: "ALBENDAZOL JBE 100MGx20ML-PORT" figura como
+     * de "GENERICOS".
+     */
+    private const ABREVIATURAS_LABORATORIO = ['PORT', 'PORTUGAL'];
 
     /** @var array<string, string> palabra => forma */
     private array $formaPorPalabra = [];
@@ -242,25 +259,9 @@ final class EmparejadorImagenes
             }
 
             if (count($exactos) > 1) {
-                /* 4a. Desempata quien repite la concentración completa, con su
-                   volumen ("100MG/2ML" gana a "100MG X10 AMP"). */
-                $completos = array_values(array_filter(
-                    $exactos,
-                    fn (int $id) => array_diff($foto['concentraciones_completas'], $fichas[$id]['concentraciones']) === []
-                ));
-                if (count($completos) === 1 && count($foto['concentraciones_completas']) > count($foto['concentraciones'])) {
-                    $reclamos[$completos[0]][] = ['archivo' => $archivo, 'metodo' => 'nombre_concentracion', 'clave' => $foto['clave']];
-
-                    continue;
-                }
-
-                /* 4b. El laboratorio solo desempata; nunca descarta un candidato único. */
-                $delLaboratorio = array_values(array_filter(
-                    $exactos,
-                    fn (int $id) => $this->laboratorioCompatible($foto['laboratorios'], $fichas[$id]['laboratorio'])
-                ));
-                if (count($delLaboratorio) === 1) {
-                    $reclamos[$delLaboratorio[0]][] = ['archivo' => $archivo, 'metodo' => 'nombre_laboratorio', 'clave' => $foto['clave']];
+                $desempate = $this->desempatar($exactos, $foto, $fichas);
+                if ($desempate !== null) {
+                    $reclamos[$desempate[0]][] = ['archivo' => $archivo, 'metodo' => $desempate[1], 'clave' => $foto['clave']];
 
                     continue;
                 }
@@ -299,6 +300,50 @@ final class EmparejadorImagenes
     }
 
     /**
+     * Desempate entre candidatos que casan por nombre, concentración y forma.
+     * Cada paso se queda con los candidatos que cumplen; si no cumple ninguno,
+     * el paso no dice nada y se sigue con los mismos. Gana el primero que deja
+     * uno solo.
+     *
+     * @param  list<int>  $candidatos
+     * @param  array<string, mixed>  $foto
+     * @param  array<int, array<string, mixed>>  $fichas
+     * @return array{0: int, 1: string}|null producto y método, o null si sigue habiendo varios
+     */
+    private function desempatar(array $candidatos, array $foto, array $fichas): ?array
+    {
+        $pasos = [
+            /* La concentración completa, con su volumen ("100MG/2ML" gana a
+               "100MG X10 AMP"). Solo si la foto declara algo más que la fuerza. */
+            ['nombre_concentracion', fn (array $f) => count($foto['concentraciones_completas']) > count($foto['concentraciones'])
+                && array_diff($foto['concentraciones_completas'], $f['concentraciones']) === []],
+            /* La fuerza escrita gana a la deducida por el volumen del frasco. */
+            ['nombre_concentracion', fn (array $f) => array_diff($foto['concentraciones'], $f['concentraciones']) === []],
+            ['nombre_laboratorio', fn (array $f) => $this->laboratorioCompatible($foto['laboratorios'], $f['laboratorio'])],
+            /* La forma del título: primero quien la escribe igual, después
+               quien al menos no escribe otra (una crema no es el ungüento). */
+            ['nombre_forma', fn (array $f) => $foto['titulo_formas'] !== []
+                && array_intersect($foto['titulo_formas'], $f['formas']['formas']) !== []],
+            ['nombre_forma', fn (array $f) => $foto['titulo_formas'] !== []
+                && ($f['formas']['formas'] === [] || array_intersect($foto['titulo_formas'], $f['formas']['formas']) !== [])],
+            ['nombre_envase', fn (array $f) => $foto['titulo_unidades'] !== null
+                && in_array($foto['titulo_unidades'], $f['unidades'], true)],
+        ];
+
+        foreach ($pasos as [$metodo, $cumple]) {
+            $quedan = array_values(array_filter($candidatos, fn (int $id) => $cumple($fichas[$id])));
+            if (count($quedan) === 1) {
+                return [$quedan[0], $metodo];
+            }
+            if ($quedan !== []) {
+                $candidatos = $quedan;
+            }
+        }
+
+        return null;
+    }
+
+    /**
      * @param  array<string, mixed>  $p
      * @return array<string, mixed>
      */
@@ -307,7 +352,7 @@ final class EmparejadorImagenes
         $nombre = (string) ($p['nombre'] ?? '');
         $sinSufijo = self::nombreSinSufijoLaboratorio($nombre);
         $tokens = $this->tokensNombre($sinSufijo);
-        $laboratorio = self::normalizar((string) ($p['laboratorio'] ?? ''));
+        $laboratorio = self::laboratorio((string) ($p['laboratorio'] ?? ''));
         $textoConcentracion = ((string) ($p['concentracion'] ?? '')).' '.$nombre;
         $concentraciones = self::concentraciones($textoConcentracion);
         $textoForma = $nombre.' '.($p['presentacion'] ?? '');
@@ -321,6 +366,7 @@ final class EmparejadorImagenes
             'concentraciones' => $concentraciones,
             'numeros_sueltos' => $this->numerosSueltos($nombre),
             'formas' => $this->formas($textoForma, $tieneVolumen),
+            'unidades' => self::unidadesDelNombre($nombre),
             'laboratorio' => $laboratorio,
             'laboratorio_tokens' => $laboratorio === '' ? [] : explode(' ', $laboratorio),
             'laboratorio_compacto' => str_replace(' ', '', $laboratorio),
@@ -347,7 +393,7 @@ final class EmparejadorImagenes
 
         $laboratorios = [];
         foreach ((array) ($entrada['laboratorios'] ?? []) as $lab) {
-            $lab = self::normalizar((string) $lab);
+            $lab = self::laboratorio((string) $lab);
             if ($lab !== '') {
                 $laboratorios[] = $lab;
             }
@@ -357,8 +403,16 @@ final class EmparejadorImagenes
         sort($concentraciones);
 
         $completas = self::concentraciones($concentracion);
+        $titulo = (string) ($entrada['titulo'] ?? '');
 
         return [
+            /* Volumen del envase de la foto ("Frasco X 60 mL" → 60ML). */
+            'volumenes' => array_values(array_filter(
+                self::concentraciones($presentacion),
+                fn (string $c) => str_ends_with($c, 'ML')
+            )),
+            'titulo_formas' => $this->formas($titulo, false)['formas'],
+            'titulo_unidades' => self::unidadesDelTitulo($titulo),
             'compacto' => implode('', $tokensNombre),
             'concentraciones' => $concentraciones,
             'concentraciones_completas' => $completas === [] ? $concentraciones : $completas,
@@ -442,11 +496,18 @@ final class EmparejadorImagenes
      */
     private function esDelLaboratorio(string $token, array $ficha): bool
     {
-        if (in_array($token, $ficha['laboratorio_tokens'], true)) {
+        if (in_array($token, $ficha['laboratorio_tokens'], true)
+            || in_array($token, self::ABREVIATURAS_LABORATORIO, true)) {
             return true;
         }
         if (strlen($token) < 3) {
             return false;
+        }
+        /* Erratas de SYSVGES que contienen el laboratorio entero: "IPORTUGAL". */
+        foreach ($ficha['laboratorio_tokens'] as $parte) {
+            if (strlen($parte) >= 6 && str_contains($token, $parte)) {
+                return true;
+            }
         }
         if ($ficha['laboratorio_compacto'] !== '' && str_starts_with($ficha['laboratorio_compacto'], $token)) {
             return true;
@@ -474,6 +535,16 @@ final class EmparejadorImagenes
      */
     private function concentracionCompatible(array $foto, array $ficha): bool
     {
+        /* Un líquido sin fuerza escrita ("PARACETAMOL JBE 60ML PORTUGAL") casa
+           con la foto si el frasco tiene el mismo volumen: el nombre ya fijó el
+           medicamento y el volumen fija la presentación. Si el producto escribe
+           alguna fuerza, manda la regla general. */
+        $fuerzas = array_filter($ficha['concentraciones'], fn (string $c) => ! str_ends_with($c, 'ML'));
+        if ($fuerzas === [] && $ficha['numeros_sueltos'] === []
+            && array_intersect($foto['volumenes'], $ficha['concentraciones']) !== []) {
+            return true;
+        }
+
         foreach ($foto['concentraciones'] as $c) {
             if (in_array($c, $ficha['concentraciones'], true)) {
                 continue;
@@ -543,6 +614,11 @@ final class EmparejadorImagenes
                 $formas[$this->formaPorPalabra[$token]] = true;
             }
         }
+        /* "TAB VAG" es una tableta vaginal: lo que las fichas llaman óvulo. */
+        if (isset($formas['TABLETA']) && array_intersect($tokens, ['VAG', 'VAGINAL']) !== []) {
+            unset($formas['TABLETA']);
+            $formas['OVULO'] = true;
+        }
         $formas = array_keys($formas);
 
         $familias = array_values(array_unique(array_map(fn (string $f) => self::FAMILIAS[$f], $formas)));
@@ -569,6 +645,43 @@ final class EmparejadorImagenes
         preg_match_all('/(?<![X\d.,])(\d+(?:[.,]\d+)?)(?![\d.,]*\s*(?:MCG|MG|ML|GRS|GR|G|UI|%|CC))(?![\d.,])/', $texto, $m);
 
         return array_values(array_unique(array_map(self::numero(...), $m[1])));
+    }
+
+    /** Laboratorio normalizado, con la grafía unificada ("FARMAINDUSTRIA" → "FARMINDUSTRIA"). */
+    private static function laboratorio(string $texto): string
+    {
+        $normal = self::normalizar($texto);
+
+        return implode(' ', array_map(
+            fn (string $parte) => self::ALIAS_LABORATORIO[$parte] ?? $parte,
+            $normal === '' ? [] : explode(' ', $normal)
+        ));
+    }
+
+    /**
+     * Unidades del envase que SYSVGES escribe tras la "X": "ENALAPRIL 20MG
+     * X100 TAB" → ['100']. No cuenta un volumen o un peso ("100MGx20ML").
+     *
+     * @return list<string>
+     */
+    public static function unidadesDelNombre(string $nombre): array
+    {
+        preg_match_all('/\bX (\d+)\b(?! (?:ML|MG|MCG|G|GR|GRS|CC)\b)/', self::normalizar($nombre), $m);
+
+        return array_values(array_unique($m[1]));
+    }
+
+    /**
+     * Unidades del envase en el título de la ficha de origen: "... - Caja 100
+     * UN" → '100'; "Blister 10 UN" → '10'. Null si no las dice.
+     */
+    public static function unidadesDelTitulo(string $titulo): ?string
+    {
+        return preg_match(
+            '/\b(?:CAJA|BLISTER|FRASCO|SOBRE|DISPLAY)\s+(\d+)\s+(?:UN|UND|UNIDADES|TABLETAS|CAPSULAS|COMPRIMIDOS|SOBRES|AMPOLLAS)\b/',
+            self::normalizar($titulo),
+            $m
+        ) ? (string) (int) $m[1] : null;
     }
 
     private static function numero(string $valor): string
