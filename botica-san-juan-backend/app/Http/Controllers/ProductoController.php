@@ -4,8 +4,8 @@ namespace App\Http\Controllers;
 
 use App\Models\DigemidCatalogo;
 use App\Models\Producto;
+use App\Services\Catalogo\AlmacenImagenesProductos;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\File;
 use Illuminate\Validation\ValidationException;
@@ -486,32 +486,21 @@ class ProductoController extends Controller
         ];
     }
 
+    /**
+     * Con bucket configurado devuelve la URL pública absoluta; sin él,
+     * `storage/productos/...`. Ver AlmacenImagenesProductos.
+     */
     private function guardarImagenSubida(Request $request): string
     {
-        $ruta = $request->file('imagen')->store('productos', 'public');
-
-        return 'storage/' . $ruta;
+        return app(AlmacenImagenesProductos::class)->guardar($request->file('imagen'));
     }
 
     /**
-     * Elimina el archivo en el disco público únicamente si pertenece a `storage/` y ningún otro producto lo referencia
-     * (evita borrar una foto WebP compartida del catálogo maestro).
+     * Borra la foto anterior solo si es una subida propia que ningún otro
+     * producto usa; nunca las WebP versionadas del catálogo ni URLs ajenas.
      */
     private function eliminarImagenHuerfana(?string $rutaActual, int $productoId): void
     {
-        $relativa = ltrim(trim((string) $rutaActual), '/');
-        if (! str_starts_with($relativa, 'storage/')) {
-            return;
-        }
-
-        $compartida = Producto::where('id', '!=', $productoId)
-            ->where('imagen', $rutaActual)
-            ->exists();
-
-        if ($compartida) {
-            return;
-        }
-
-        Storage::disk('public')->delete(substr($relativa, strlen('storage/')));
+        app(AlmacenImagenesProductos::class)->eliminarSiHuerfana($rutaActual, $productoId);
     }
 }
