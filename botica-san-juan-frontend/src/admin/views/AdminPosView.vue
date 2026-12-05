@@ -26,7 +26,7 @@
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import {
   Search, ShoppingCart, Trash2, User, Receipt, TriangleAlert,
-  Package, X, CircleCheck, Keyboard, Loader,
+  Package, X, CircleCheck, Keyboard, Loader, QrCode,
 } from 'lucide-vue-next'
 import {
   usePuntoVenta, MEDIOS_PAGO, daVuelto,
@@ -40,6 +40,9 @@ import { motivoNoEmitible, puedeFactura as puedeFacturaCliente } from '../utils/
 import BoticaEstadoVacio from '../components/ui/BoticaEstadoVacio.vue'
 import EstadoConexionCaja from '../components/EstadoConexionCaja.vue'
 import TicketContingencia from '../components/TicketContingencia.vue'
+import QrComprobante from '../components/QrComprobante.vue'
+import { cobrosConQr, obtenerMediosQr, type MediosQr } from '../services/mediosPagoQr'
+import { urlDeMedia } from '@/utils/media'
 import ImagenConRespaldo from '@/components/ImagenConRespaldo.vue'
 import api from '@/services/api'
 import { useOfflineStore } from '@/stores/offline'
@@ -86,6 +89,7 @@ const lineaSeleccionada = ref<string | null>(null)
 const panelCliente = ref(false)
 const panelAtajos = ref(false)
 const confirmacionParcial = ref<null | { faltantes: number; total: number }>(null)
+const qrComprobanteId = ref<number | null>(null)
 const ultimaVenta = ref<null | { id: number; total: number; comprobante: ComprobanteEmitido | null }>(null)
 
 /* Contingencia: el store decide el camino del cobro y la vista solo refleja
@@ -130,6 +134,33 @@ const importePrimero = computed(() => {
 const importeSegundo = computed(
   () => Math.round((totales.value.total - importePrimero.value) * 100) / 100,
 )
+
+/* QR de Yape y Plin de la botica (Configuración). Se piden al abrir la caja;
+   si fallan, el cobro sigue igual, solo que sin el QR en pantalla. */
+const mediosQr = ref<MediosQr | null>(null)
+
+const esBilletera = (medio: MedioPago) => medio === 'yape' || medio === 'plin'
+
+/** Lo que se cobra con Yape o Plin en este cobro, con el monto exacto de cada uno. */
+const cobrosConQrEnPantalla = computed(() =>
+  cobrosConQr(
+    {
+      medio: medioElegido.value,
+      monto: importePrimero.value,
+      segundoMedio: dividir.value ? medioSecundario.value : null,
+      montoSegundo: importeSegundo.value,
+    },
+    mediosQr.value,
+  ).map(cobro => ({ ...cobro, imagen: urlDeMedia(cobro.imagen) ?? '' })),
+)
+
+async function cargarMediosQr() {
+  try {
+    mediosQr.value = await obtenerMediosQr()
+  } catch {
+    mediosQr.value = null
+  }
+}
 
 /** Billetes habituales, para no teclear el importe recibido. */
 const atajosEfectivo = computed(() => {
@@ -656,6 +687,7 @@ onMounted(async () => {
   window.addEventListener('keydown', alPulsar)
   enfocarBusqueda()
   precalentarSunat()
+  void cargarMediosQr()
   void cargarCategorias()
   void cargarCatalogo(null)
 
@@ -1231,6 +1263,21 @@ const etiquetaForma: Record<string, string> = {
             Última venta #{{ ultimaVenta.id }} · {{ soles(Number(ultimaVenta.total)) }}
           </template>
         </span>
+        <button
+          v-if="ultimaVenta.comprobante"
+          type="button"
+          class="ml-auto rounded-lg p-1.5 text-texto-secundario hover:bg-exito-500/10"
+          title="Ver código QR SUNAT"
+          aria-label="Ver código QR SUNAT"
+          data-prueba="qr-ultima-venta"
+          @click="qrComprobanteId = ultimaVenta.comprobante.id"
+        >
+          <QrCode class="size-4" />
+        </button>
+        <QrComprobante
+          :comprobante-id="qrComprobanteId"
+          @close="qrComprobanteId = null"
+        />
       </div>
     </aside>
 
@@ -1546,13 +1593,58 @@ const etiquetaForma: Record<string, string> = {
               </p>
             </div>
 
+            <!-- Yape / Plin: el QR de la botica con el monto exacto -->
+            <div
+              v-for="cobroQr in cobrosConQrEnPantalla"
+              :key="cobroQr.medio"
+              class="mt-4 flex items-center gap-4 rounded-xl border border-botica-200 bg-botica-50/60 p-3 dark:bg-botica-500/10"
+              :data-prueba="`qr-${cobroQr.medio}`"
+            >
+              <img
+                v-if="cobroQr.imagen"
+                :src="cobroQr.imagen"
+                :alt="`QR de ${cobroQr.etiqueta} de la botica`"
+                class="size-36 shrink-0 rounded-lg bg-white object-contain p-1"
+              >
+              <div
+                v-else
+                class="flex size-36 shrink-0 items-center justify-center rounded-lg border border-dashed border-borde-base bg-white p-2 text-center text-xs text-texto-terciario"
+              >
+                Sin QR de {{ cobroQr.etiqueta }}. Súbelo en Configuración.
+              </div>
+              <div class="min-w-0">
+                <p class="text-xs font-medium uppercase tracking-wide text-texto-terciario">
+                  Cobrar con {{ cobroQr.etiqueta }}
+                </p>
+                <p
+                  class="font-display text-3xl font-semibold tabular-nums text-texto-primario"
+                  :data-prueba="`monto-${cobroQr.medio}`"
+                >
+                  S/ {{ cobroQr.monto.toFixed(2) }}
+                </p>
+                <p
+                  v-if="cobroQr.numero"
+                  class="mt-1 text-sm tabular-nums text-texto-secundario"
+                >
+                  {{ cobroQr.numero }}
+                </p>
+                <p
+                  v-if="cobroQr.titular"
+                  class="truncate text-sm text-texto-secundario"
+                >
+                  {{ cobroQr.titular }}
+                </p>
+              </div>
+            </div>
+
             <!-- Tarjeta / billetera: referencia para conciliar -->
-            <div v-else class="mt-4">
+            <div v-if="!daVuelto(medioElegido)" class="mt-4">
               <label
                 for="cobro-referencia"
                 class="text-xs font-medium uppercase tracking-wide text-texto-terciario"
               >
-                Referencia <span class="normal-case text-texto-terciario">(opcional)</span>
+                {{ esBilletera(medioElegido) ? 'Número de operación' : 'Referencia' }}
+                <span class="normal-case text-texto-terciario">(opcional)</span>
               </label>
 
               <input
@@ -1560,7 +1652,7 @@ const etiquetaForma: Record<string, string> = {
                 v-model="referenciaPago"
                 type="text"
                 maxlength="60"
-                :placeholder="medioElegido === 'tarjeta' ? 'Últimos 4 dígitos' : 'Código de operación'"
+                :placeholder="medioElegido === 'tarjeta' ? 'Últimos 4 dígitos' : 'Nº de operación del comprobante del cliente'"
                 class="mt-1.5 h-11 w-full rounded-lg border border-borde-base bg-superficie-elevada px-3 text-sm text-texto-primario focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-anillo-foco"
               >
             </div>

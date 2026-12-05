@@ -24,6 +24,7 @@ use App\Http\Controllers\ReporteInventarioController;
 use App\Http\Controllers\PagoController;
 use App\Http\Controllers\PedidoController;
 use App\Http\Controllers\ConteoController;
+use App\Http\Controllers\MediosPagoQrController;
 use App\Http\Controllers\PosController;
 use App\Http\Controllers\SincronizacionController;
 use App\Http\Controllers\PedidoDetalleController;
@@ -453,6 +454,8 @@ Route::middleware(['auth:sanctum', 'throttle:api'])->group(function () {
         ->can('view', 'comprobante');
     Route::get('facturacion/documentos/{comprobante}/pdf', [FacturacionController::class, 'descargarPdf'])
         ->can('view', 'comprobante');
+    Route::get('facturacion/documentos/{comprobante}/qr', [FacturacionController::class, 'datosQr'])
+        ->can('view', 'comprobante');
     /* La constancia de recepcion se entrega integra y con la misma regla de
        propiedad que el XML y el PDF: es un documento del titular, no un dato
        publico del sistema. */
@@ -623,6 +626,12 @@ Route::middleware(['auth:sanctum', 'admin', 'throttle:api'])->prefix('pos')->gro
     /* La caja lo pide al abrirse para despertar al firmante en Render antes
        del primer cobro. Ver SunatClient::precalentar. */
     Route::get('/precalentar-sunat', [PosController::class, 'precalentarSunat']);
+});
+
+/* QR de Yape y Plin: Configuración los sube y el POS los muestra al cobrar. */
+Route::middleware(['auth:sanctum', 'admin', 'throttle:api'])->prefix('configuracion')->group(function () {
+    Route::get('/medios-qr', [MediosPagoQrController::class, 'index']);
+    Route::post('/medios-qr/{medio}', [MediosPagoQrController::class, 'update'])->whereIn('medio', MediosPagoQrController::MEDIOS);
 });
 
 Route::middleware(['auth:sanctum', 'admin', 'throttle:api', 'audit.critical'])->prefix('pos')->group(function () {
