@@ -13,22 +13,30 @@ class ProductoImagenCatalogoTest extends TestCase
 {
     use RefreshDatabase;
 
+    /** @var list<string> */
+    private array $manifiestos = [];
+
+    protected function tearDown(): void
+    {
+        foreach ($this->manifiestos as $ruta) {
+            @unlink($ruta);
+        }
+        parent::tearDown();
+    }
+
     private function categoria(): Categoria
     {
-        return Categoria::firstOrCreate(
-            ['slug' => 'antibioticos'],
-            ['nombre' => 'Antibioticos']
-        );
+        return Categoria::firstOrCreate(['slug' => 'antibioticos'], ['nombre' => 'Antibioticos']);
     }
 
     private function crearProducto(array $atributos = []): Producto
     {
         return Producto::create(array_merge([
-            'nombre' => 'AMOXICILINA',
-            'concentracion' => '500 mg',
+            'nombre' => 'AMOXICILINA 500MG X100 CAP PORTUGAL',
+            'concentracion' => '500MG',
             'laboratorio' => 'PORTUGAL',
-            'presentacion' => 'Caja Envase Blister Cápsulas',
-            'tipo' => 'CAPSULA',
+            'presentacion' => 'Unidad',
+            'tipo' => 'UNIDAD',
             'categoria_id' => $this->categoria()->id,
             'stock' => 60,
             'precio' => 1.80,
@@ -37,152 +45,220 @@ class ProductoImagenCatalogoTest extends TestCase
         ], $atributos));
     }
 
-    public function test_comando_poblar_imagenes_asigna_fotos_verificadas_y_es_idempotente(): void
+    /** Manifiesto en el formato actual: una entrada por foto, sin IDs. */
+    private function manifiesto(array $imagenes): string
+    {
+        $ruta = tempnam(sys_get_temp_dir(), 'corr_').'.json';
+        file_put_contents($ruta, json_encode(['fuente' => 'https://www.boticasperu.pe', 'imagenes' => $imagenes], JSON_UNESCAPED_UNICODE));
+        $this->manifiestos[] = $ruta;
+
+        return $ruta;
+    }
+
+    public function test_asigna_fotos_por_nombre_sin_usar_ids_y_es_idempotente(): void
     {
         Storage::fake('public');
-        Storage::disk('public')->put('productos/38530.webp', 'webp-binario-amoxicilina');
-        Storage::disk('public')->put('productos/12313-blister.webp', 'webp-binario-apronax');
+        Storage::disk('public')->put('productos/38530.webp', 'webp-amoxicilina');
+        Storage::disk('public')->put('productos/12313-blister.webp', 'webp-apronax');
 
         $amoxicilina = $this->crearProducto();
         $apronax = $this->crearProducto([
-            'nombre' => 'APRONAX',
-            'concentracion' => '550 mg',
-            'tipo' => 'TABLETA',
-            'requiere_receta' => false,
-            'precio' => 2.50,
+            'nombre' => 'APRONAX 550MG X120 TAB BAYER',
+            'concentracion' => '550MG',
+            'laboratorio' => 'BAYER PERU S.A.',
         ]);
-        $paracetamol = $this->crearProducto([
-            'nombre' => 'PARACETAMOL',
-            'concentracion' => '500 mg',
-            'tipo' => 'TABLETA',
-            'requiere_receta' => false,
-            'precio' => 0.50,
+        $paracetamol = $this->crearProducto(['nombre' => 'PARACETAMOL 500MG X100 TAB PORTUGAL']);
+
+        $ruta = $this->manifiesto([
+            ['archivo' => '38530.webp', 'nombre' => 'AMOXICILINA', 'concentracion' => '500 mg', 'presentacion' => 'Caja Envase Blister Cápsulas'],
+            ['archivo' => '12313-blister.webp', 'nombre' => 'APRONAX', 'concentracion' => '550 mg', 'presentacion' => 'Caja Envase Blíster Tabletas Recubiertas'],
         ]);
 
-        $rutaManifiesto = tempnam(sys_get_temp_dir(), 'corr_') . '.json';
-        file_put_contents($rutaManifiesto, json_encode([
-            'fuente' => 'https://www.boticasperu.pe',
-            'correspondencias' => [
-                ['producto_id' => $amoxicilina->id, 'imagen' => 'storage/productos/38530.webp'],
-                ['producto_id' => $apronax->id, 'imagen' => 'storage/productos/12313-blister.webp'],
-            ],
-        ], JSON_UNESCAPED_UNICODE));
+        $this->artisan('catalogo:poblar-imagenes', ['--archivo' => $ruta])
+            ->expectsOutputToContain('Actualizados: 2 | Sin cambios: 0 | Sin coincidencia (respaldo): 1')
+            ->assertSuccessful();
 
-        try {
-            $this->artisan('catalogo:poblar-imagenes', ['--archivo' => $rutaManifiesto])
-                ->expectsOutputToContain('Actualizados: 2 | Sin cambios: 0 | Sin coincidencia (respaldo): 1')
-                ->assertSuccessful();
+        $this->assertSame('storage/productos/38530.webp', $amoxicilina->fresh()->imagen);
+        $this->assertSame('storage/productos/12313-blister.webp', $apronax->fresh()->imagen);
+        $this->assertSame(PoblarImagenesProductos::IMAGEN_RESPALDO_DEFECTO, $paracetamol->fresh()->imagen);
 
-            $this->assertSame('storage/productos/38530.webp', $amoxicilina->fresh()->imagen);
-            $this->assertSame('storage/productos/12313-blister.webp', $apronax->fresh()->imagen);
-            $this->assertSame(
-                PoblarImagenesProductos::IMAGEN_RESPALDO_DEFECTO,
-                $paracetamol->fresh()->imagen
-            );
-
-            // Segunda ejecución: debe ser estrictamente idempotente
-            $this->artisan('catalogo:poblar-imagenes', ['--archivo' => $rutaManifiesto])
-                ->expectsOutputToContain('Actualizados: 0 | Sin cambios: 2 | Sin coincidencia (respaldo): 1')
-                ->assertSuccessful();
-        } finally {
-            @unlink($rutaManifiesto);
-        }
+        // Segunda ejecución: no cambia nada.
+        $this->artisan('catalogo:poblar-imagenes', ['--archivo' => $ruta])
+            ->expectsOutputToContain('Actualizados: 0 | Sin cambios: 2 | Sin coincidencia (respaldo): 1')
+            ->assertSuccessful();
     }
 
-    public function test_comando_omite_correspondencia_si_archivo_no_existe_en_disco(): void
+    public function test_un_producto_ambiguo_no_recibe_foto_y_simular_no_escribe(): void
     {
         Storage::fake('public');
+        Storage::disk('public')->put('productos/20734-blister.webp', 'webp-dexametasona');
 
-        $albendazol = $this->crearProducto([
-            'nombre' => 'ALBENDAZOL',
-            'concentracion' => '100 mg/5 mL',
-            'presentacion' => 'Frasco x 20 mL',
-            'tipo' => 'SUSPENSION',
-            'requiere_receta' => false,
+        $labogen = $this->crearProducto(['nombre' => 'DEXAMETASONA 4MG X 100 TAB LABOGEN', 'laboratorio' => 'LABOGEN']);
+        $portugal = $this->crearProducto(['nombre' => 'DEXAMETASONA 4MG X 100TB PORTUGAL']);
+        $ruta = $this->manifiesto([
+            ['archivo' => '20734-blister.webp', 'nombre' => 'DEXAMETASONA', 'concentracion' => '4 mg', 'presentacion' => 'Caja Envase Blister Tabletas'],
         ]);
 
-        $rutaManifiesto = tempnam(sys_get_temp_dir(), 'corr_') . '.json';
-        file_put_contents($rutaManifiesto, json_encode([
-            'correspondencias' => [
-                ['producto_id' => $albendazol->id, 'imagen' => 'storage/productos/inexistente.webp'],
-            ],
-        ]));
+        $this->artisan('catalogo:poblar-imagenes', ['--archivo' => $ruta, '--simular' => true])
+            ->expectsOutputToContain('[Simulación]')
+            ->expectsOutputToContain('Asignadas: 0 | Ambiguas: 1 | Sin pareja: 0')
+            ->expectsOutputToContain('Ambiguas (no se asignan):')
+            ->assertSuccessful();
 
-        try {
-            $this->artisan('catalogo:poblar-imagenes', ['--archivo' => $rutaManifiesto])
-                ->expectsOutputToContain('Archivos faltantes en disco: 1')
-                ->assertSuccessful();
+        $this->artisan('catalogo:poblar-imagenes', ['--archivo' => $ruta])->assertSuccessful();
 
-            $this->assertSame(
-                PoblarImagenesProductos::IMAGEN_RESPALDO_DEFECTO,
-                $albendazol->fresh()->imagen
-            );
-        } finally {
-            @unlink($rutaManifiesto);
-        }
+        $this->assertSame(PoblarImagenesProductos::IMAGEN_RESPALDO_DEFECTO, $labogen->fresh()->imagen);
+        $this->assertSame(PoblarImagenesProductos::IMAGEN_RESPALDO_DEFECTO, $portugal->fresh()->imagen);
     }
 
-    public function test_comando_repone_respaldo_por_defecto_en_productos_fuera_de_manifiesto(): void
+    public function test_simular_informa_lo_que_asignaria_sin_tocar_la_base(): void
     {
         Storage::fake('public');
-
-        $huerfano = $this->crearProducto([
-            'nombre' => 'LORATADINA',
-            'concentracion' => '10 mg',
-            'tipo' => 'TABLETA',
-            'imagen' => 'storage/productos/archivo-eliminado.webp',
+        Storage::disk('public')->put('productos/38530.webp', 'webp-amoxicilina');
+        $amoxicilina = $this->crearProducto();
+        $ruta = $this->manifiesto([
+            ['archivo' => '38530.webp', 'nombre' => 'AMOXICILINA', 'concentracion' => '500 mg', 'presentacion' => 'Caja Envase Blister Cápsulas'],
         ]);
 
-        $rutaManifiesto = tempnam(sys_get_temp_dir(), 'corr_') . '.json';
-        file_put_contents($rutaManifiesto, json_encode(['correspondencias' => []]));
+        $this->artisan('catalogo:poblar-imagenes', ['--archivo' => $ruta, '--dry-run' => true])
+            ->expectsOutputToContain('Actualizados: 1')
+            ->expectsOutputToContain('Asignadas: 1')
+            ->assertSuccessful();
 
-        try {
-            $this->artisan('catalogo:poblar-imagenes', [
-                '--archivo' => $rutaManifiesto,
-            ])
-                ->expectsOutputToContain('Restaurados a respaldo: 1')
-                ->assertSuccessful();
+        $this->assertSame(PoblarImagenesProductos::IMAGEN_RESPALDO_DEFECTO, $amoxicilina->fresh()->imagen);
+    }
 
-            $this->assertSame(
-                PoblarImagenesProductos::IMAGEN_RESPALDO_DEFECTO,
-                $huerfano->fresh()->imagen
-            );
+    public function test_acepta_el_formato_antiguo_e_ignora_sus_producto_id(): void
+    {
+        Storage::fake('public');
+        Storage::disk('public')->put('productos/38530.webp', 'webp-amoxicilina');
+        $amoxicilina = $this->crearProducto();
 
-            // Segunda ejecución sin cambios pendientes (idempotente)
-            $this->artisan('catalogo:poblar-imagenes', [
-                '--archivo' => $rutaManifiesto,
-            ])
-                ->expectsOutputToContain('Restaurados a respaldo: 0')
-                ->assertSuccessful();
-        } finally {
-            @unlink($rutaManifiesto);
+        $ruta = tempnam(sys_get_temp_dir(), 'corr_').'.json';
+        $this->manifiestos[] = $ruta;
+        file_put_contents($ruta, json_encode(['correspondencias' => [
+            // El 999 999 no existe: el ID ya no decide nada.
+            ['producto_id' => 999999, 'nombre' => 'AMOXICILINA', 'concentracion' => '500 mg',
+                'presentacion' => 'Caja Envase Blister Cápsulas', 'imagen' => 'storage/productos/38530.webp'],
+        ]]));
+
+        $this->artisan('catalogo:poblar-imagenes', ['--archivo' => $ruta])->assertSuccessful();
+
+        $this->assertSame('storage/productos/38530.webp', $amoxicilina->fresh()->imagen);
+    }
+
+    public function test_omite_la_foto_si_el_archivo_no_existe_en_disco(): void
+    {
+        Storage::fake('public');
+        $amoxicilina = $this->crearProducto();
+        $ruta = $this->manifiesto([
+            ['archivo' => 'inexistente.webp', 'nombre' => 'AMOXICILINA', 'concentracion' => '500 mg', 'presentacion' => ''],
+        ]);
+
+        $this->artisan('catalogo:poblar-imagenes', ['--archivo' => $ruta])
+            ->expectsOutputToContain('Archivos faltantes en disco: 1')
+            ->assertSuccessful();
+
+        $this->assertSame(PoblarImagenesProductos::IMAGEN_RESPALDO_DEFECTO, $amoxicilina->fresh()->imagen);
+    }
+
+    public function test_repone_rutas_rotas_pero_respeta_las_fotos_subidas_desde_el_panel(): void
+    {
+        Storage::fake('public');
+        Storage::disk('public')->put('productos/subida-vigente.jpg', 'jpg');
+
+        $rota = $this->crearProducto(['nombre' => 'LORATADINA 10MG X100 TAB PORTUGAL', 'imagen' => 'storage/productos/archivo-eliminado.webp']);
+        $local = $this->crearProducto(['nombre' => 'CETIRIZINA 10MG X100 TAB PORTUGAL', 'imagen' => 'storage/productos/subida-vigente.jpg']);
+        $nube = $this->crearProducto(['nombre' => 'OMEPRAZOL 20MG X100 CAP PORTUGAL', 'imagen' => 'https://fotos.ejemplo.test/productos/omeprazol.webp']);
+        $ruta = $this->manifiesto([]);
+
+        $this->artisan('catalogo:poblar-imagenes', ['--archivo' => $ruta])
+            ->expectsOutputToContain('Restaurados a respaldo: 1 | Personalizadas (no se tocan): 2')
+            ->assertSuccessful();
+
+        $this->assertSame(PoblarImagenesProductos::IMAGEN_RESPALDO_DEFECTO, $rota->fresh()->imagen);
+        $this->assertSame('storage/productos/subida-vigente.jpg', $local->fresh()->imagen);
+        $this->assertSame('https://fotos.ejemplo.test/productos/omeprazol.webp', $nube->fresh()->imagen);
+
+        $this->artisan('catalogo:poblar-imagenes', ['--archivo' => $ruta])
+            ->expectsOutputToContain('Restaurados a respaldo: 0')
+            ->assertSuccessful();
+    }
+
+    public function test_una_foto_subida_no_se_pisa_aunque_el_manifiesto_tenga_pareja(): void
+    {
+        Storage::fake('public');
+        Storage::disk('public')->put('productos/38530.webp', 'webp-amoxicilina');
+        $amoxicilina = $this->crearProducto(['imagen' => 'https://fotos.ejemplo.test/productos/propia.webp']);
+        $ruta = $this->manifiesto([
+            ['archivo' => '38530.webp', 'nombre' => 'AMOXICILINA', 'concentracion' => '500 mg', 'presentacion' => 'Caja Envase Blister Cápsulas'],
+        ]);
+
+        $this->artisan('catalogo:poblar-imagenes', ['--archivo' => $ruta])->assertSuccessful();
+
+        $this->assertSame('https://fotos.ejemplo.test/productos/propia.webp', $amoxicilina->fresh()->imagen);
+    }
+
+    public function test_las_fotos_excluidas_no_se_asignan_y_se_retiran(): void
+    {
+        Storage::fake('public');
+        Storage::disk('public')->put('productos/28640-tableta.webp', 'webp-gravol-con-cintillo');
+
+        $gravol = $this->crearProducto([
+            'nombre' => 'GRAVOL 50MG CJA X100 TAB',
+            'laboratorio' => 'MEDIFARMA',
+            'imagen' => 'storage/productos/28640-tableta.webp',
+        ]);
+        $ruta = $this->manifiesto([
+            ['archivo' => '28640-tableta.webp', 'nombre' => 'GRAVOL', 'concentracion' => '50 mg', 'presentacion' => 'Caja Envase Blister Tabletas'],
+        ]);
+
+        $this->artisan('catalogo:poblar-imagenes', ['--archivo' => $ruta])
+            ->expectsOutputToContain('Restaurados a respaldo: 1')
+            ->assertSuccessful();
+
+        $this->assertSame(PoblarImagenesProductos::IMAGEN_RESPALDO_DEFECTO, $gravol->fresh()->imagen);
+    }
+
+    public function test_un_manifiesto_ilegible_falla_sin_escribir(): void
+    {
+        $producto = $this->crearProducto(['imagen' => 'storage/productos/38530.webp']);
+        $ruta = tempnam(sys_get_temp_dir(), 'corr_').'.json';
+        $this->manifiestos[] = $ruta;
+        file_put_contents($ruta, '{"otra_cosa": []}');
+
+        $this->artisan('catalogo:poblar-imagenes', ['--archivo' => $ruta])
+            ->expectsOutputToContain('Formato inválido')
+            ->assertFailed();
+
+        $this->assertSame('storage/productos/38530.webp', $producto->fresh()->imagen);
+    }
+
+    public function test_el_manifiesto_versionado_es_legible_y_no_depende_de_ids(): void
+    {
+        $datos = json_decode((string) file_get_contents(database_path('data/correspondencia_imagenes.json')), true);
+
+        $this->assertIsArray($datos['imagenes'] ?? null);
+        $this->assertCount(99, $datos['imagenes']);
+        foreach ($datos['imagenes'] as $item) {
+            $this->assertArrayNotHasKey('producto_id', $item);
+            $this->assertNotSame('', $item['nombre']);
+            $this->assertFileExists(storage_path('app/public/productos/'.$item['archivo']));
         }
     }
 
     public function test_api_productos_y_catalogo_exponen_rutas_reales_y_respaldo(): void
     {
-        $conFoto = $this->crearProducto([
-            'nombre' => 'AZITROMICINA',
-            'concentracion' => '500 mg',
-            'tipo' => 'TABLETA',
-            'imagen' => 'storage/productos/14764.webp',
-        ]);
-        $sinFoto = $this->crearProducto([
-            'nombre' => 'IBUPROFENO',
-            'concentracion' => '400 mg',
-            'tipo' => 'TABLETA',
-            'imagen' => PoblarImagenesProductos::IMAGEN_RESPALDO_DEFECTO,
-        ]);
+        $conFoto = $this->crearProducto(['nombre' => 'AZITROMICINA', 'imagen' => 'storage/productos/14764.webp']);
+        $enNube = $this->crearProducto(['nombre' => 'CETIRIZINA', 'imagen' => 'https://fotos.ejemplo.test/productos/c.webp']);
+        $sinFoto = $this->crearProducto(['nombre' => 'IBUPROFENO']);
 
         $respLista = $this->getJson('/api/productos')->assertOk();
         $elementos = collect($respLista->json('data') ?? $respLista->json());
-        $itemConFoto = $elementos->firstWhere('id', $conFoto->id);
-        $itemSinFoto = $elementos->firstWhere('id', $sinFoto->id);
 
-        $this->assertNotNull($itemConFoto);
-        $this->assertSame('storage/productos/14764.webp', $itemConFoto['imagen']);
-        $this->assertNotNull($itemSinFoto);
-        $this->assertSame(PoblarImagenesProductos::IMAGEN_RESPALDO_DEFECTO, $itemSinFoto['imagen']);
+        $this->assertSame('storage/productos/14764.webp', $elementos->firstWhere('id', $conFoto->id)['imagen']);
+        $this->assertSame('https://fotos.ejemplo.test/productos/c.webp', $elementos->firstWhere('id', $enNube->id)['imagen']);
+        $this->assertSame(PoblarImagenesProductos::IMAGEN_RESPALDO_DEFECTO, $elementos->firstWhere('id', $sinFoto->id)['imagen']);
 
         $this->getJson("/api/productos/{$conFoto->id}")
             ->assertOk()
@@ -191,80 +267,5 @@ class ProductoImagenCatalogoTest extends TestCase
         $this->getJson("/api/catalogo/{$conFoto->id}")
             ->assertOk()
             ->assertJsonPath('datos.imagen', 'storage/productos/14764.webp');
-    }
-
-    public function test_comando_ignora_productos_excluidos_manualmente_aunque_esten_en_manifiesto(): void
-    {
-        Storage::fake('public');
-        Storage::disk('public')->put('productos/08976.webp', 'webp-betapluss');
-        Storage::disk('public')->put('productos/43664.webp', 'webp-bismutol');
-        Storage::disk('public')->put('productos/28640-tableta.webp', 'webp-gravol');
-
-        $categoriaId = $this->categoria()->id;
-        $betapluss = (new Producto())->forceFill([
-            'id' => 191,
-            'nombre' => 'BETAPLUSS',
-            'concentracion' => '0.05 %',
-            'laboratorio' => 'LAB',
-            'presentacion' => 'caja tubo x 20 g',
-            'tipo' => 'CREMA',
-            'categoria_id' => $categoriaId,
-            'stock' => 10,
-            'precio' => 12.00,
-            'requiere_receta' => false,
-            'imagen' => 'storage/productos/08976.webp',
-        ]);
-        $betapluss->save();
-
-        $bismutol = (new Producto())->forceFill([
-            'id' => 205,
-            'nombre' => 'BISMUTOL',
-            'concentracion' => '262 mg',
-            'laboratorio' => 'LAB',
-            'presentacion' => 'Caja Sobre x 2 Tabletas Masticables',
-            'tipo' => 'TABLETA',
-            'categoria_id' => $categoriaId,
-            'stock' => 10,
-            'precio' => 3.00,
-            'requiere_receta' => false,
-            'imagen' => 'storage/productos/43664.webp',
-        ]);
-        $bismutol->save();
-
-        $gravol = (new Producto())->forceFill([
-            'id' => 547,
-            'nombre' => 'GRAVOL',
-            'concentracion' => '50 mg',
-            'laboratorio' => 'LAB',
-            'presentacion' => 'Caja Envase Blister Tabletas',
-            'tipo' => 'TABLETA',
-            'categoria_id' => $categoriaId,
-            'stock' => 10,
-            'precio' => 2.50,
-            'requiere_receta' => false,
-            'imagen' => 'storage/productos/28640-tableta.webp',
-        ]);
-        $gravol->save();
-
-        $rutaManifiesto = tempnam(sys_get_temp_dir(), 'corr_') . '.json';
-        file_put_contents($rutaManifiesto, json_encode([
-            'correspondencias' => [
-                ['producto_id' => 191, 'imagen' => 'storage/productos/08976.webp'],
-                ['producto_id' => 205, 'imagen' => 'storage/productos/43664.webp'],
-                ['producto_id' => 547, 'imagen' => 'storage/productos/28640-tableta.webp'],
-            ],
-        ]));
-
-        try {
-            $this->artisan('catalogo:poblar-imagenes', ['--archivo' => $rutaManifiesto])
-                ->expectsOutputToContain('Restaurados a respaldo: 3')
-                ->assertSuccessful();
-
-            $this->assertSame(PoblarImagenesProductos::IMAGEN_RESPALDO_DEFECTO, $betapluss->fresh()->imagen);
-            $this->assertSame(PoblarImagenesProductos::IMAGEN_RESPALDO_DEFECTO, $bismutol->fresh()->imagen);
-            $this->assertSame(PoblarImagenesProductos::IMAGEN_RESPALDO_DEFECTO, $gravol->fresh()->imagen);
-        } finally {
-            @unlink($rutaManifiesto);
-        }
     }
 }

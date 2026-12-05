@@ -3,172 +3,239 @@
 namespace App\Console\Commands;
 
 use App\Models\Producto;
+use App\Services\Catalogo\EmparejadorImagenes;
+use App\Services\Catalogo\ManifiestoImagenes;
 use Illuminate\Console\Command;
+use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use InvalidArgumentException;
 
 /**
- * Puebla y actualiza de forma idempotente la columna `imagen` de `productos`
- * a partir del manifiesto versionado y los archivos WebP presentes en disco.
+ * Asigna de forma idempotente las fotos versionadas (storage/app/public/productos)
+ * a los productos del catálogo.
+ *
+ * El emparejamiento ya no usa IDs: el catálogo se reimportó desde SYSVGES con
+ * IDs nuevos y el manifiesto viejo dejó a todos los productos sin foto. Ahora
+ * se empareja por código de barras o por nombre + concentración + forma (ver
+ * EmparejadorImagenes). Una foto con varios productos candidatos no se asigna:
+ * se informa.
+ *
+ * Corre en cada arranque del contenedor (docker/entrypoint.sh), así que:
+ *  - es idempotente: una segunda ejecución no cambia nada;
+ *  - solo toca productos cuya imagen "administra": la de respaldo, una foto del
+ *    manifiesto o una ruta local cuyo archivo ya no existe. Una foto subida
+ *    desde el panel (URL del bucket o archivo local vigente) nunca se pisa;
+ *  - un manifiesto ilegible devuelve FAILURE sin escribir; el entrypoint lo
+ *    tolera con `||` y la tienda arranca con la ilustración de respaldo.
+ *
+ * Para medir la cobertura contra el catálogo real sin escribir:
+ *     php artisan catalogo:poblar-imagenes --simular
  */
 class PoblarImagenesProductos extends Command
 {
     public const IMAGEN_RESPALDO_DEFECTO = 'images/default_image.png';
 
-    /** @var array<int, int> */
-    private const PRODUCTOS_EXCLUIDOS_DEFECTO = [191, 205, 547];
+    /** Fotos con defectos visuales verificados (además de scripts/exclusiones_imagenes.json). */
+    private const ARCHIVOS_EXCLUIDOS_DEFECTO = ['08976.webp', '43664.webp', '28640-tableta.webp'];
 
     protected $signature = 'catalogo:poblar-imagenes
         {--archivo= : Ruta alternativa al archivo JSON de correspondencias}
-        {--dry-run : Muestra los cambios sin persistir en la base de datos}';
+        {--simular : Muestra qué asignaría, qué quedó ambiguo y qué no tiene pareja, sin escribir}
+        {--dry-run : Alias de --simular}';
 
-    protected $description = 'Asigna de forma idempotente las imágenes reales verificadas del catálogo en storage/app/public/productos';
+    protected $description = 'Asigna de forma idempotente las fotos versionadas del catálogo emparejando por código de barras o nombre';
 
-    public function handle(): int
+    public function handle(EmparejadorImagenes $emparejador): int
     {
-        $rutaJson = $this->option('archivo') ?: database_path('data/correspondencia_imagenes.json');
+        $rutaJson = $this->option('archivo') ?: ManifiestoImagenes::rutaPorDefecto();
 
-        if (! is_file($rutaJson)) {
-            $this->error("No se encontró el archivo de correspondencias: {$rutaJson}");
-
-            return self::FAILURE;
-        }
-
-        $contenido = file_get_contents($rutaJson);
-        $datos = is_string($contenido) ? json_decode($contenido, true) : null;
-
-        if (! is_array($datos) || ! isset($datos['correspondencias']) || ! is_array($datos['correspondencias'])) {
-            $this->error("Formato inválido en {$rutaJson}: se esperaba la clave 'correspondencias'.");
+        try {
+            $entradas = ManifiestoImagenes::cargar($rutaJson);
+        } catch (InvalidArgumentException $e) {
+            $this->error($e->getMessage());
 
             return self::FAILURE;
         }
 
+        $simular = (bool) ($this->option('simular') || $this->option('dry-run'));
         $discoPublico = Storage::disk('public');
-        $excluidos = $this->productosExcluidos();
-        $mapaValido = [];
+        $excluidos = array_fill_keys($this->archivosExcluidos(), true);
+
+        /* Toda ruta de foto del manifiesto la administra este comando, incluso
+           las excluidas o ausentes: así puede retirarlas de un producto. */
+        $rutasDelManifiesto = [];
+        $disponibles = [];
         $archivosFaltantes = 0;
-
-        foreach ($datos['correspondencias'] as $item) {
-            if (! is_array($item) || ! isset($item['producto_id'], $item['imagen'])) {
+        foreach ($entradas as $entrada) {
+            $rutasDelManifiesto['storage/productos/'.$entrada['archivo']] = true;
+            if (isset($excluidos[$entrada['archivo']])) {
                 continue;
             }
-
-            $productoId = (int) $item['producto_id'];
-            if (in_array($productoId, $excluidos, true)) {
-                continue;
-            }
-
-            $rutaImagen = trim((string) $item['imagen'], " \t\n\r\0\x0B/");
-            if ($productoId <= 0 || $rutaImagen === '') {
-                continue;
-            }
-
-            // En disco `public` la raíz es storage/app/public; en BD se guarda `storage/...`
-            $rutaEnDisco = str_starts_with($rutaImagen, 'storage/')
-                ? substr($rutaImagen, strlen('storage/'))
-                : $rutaImagen;
-
-            if (! $discoPublico->exists($rutaEnDisco)) {
+            if (! $discoPublico->exists('productos/'.$entrada['archivo'])) {
                 $archivosFaltantes++;
+
                 continue;
             }
-
-            $mapaValido[$productoId] = 'storage/' . $rutaEnDisco;
+            $disponibles[] = $entrada;
         }
-
-        $dryRun = (bool) $this->option('dry-run');
+        foreach (array_keys($excluidos) as $archivo) {
+            $rutasDelManifiesto['storage/productos/'.$archivo] = true;
+        }
 
         $productos = Producto::query()
-            ->select(['id', 'imagen'])
+            ->select(['id', 'nombre', 'concentracion', 'presentacion', 'laboratorio', 'codigo_barras', 'imagen'])
             ->orderBy('id')
             ->get();
 
-        $actualizados = 0;
-        $sinCambios = 0;
-        $restaurados = 0;
-        $sinCoincidencia = 0;
+        $resultado = $emparejador->emparejar($disponibles, $productos);
+        $asignaciones = $resultado['asignaciones'];
 
-        $ejecutar = function () use (
-            $productos,
-            $mapaValido,
-            $dryRun,
-            &$actualizados,
-            &$sinCambios,
-            &$restaurados,
-            &$sinCoincidencia
-        ): void {
-            foreach ($productos as $producto) {
-                $objetivo = $mapaValido[$producto->id] ?? null;
+        $contadores = ['actualizados' => 0, 'sin_cambios' => 0, 'sin_coincidencia' => 0, 'restaurados' => 0, 'personalizadas' => 0];
+        $cambios = [];
+        foreach ($productos as $producto) {
+            $actual = trim((string) $producto->imagen);
+            $objetivo = isset($asignaciones[$producto->id])
+                ? 'storage/productos/'.$asignaciones[$producto->id]['archivo']
+                : null;
 
-                if ($objetivo !== null) {
-                    if ($producto->imagen === $objetivo) {
-                        $sinCambios++;
-                        continue;
-                    }
-                    if (! $dryRun) {
-                        Producto::query()
-                            ->whereKey($producto->id)
-                            ->update(['imagen' => $objetivo]);
-                    }
-                    $actualizados++;
-                    continue;
-                }
+            if (! $this->esAdministrada($actual, $rutasDelManifiesto, $discoPublico)) {
+                $contadores['personalizadas']++;
 
-                $sinCoincidencia++;
-                if ($producto->imagen !== self::IMAGEN_RESPALDO_DEFECTO) {
-                    if (! $dryRun) {
-                        Producto::query()
-                            ->whereKey($producto->id)
-                            ->update(['imagen' => self::IMAGEN_RESPALDO_DEFECTO]);
-                    }
-                    $restaurados++;
-                }
+                continue;
             }
-        };
 
-        if ($dryRun) {
-            $ejecutar();
-        } else {
-            DB::transaction($ejecutar);
+            if ($objetivo !== null) {
+                if ($actual === $objetivo) {
+                    $contadores['sin_cambios']++;
+                } else {
+                    $cambios[$producto->id] = $objetivo;
+                    $contadores['actualizados']++;
+                }
+
+                continue;
+            }
+
+            $contadores['sin_coincidencia']++;
+            if ($actual !== self::IMAGEN_RESPALDO_DEFECTO) {
+                $cambios[$producto->id] = self::IMAGEN_RESPALDO_DEFECTO;
+                $contadores['restaurados']++;
+            }
         }
 
-        $prefijo = $dryRun ? '[Simulación] ' : '';
+        if (! $simular && $cambios !== []) {
+            DB::transaction(function () use ($cambios): void {
+                foreach ($cambios as $id => $imagen) {
+                    Producto::query()->whereKey($id)->update(['imagen' => $imagen]);
+                }
+            });
+        }
+
+        $prefijo = $simular ? '[Simulación] ' : '';
         $this->info(
             "{$prefijo}Catálogo analizado: {$productos->count()} productos | " .
-            "Actualizados: {$actualizados} | Sin cambios: {$sinCambios} | " .
-            "Sin coincidencia (respaldo): {$sinCoincidencia} | Archivos faltantes en disco: {$archivosFaltantes} | " .
-            "Restaurados a respaldo: {$restaurados}"
+            "Actualizados: {$contadores['actualizados']} | Sin cambios: {$contadores['sin_cambios']} | " .
+            "Sin coincidencia (respaldo): {$contadores['sin_coincidencia']} | Archivos faltantes en disco: {$archivosFaltantes} | " .
+            "Restaurados a respaldo: {$contadores['restaurados']} | Personalizadas (no se tocan): {$contadores['personalizadas']}"
         );
+        $this->info(
+            "{$prefijo}Fotos del manifiesto: " . count($entradas) . ' | Disponibles: ' . count($disponibles) .
+            ' | Asignadas: ' . count($asignaciones) . ' | Ambiguas: ' . count($resultado['ambiguas']) .
+            ' | Sin pareja: ' . count($resultado['sin_pareja'])
+        );
+
+        if ($simular || $this->output->isVerbose()) {
+            $this->detallar($resultado, $productos->keyBy('id')->all(), $disponibles);
+        }
 
         return self::SUCCESS;
     }
 
     /**
-     * Combina las exclusiones fijas de auditoría con la lista versionada en scripts/exclusiones_imagenes.json.
+     * La imagen la administra este comando si es la de respaldo, una foto del
+     * manifiesto o una ruta local rota. Cualquier otra cosa (URL del bucket,
+     * subida local vigente) la puso una persona y se respeta.
      *
-     * @return array<int, int>
+     * @param  array<string, true>  $rutasDelManifiesto
      */
-    private function productosExcluidos(): array
+    private function esAdministrada(string $imagen, array $rutasDelManifiesto, Filesystem $discoPublico): bool
     {
-        $ids = self::PRODUCTOS_EXCLUIDOS_DEFECTO;
+        if ($imagen === '' || $imagen === self::IMAGEN_RESPALDO_DEFECTO) {
+            return true;
+        }
+        $relativa = ltrim($imagen, '/');
+        if (isset($rutasDelManifiesto[$relativa])) {
+            return true;
+        }
+
+        return str_starts_with($relativa, 'storage/')
+            && ! $discoPublico->exists(substr($relativa, strlen('storage/')));
+    }
+
+    /**
+     * @param  array<string, mixed>  $resultado
+     * @param  array<int, Producto>  $productos
+     * @param  list<array<string, mixed>>  $entradas
+     */
+    private function detallar(array $resultado, array $productos, array $entradas): void
+    {
+        $porArchivo = array_column($entradas, null, 'archivo');
+        $describir = function (array $ids) use ($productos): string {
+            return implode(' ; ', array_map(
+                fn (int $id) => "#{$id} " . ($productos[$id]->nombre ?? '?'),
+                array_slice($ids, 0, 6)
+            )) . (count($ids) > 6 ? ' ; …(' . count($ids) . ')' : '');
+        };
+        $foto = fn (string $archivo) => trim(($porArchivo[$archivo]['nombre'] ?? '') . ' ' . ($porArchivo[$archivo]['concentracion'] ?? ''));
+
+        if ($resultado['asignaciones'] !== []) {
+            $this->line('Asignaciones:');
+            $this->table(['Producto', 'Foto', 'Método'], array_map(
+                fn (int $id, array $a) => ["#{$id} " . ($productos[$id]->nombre ?? '?'), $a['archivo'] . ' (' . $foto($a['archivo']) . ')', $a['metodo']],
+                array_keys($resultado['asignaciones']),
+                $resultado['asignaciones']
+            ));
+        }
+
+        if ($resultado['ambiguas'] !== []) {
+            $this->warn('Ambiguas (no se asignan):');
+            $this->table(['Foto', 'Motivo', 'Candidatos'], array_map(
+                fn (array $a) => [$a['archivo'] . ' (' . $foto($a['archivo']) . ')', $a['motivo'], $describir($a['candidatos'])],
+                $resultado['ambiguas']
+            ));
+        }
+
+        if ($resultado['sin_pareja'] !== []) {
+            $this->warn('Sin pareja en el catálogo:');
+            $this->table(['Foto', 'Parecidos (otra variante; revisar a mano)'], array_map(
+                fn (array $s) => [$s['archivo'] . ' (' . $foto($s['archivo']) . ')', $describir($s['parecidos'])],
+                $resultado['sin_pareja']
+            ));
+        }
+    }
+
+    /**
+     * Combina las exclusiones fijas de auditoría con scripts/exclusiones_imagenes.json.
+     * Se excluye el ARCHIVO (la foto es la defectuosa), no un producto.
+     *
+     * @return list<string>
+     */
+    private function archivosExcluidos(): array
+    {
+        $archivos = self::ARCHIVOS_EXCLUIDOS_DEFECTO;
         $rutaExclusiones = dirname(base_path()) . DIRECTORY_SEPARATOR . 'scripts' . DIRECTORY_SEPARATOR . 'exclusiones_imagenes.json';
 
-        if (! is_file($rutaExclusiones)) {
-            return $ids;
-        }
-
-        $contenido = file_get_contents($rutaExclusiones);
-        $datos = is_string($contenido) ? json_decode($contenido, true) : null;
-        if (! is_array($datos) || ! isset($datos['exclusiones']) || ! is_array($datos['exclusiones'])) {
-            return $ids;
-        }
-
-        foreach ($datos['exclusiones'] as $item) {
-            if (is_array($item) && isset($item['producto_id'])) {
-                $ids[] = (int) $item['producto_id'];
+        if (is_file($rutaExclusiones)) {
+            $contenido = file_get_contents($rutaExclusiones);
+            $datos = is_string($contenido) ? json_decode($contenido, true) : null;
+            foreach ((is_array($datos) ? ($datos['exclusiones'] ?? []) : []) as $item) {
+                $archivo = is_array($item) ? basename(str_replace('\\', '/', (string) ($item['archivo'] ?? $item['imagen'] ?? ''))) : '';
+                if ($archivo !== '') {
+                    $archivos[] = $archivo;
+                }
             }
         }
 
-        return array_values(array_unique(array_filter($ids, static fn (int $id): bool => $id > 0)));
+        return array_values(array_unique($archivos));
     }
 }
