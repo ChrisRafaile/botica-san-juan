@@ -634,9 +634,28 @@ function alPulsar(evento: KeyboardEvent) {
   }
 }
 
+/**
+ * Despierta al firmante SUNAT en cuanto se abre la caja.
+ *
+ * El microservicio vive en el plan gratuito de Render y se duerme; su arranque
+ * en frío dejó la B001-14 en `pendiente` porque el primer cobro tuvo que
+ * esperarlo. Con este aviso, el contenedor ya está levantando mientras el
+ * vendedor arma la venta. Es silencioso a propósito: si falla, el cobro sigue
+ * funcionando igual y el comprobante, en el peor caso, queda pendiente.
+ */
+function precalentarSunat() {
+  api
+    .get('/pos/precalentar-sunat', {
+      timeout: 15_000,
+      headers: { 'X-Silenciar-Aviso': '1' },
+    })
+    .catch(() => {})
+}
+
 onMounted(async () => {
   window.addEventListener('keydown', alPulsar)
   enfocarBusqueda()
+  precalentarSunat()
   void cargarCategorias()
   void cargarCatalogo(null)
 

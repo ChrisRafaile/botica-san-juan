@@ -160,7 +160,8 @@ class FacturadorSunat
         $credenciales = CredencialesSunat::desdeConfiguracion();
         $sobre = $this->empaquetado->sobreSoap($nombreBase.'.zip', $zip, $credenciales);
 
-        $respuesta = Http::timeout((int) config('services.sunat.timeout', 20))
+        $respuesta = Http::timeout((int) config('services.sunat.timeout', 30))
+            ->connectTimeout((int) config('services.sunat.connect_timeout', 30))
             ->withHeaders([
                 'Content-Type' => 'text/xml; charset=utf-8',
                 'SOAPAction' => '',

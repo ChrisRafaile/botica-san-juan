@@ -20,6 +20,31 @@ class SunatClient
 {
     public const MODOS = ['simulado', 'beta', 'produccion', 'api'];
 
+    /**
+     * Despierta al firmante antes de que haga falta.
+     *
+     * Render duerme el servicio gratuito tras unos minutos sin tráfico, y el
+     * arranque se come buena parte del tope del envío. La caja llama a esto al
+     * abrirse: basta con que la petición llegue al proxy de Render para que
+     * empiece a levantar el contenedor, así que el tope es corto y un fallo no
+     * se considera un error. Devuelve si el firmante ya contestaba.
+     */
+    public function precalentar(): bool
+    {
+        $mode = strtolower(trim((string) config('services.sunat.mode', 'simulado')));
+        $baseUrl = rtrim((string) config('services.sunat.base_url', ''), '/');
+
+        if ($mode === 'simulado' || ! in_array($mode, self::MODOS, true) || $baseUrl === '') {
+            return true;
+        }
+
+        try {
+            return Http::timeout(8)->connectTimeout(8)->get($baseUrl.'/salud')->successful();
+        } catch (\Throwable) {
+            return false;
+        }
+    }
+
     public function send(array $documentPayload): array
     {
         $mode = strtolower(trim((string) config('services.sunat.mode', 'simulado')));
@@ -36,13 +61,17 @@ class SunatClient
 
         $baseUrl = rtrim((string) config('services.sunat.base_url', ''), '/');
         $token = (string) config('services.sunat.token', '');
-        $timeout = (int) config('services.sunat.timeout', 20);
+        $timeout = (int) config('services.sunat.timeout', 30);
+        $conexion = (int) config('services.sunat.connect_timeout', 30);
 
         if ($baseUrl === '' || $token === '') {
             return $this->errorDeConfiguracion('CFG01', 'Integracion SUNAT no configurada (SUNAT_BASE_URL o SUNAT_TOKEN faltante).');
         }
 
-        $peticion = Http::timeout(max(5, $timeout))->acceptJson()->withToken($token);
+        $peticion = Http::timeout(max(5, $timeout))
+            ->connectTimeout(max(5, $conexion))
+            ->acceptJson()
+            ->withToken($token);
 
         if ($mode !== 'api') {
             $error = $this->validarEntorno($mode, $baseUrl);

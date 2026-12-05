@@ -491,6 +491,20 @@ class PosController extends Controller
     }
 
     /**
+     * Despierta al firmante SUNAT antes del primer cobro.
+     *
+     * GET /api/pos/precalentar-sunat
+     *
+     * Siempre 200: es un aviso silencioso de la caja, no algo que el vendedor
+     * tenga que atender. `despierto` dice si el firmante ya contestaba.
+     */
+    public function precalentarSunat(\App\Services\SunatClient $sunat): JsonResponse
+    {
+        return response()->json(['despierto' => $sunat->precalentar()])
+            ->header('Cache-Control', 'no-store');
+    }
+
+    /**
      * Detalle de una venta, con su desglose por lotes.
      *
      * GET /api/pos/ventas/{pedido}

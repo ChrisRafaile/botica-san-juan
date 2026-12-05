@@ -188,6 +188,6 @@ class EnvioComprobante
 
     private function vigenciaReserva(): int
     {
-        return max(5, (int) config('services.sunat.timeout', 20)) + 60;
+        return max(5, (int) config('services.sunat.timeout', 30)) + 60;
     }
 }

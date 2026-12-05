@@ -620,6 +620,9 @@ Route::middleware(['auth:sanctum', 'admin', 'throttle:api'])->prefix('pos')->gro
     Route::post('/verificar', [PosController::class, 'verificar']);
     Route::post('/ventas', [PosController::class, 'registrarVenta']);
     Route::get('/ventas/{pedido}', [PosController::class, 'verVenta']);
+    /* La caja lo pide al abrirse para despertar al firmante en Render antes
+       del primer cobro. Ver SunatClient::precalentar. */
+    Route::get('/precalentar-sunat', [PosController::class, 'precalentarSunat']);
 });
 
 Route::middleware(['auth:sanctum', 'admin', 'throttle:api', 'audit.critical'])->prefix('pos')->group(function () {

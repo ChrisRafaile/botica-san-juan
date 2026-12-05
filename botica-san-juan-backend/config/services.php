@@ -107,7 +107,12 @@ return [
         'mode' => env('SUNAT_MODE', 'simulado'),
         'base_url' => env('SUNAT_BASE_URL'),
         'token' => env('SUNAT_TOKEN'),
-        'timeout' => env('SUNAT_TIMEOUT', 20),
+        /* 30 s: el firmante vive en el plan gratuito de Render y se duerme.
+           Un arranque en frío más la firma con la SUNAT beta llegó a 29 s y,
+           con el tope anterior de 20 s, la B001-14 quedó pendiente aunque el
+           microservicio sí respondió. La caja ya espera 60 s (offline.ts). */
+        'timeout' => env('SUNAT_TIMEOUT', 30),
+        'connect_timeout' => env('SUNAT_CONNECT_TIMEOUT', 30),
 
         /* Credenciales del emisor para el envio directo. El usuario tiene que
            ser SECUNDARIO: con el principal el servicio rechaza la peticion
