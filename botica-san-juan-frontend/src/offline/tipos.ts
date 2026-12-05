@@ -42,6 +42,21 @@ export interface PagoLocal {
   referencia?: string
 }
 
+export type TipoComprobante = 'boleta' | 'factura'
+
+/** Comprobante emitido por el servidor al cobrar en línea. */
+export interface ComprobanteEmitido {
+  id: number
+  tipo: TipoComprobante
+  serie: string
+  /** Correlativo completo: B001-00000014. */
+  numero: string
+  estado_sunat: 'pendiente' | 'aceptada' | 'observada' | 'rechazada'
+  codigo_sunat?: string | null
+  mensaje_sunat?: string | null
+  total: number
+}
+
 export interface VentaLocal {
   /** UUID v4 generado en la caja. Clave de idempotencia de todo el sistema. */
   uuid_local: string
@@ -55,6 +70,9 @@ export interface VentaLocal {
     tipo_documento?: 'dni' | 'ruc' | 'ce' | 'sin_documento'
   }
   observacion?: string | null
+  /** Lo que eligió el vendedor. Sin red no se valida en el servidor: si no es
+   *  emitible, al sincronizar se aplica la regla del documento. */
+  tipo_comprobante?: TipoComprobante
   items: LineaVentaLocal[]
   pagos: PagoLocal[]
   total: number

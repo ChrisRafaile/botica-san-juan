@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Jobs\EnviarComprobanteASunat;
 use App\Models\ComprobanteElectronico;
 use App\Models\EventoOperacion;
 use App\Models\Pedido;
@@ -139,16 +140,20 @@ class SincronizacionVentasService
                    el portal pueden haber emitido mientras este equipo estaba
                    sin red, y el número lo reparte quien ve la serie entera.
                    `emitirConDatos` bloquea la fila de la serie. */
-                $comprobante = $this->comprobantes->emitirConDatos(
+                /* Tolerante: la venta ya ocurrió sin red y no puede
+                   deshacerse. Si lo elegido en la caja no es emitible, se
+                   aplica la regla del documento en vez de rechazar la venta. */
+                $comprobante = $this->comprobantes->emitir(
                     $pedido,
-                    $this->tipoComprobante($pedido),
-                    [
-                        'cliente_nombre'    => $pedido->cliente_nombre ?: 'Cliente sin identificar',
-                        'cliente_documento' => $pedido->cliente_documento,
-                        'total'             => $pedido->total,
-                        'fecha_emision'     => $momentoVenta,
-                    ],
+                    $this->comprobantes->resolverTipo($pedido, $venta['tipo_comprobante'] ?? null, estricto: false),
+                    ['fecha_emision' => $momentoVenta],
                 );
+
+                /* El envío a SUNAT no entra en esta transacción ni en la
+                   respuesta: un lote de 50 ventas esperando a SUNAT una por
+                   una no cabe en el tiempo de Render. Se encola tras el commit
+                   y lo atiende el planificador (cola `default`). */
+                EnviarComprobanteASunat::dispatch($comprobante->id)->afterCommit();
 
                 $incidencias = $pedido->incidencias()->get()
                     ->map(fn ($i) => [
@@ -258,13 +263,6 @@ class SincronizacionVentasService
                redactan pensando en eso. */
             'motivo'     => $e->getMessage(),
         ];
-    }
-
-    private function tipoComprobante(Pedido $pedido): string
-    {
-        $documento = preg_replace('/\D/', '', (string) $pedido->cliente_documento);
-
-        return strlen((string) $documento) === 11 ? 'factura' : 'boleta';
     }
 
     private function identificador(?ComprobanteElectronico $comprobante): ?string

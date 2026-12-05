@@ -298,18 +298,15 @@ class FacturacionController extends Controller
      */
     private function crearComprobanteParaPedido(Pedido $pedido): ComprobanteElectronico
     {
-        $totalPedido = $this->resolvePedidoTotal($pedido);
-
-        return $this->comprobantes->emitirConDatos(
-            $pedido,
-            $totalPedido >= 700 ? 'factura' : 'boleta',
-            [
-                'cliente_nombre'    => $pedido->usuario->nombre ?? ('Cliente ' . $pedido->usuario_id),
-                'cliente_documento' => $pedido->usuario->dni ?? null,
-                'total'             => $totalPedido,
-                'fecha_emision'     => $pedido->fecha_pedido ?? now(),
-            ]
-        );
+        /* Los datos del cliente salen del pedido (lo que se escribió en la
+           venta) y, si no hay, de su cuenta; el tipo, de su documento. Antes
+           se usaba la cuenta aunque el POS hubiera registrado un RUC, y el
+           total ≥ S/ 700 convertía la venta en factura: una venta con RUC
+           salía boleta sin documento y una grande sin RUC, factura inválida. */
+        return $this->comprobantes->emitir($pedido, null, [
+            'total'         => $this->resolvePedidoTotal($pedido),
+            'fecha_emision' => $pedido->fecha_pedido ?? now(),
+        ]);
     }
 
     private function resolvePedidoTotal(Pedido $pedido): float

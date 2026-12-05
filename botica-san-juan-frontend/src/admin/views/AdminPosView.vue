@@ -36,6 +36,7 @@ import { useAdminToast } from '../composables/useAdminToast'
 import BoticaButton from '../components/ui/BoticaButton.vue'
 import BoticaBadge from '../components/ui/BoticaBadge.vue'
 import { etiquetaVencimiento, tonoVencimiento } from '../utils/vencimientos'
+import { motivoNoEmitible, puedeFactura as puedeFacturaCliente } from '../utils/comprobante'
 import BoticaEstadoVacio from '../components/ui/BoticaEstadoVacio.vue'
 import EstadoConexionCaja from '../components/EstadoConexionCaja.vue'
 import TicketContingencia from '../components/TicketContingencia.vue'
@@ -45,7 +46,7 @@ import { useOfflineStore } from '@/stores/offline'
 import { useAuthStore } from '@/stores/auth'
 import { reconciliarCorrelativo, siguienteNotaContingencia } from '@/offline/notaContingencia'
 import { sincronizarCatalogo } from '@/offline/catalogo'
-import type { VentaLocal } from '@/offline/tipos'
+import type { ComprobanteEmitido, TipoComprobante, VentaLocal } from '@/offline/tipos'
 
 const {
   lineas, resultados, catalogo, cargandoCatalogo, cargarCatalogo, desdeCatalogoLocal, buscando, registrando, cliente, totales, carritoRecuperado,
@@ -85,7 +86,7 @@ const lineaSeleccionada = ref<string | null>(null)
 const panelCliente = ref(false)
 const panelAtajos = ref(false)
 const confirmacionParcial = ref<null | { faltantes: number; total: number }>(null)
-const ultimaVenta = ref<null | { id: number; total: number }>(null)
+const ultimaVenta = ref<null | { id: number; total: number; comprobante: ComprobanteEmitido | null }>(null)
 
 /* Contingencia: el store decide el camino del cobro y la vista solo refleja
    su estado. */
@@ -136,7 +137,44 @@ const atajosEfectivo = computed(() => {
   return [10, 20, 50, 100, 200].filter((b) => b > t).slice(0, 4)
 })
 
+/* ---------------------------------------------------------------------------
+   Comprobante
+   ---------------------------------------------------------------------------
+   Boleta por defecto. Factura solo con RUC de 11 dígitos y razón social, y una
+   boleta de más de S/ 700 exige identificar al comprador: son las reglas de
+   SUNAT, y el servidor las vuelve a comprobar (responde 422 y no registra la
+   venta). Aquí se comprueban antes para no hacer esperar al cliente por un
+   rechazo seguro.
+*/
+const tipoComprobante = ref<TipoComprobante>('boleta')
+/* Un solo cobro a la vez: el envío a SUNAT es síncrono y puede tardar unos
+   segundos; un segundo Enter no debe registrar otra venta. */
+const enviandoCobro = ref(false)
+
+const puedeFactura = computed(() => puedeFacturaCliente({
+  tipoDocumento: cliente.value.tipo_documento,
+  documento: cliente.value.documento,
+  nombre: cliente.value.nombre,
+}))
+
+const errorComprobante = computed<string | null>(() => motivoNoEmitible({
+  tipo: tipoComprobante.value,
+  tipoDocumento: cliente.value.tipo_documento,
+  documento: cliente.value.documento,
+  nombre: cliente.value.nombre,
+  total: totales.value.total,
+}))
+
+const ESTADO_SUNAT: Record<ComprobanteEmitido['estado_sunat'], string> = {
+  aceptada: 'aceptada por SUNAT',
+  observada: 'aceptada con observaciones',
+  rechazada: 'rechazada por SUNAT',
+  pendiente: 'pendiente de envío a SUNAT',
+}
+
 const cobroValido = computed(() => {
+  if (enviandoCobro.value) return false
+  if (errorComprobante.value !== null) return false
   if (dividir.value && importePrimero.value <= 0) return false
   if (dividir.value && importeSegundo.value <= 0) return false
   if (daVuelto(medioElegido.value) && recibido.value !== null
@@ -151,6 +189,7 @@ function abrirCobro(): void {
   dividir.value = false
   medioSecundario.value = 'yape'
   montoPrimero.value = null
+  tipoComprobante.value = 'boleta'
   panelCobro.value = true
 
   nextTick(() => campoRecibido.value?.focus())
@@ -285,8 +324,15 @@ async function cobrar(confirmarParcial = false) {
  */
 async function confirmarCobro(confirmarParcial = false) {
   if (!cobroValido.value) return
+  enviandoCobro.value = true
 
-  const nota = await siguienteNotaContingencia()
+  let nota: string
+  try {
+    nota = await siguienteNotaContingencia()
+  } catch (error: unknown) {
+    enviandoCobro.value = false
+    throw error
+  }
 
   /* El vuelto se anuncia en el aviso porque es lo que el vendedor necesita
      leer en ese instante, con el cliente esperando delante. */
@@ -303,6 +349,7 @@ async function confirmarCobro(confirmarParcial = false) {
           tipo_documento: cliente.value.tipo_documento,
         },
         observacion: null,
+        tipo_comprobante: tipoComprobante.value,
         items: lineas.value.map((l) => ({
           producto_id: l.producto.id,
           unidad_venta: l.forma.unidad_venta,
@@ -321,12 +368,27 @@ async function confirmarCobro(confirmarParcial = false) {
 
     if (resultado.via === 'servidor') {
       const venta = resultado.venta as { id: number; total: number }
-      ultimaVenta.value = { id: venta.id, total: venta.total }
+      const comprobante = resultado.comprobante ?? null
+      ultimaVenta.value = { id: venta.id, total: venta.total, comprobante }
 
-      notifySuccess(
-        'Venta registrada',
-        `Comprobante interno #${venta.id} por S/ ${Number(venta.total).toFixed(2)}.${cambio}`,
-      )
+      const importe = `S/ ${Number(venta.total).toFixed(2)}`
+
+      if (comprobante === null) {
+        notifySuccess('Venta registrada', `Venta #${venta.id} por ${importe}.${cambio}`)
+      } else if (comprobante.estado_sunat === 'aceptada' || comprobante.estado_sunat === 'observada') {
+        notifySuccess(
+          `${comprobante.tipo === 'factura' ? 'Factura' : 'Boleta'} ${comprobante.numero}`,
+          `${importe}, ${ESTADO_SUNAT[comprobante.estado_sunat]}.${cambio}`,
+        )
+      } else {
+        /* La venta está registrada pase lo que pase: lo que falló es SUNAT.
+           Se dice en rojo para que el vendedor lo sepa, pero el cliente se
+           lleva su comprobante igual y Facturación lo reenvía. */
+        notifyError(
+          `${comprobante.tipo === 'factura' ? 'Factura' : 'Boleta'} ${comprobante.numero}: ${ESTADO_SUNAT[comprobante.estado_sunat]}`,
+          `Venta registrada por ${importe}.${cambio} ${comprobante.mensaje_sunat ?? 'Reintenta el envío desde Facturación.'}`,
+        )
+      }
     } else {
       /* Sin conexión el ticket se muestra en pantalla para imprimirlo: es lo
          único que el cliente se lleva, y si el vendedor no lo ve no lo
@@ -345,6 +407,8 @@ async function confirmarCobro(confirmarParcial = false) {
     if (!ventaDeContingencia.value) enfocarBusqueda()
   } catch (error: unknown) {
     manejarErrorDeVenta(error)
+  } finally {
+    enviandoCobro.value = false
   }
 }
 
@@ -369,7 +433,7 @@ function manejarErrorDeVenta(error: unknown): void {
   const respuesta = (error as {
     response?: {
       status?: number
-      data?: { message?: string; sin_stock?: boolean; error_pago?: boolean }
+      data?: { message?: string; sin_stock?: boolean; error_pago?: boolean; error_comprobante?: boolean }
     }
   }).response
 
@@ -389,6 +453,14 @@ function manejarErrorDeVenta(error: unknown): void {
       'Sin stock disponible',
       respuesta.data.message ?? 'Ninguno de los productos tiene stock para entregar.',
     )
+    return
+  }
+
+  /* El comprobante pedido no es emitible (factura sin RUC, boleta grande sin
+     documento). El servidor no registró la venta; el panel sigue abierto para
+     corregir los datos del cliente o cambiar a boleta. */
+  if (respuesta?.status === 422 && respuesta.data?.error_comprobante) {
+    notifyError('Revisa el comprobante', respuesta.data.message ?? 'Faltan datos del cliente.')
     return
   }
 
@@ -1124,8 +1196,21 @@ const etiquetaForma: Record<string, string> = {
           class="size-4 shrink-0 text-exito-600"
           aria-hidden="true"
         />
-        <span class="text-texto-primario">
-          Última venta #{{ ultimaVenta.id }} · {{ soles(Number(ultimaVenta.total)) }}
+        <span
+          class="text-texto-primario"
+          data-prueba="ultima-venta"
+        >
+          <template v-if="ultimaVenta.comprobante">
+            {{ ultimaVenta.comprobante.numero }} · {{ soles(Number(ultimaVenta.total)) }} ·
+            <span
+              :class="['aceptada', 'observada'].includes(ultimaVenta.comprobante.estado_sunat)
+                ? 'text-exito-700 dark:text-exito-500'
+                : 'font-medium text-peligro-700 dark:text-peligro-500'"
+            >{{ ESTADO_SUNAT[ultimaVenta.comprobante.estado_sunat] }}</span>
+          </template>
+          <template v-else>
+            Última venta #{{ ultimaVenta.id }} · {{ soles(Number(ultimaVenta.total)) }}
+          </template>
         </span>
       </div>
     </aside>
@@ -1287,6 +1372,97 @@ const etiquetaForma: Record<string, string> = {
               </p>
             </div>
 
+            <!-- Comprobante -->
+            <fieldset class="mt-4">
+              <legend class="text-xs font-medium uppercase tracking-wide text-texto-terciario">
+                Comprobante
+              </legend>
+
+              <div
+                class="mt-2 grid grid-cols-2 gap-2"
+                role="radiogroup"
+                aria-label="Tipo de comprobante"
+              >
+                <button
+                  type="button"
+                  role="radio"
+                  data-prueba="comprobante-boleta"
+                  class="rounded-lg border px-3 py-2 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-anillo-foco"
+                  :class="tipoComprobante === 'boleta'
+                    ? 'border-botica-700 bg-botica-700 text-white'
+                    : 'border-borde-base bg-superficie-elevada text-texto-primario hover:bg-superficie-interactiva'"
+                  :aria-checked="tipoComprobante === 'boleta'"
+                  @click="tipoComprobante = 'boleta'"
+                >
+                  Boleta
+                </button>
+                <button
+                  type="button"
+                  role="radio"
+                  data-prueba="comprobante-factura"
+                  class="rounded-lg border px-3 py-2 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-anillo-foco disabled:cursor-not-allowed disabled:opacity-50"
+                  :class="tipoComprobante === 'factura'
+                    ? 'border-botica-700 bg-botica-700 text-white'
+                    : 'border-borde-base bg-superficie-elevada text-texto-primario hover:bg-superficie-interactiva'"
+                  :aria-checked="tipoComprobante === 'factura'"
+                  :disabled="!puedeFactura"
+                  :title="puedeFactura ? 'Factura a nombre del RUC' : 'Escribe un RUC de 11 dígitos y la razón social'"
+                  @click="tipoComprobante = 'factura'"
+                >
+                  Factura
+                </button>
+              </div>
+
+              <!-- Datos del cliente: los mismos del panel lateral, a mano aquí
+                   porque es donde se descubre que faltan. -->
+              <div class="mt-2 grid grid-cols-[7rem_1fr] gap-2">
+                <select
+                  v-model="cliente.tipo_documento"
+                  aria-label="Tipo de documento del cliente"
+                  class="h-9 rounded-lg border border-borde-base bg-superficie-elevada px-2 text-sm text-texto-primario"
+                >
+                  <option value="sin_documento">
+                    Ninguno
+                  </option>
+                  <option value="dni">
+                    DNI
+                  </option>
+                  <option value="ruc">
+                    RUC
+                  </option>
+                  <option value="ce">
+                    C.E.
+                  </option>
+                </select>
+                <input
+                  v-model="cliente.documento"
+                  type="text"
+                  inputmode="numeric"
+                  maxlength="20"
+                  aria-label="Número de documento del cliente"
+                  placeholder="Número de documento"
+                  class="h-9 rounded-lg border border-borde-base bg-superficie-elevada px-2.5 text-sm text-texto-primario"
+                />
+                <input
+                  v-model="cliente.nombre"
+                  type="text"
+                  maxlength="255"
+                  aria-label="Nombre o razón social del cliente"
+                  :placeholder="tipoComprobante === 'factura' ? 'Razón social' : 'Nombre (opcional)'"
+                  class="col-span-2 h-9 rounded-lg border border-borde-base bg-superficie-elevada px-2.5 text-sm text-texto-primario"
+                />
+              </div>
+
+              <p
+                v-if="errorComprobante"
+                role="alert"
+                data-prueba="error-comprobante"
+                class="mt-2 text-xs font-medium text-peligro-700 dark:text-peligro-500"
+              >
+                {{ errorComprobante }}
+              </p>
+            </fieldset>
+
             <!-- Medio de pago -->
             <fieldset class="mt-4">
               <legend class="text-xs font-medium uppercase tracking-wide text-texto-terciario">
@@ -1441,11 +1617,11 @@ const etiquetaForma: Record<string, string> = {
               </BoticaButton>
               <BoticaButton
                 variante="primario"
-                :cargando="registrando"
+                :cargando="registrando || enviandoCobro"
                 :disabled="!cobroValido"
                 @click="confirmarCobro(confirmacionParcial !== null)"
               >
-                Confirmar venta
+                {{ enviandoCobro ? 'Emitiendo y enviando a SUNAT…' : 'Confirmar venta' }}
               </BoticaButton>
             </div>
 

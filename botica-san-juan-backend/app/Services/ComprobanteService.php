@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Exceptions\ComprobanteNoEmitibleException;
 use App\Models\ComprobanteElectronico;
 use App\Models\Pedido;
 use App\Models\SerieComprobante;
@@ -26,14 +27,15 @@ use Illuminate\Support\Facades\Log;
  *
  * QUÉ DECIDE EL TIPO DE COMPROBANTE
  *
- * El documento del cliente, no una casilla que alguien marca:
+ * Por defecto, el documento del cliente (ver `resolverTipo`):
  *
  *   RUC (11 dígitos)  → FACTURA, serie F001
  *   DNI o sin documento → BOLETA, serie B001
  *
- * Es la regla de SUNAT y no admite excepción por comodidad: una factura exige
- * RUC, y una boleta a nombre de un RUC no sirve para que la empresa use el
- * crédito fiscal.
+ * En el POS el vendedor puede elegir, pero solo dentro de la regla de SUNAT:
+ * una factura exige RUC y razón social, y una boleta de más de S/ 700 exige
+ * identificar al comprador. Un cliente con RUC sí puede pedir boleta (compra
+ * como consumidor). El total nunca convierte una boleta en factura.
  *
  * EL CORRELATIVO NO PUEDE REPETIRSE NUNCA
  *
@@ -62,18 +64,111 @@ class ComprobanteService
      * un reenvío de la petición no pueden producir dos comprobantes del mismo
      * pedido: eso es duplicidad tributaria.
      */
-    public function emitir(Pedido $pedido): ComprobanteElectronico
+    public function emitir(Pedido $pedido, ?string $tipo = null, array $extra = []): ComprobanteElectronico
     {
         return $this->emitirConDatos(
             $pedido,
-            $this->correspondeFactura($pedido) ? 'factura' : 'boleta',
-            [
-                'cliente_nombre'    => $pedido->cliente_nombre ?: 'Cliente sin identificar',
-                'cliente_documento' => $pedido->cliente_documento,
-                'total'             => $pedido->total,
-                'fecha_emision'     => now(),
-            ]
+            $tipo ?? $this->resolverTipo($pedido),
+            array_merge($this->datosCliente($pedido), [
+                'total'         => $pedido->total,
+                'fecha_emision' => now(),
+            ], $extra)
         );
+    }
+
+    /**
+     * Monto a partir del cual una boleta debe identificar al comprador.
+     * La SUNAT lo exige para operaciones de más de S/ 700.
+     */
+    public const UMBRAL_BOLETA_IDENTIFICADA = 700.00;
+
+    private const NOMBRE_SIN_IDENTIFICAR = 'Cliente sin identificar';
+
+    /**
+     * Qué comprobante corresponde a un pedido.
+     *
+     * Sin `$solicitado` (generación masiva, sincronización offline) decide el
+     * documento: RUC de 11 dígitos → factura; cualquier otro → boleta. El total
+     * NO decide nada: una venta de S/ 800 a un consumidor con DNI es boleta, y
+     * una de S/ 5 a una empresa con RUC es factura.
+     *
+     * Con `$solicitado` (el vendedor eligió en el POS) se respeta su elección
+     * si es válida. En modo estricto (POS en línea), una elección inválida
+     * —o una boleta de más de S/ 700 sin documento— lanza la excepción para
+     * que la venta no se registre. En modo tolerante (venta offline ya
+     * ocurrida, portal, generación masiva) nada se rechaza: se cae a la regla
+     * del documento y queda una advertencia en el log.
+     *
+     * @throws ComprobanteNoEmitibleException
+     */
+    public function resolverTipo(Pedido $pedido, ?string $solicitado = null, bool $estricto = false): string
+    {
+        $porDocumento = $this->esRuc($pedido) ? 'factura' : 'boleta';
+        $solicitado ??= $porDocumento;
+
+        $error = $this->motivoNoEmitible($pedido, $solicitado);
+
+        if ($error === null) {
+            return $solicitado;
+        }
+
+        if ($estricto) {
+            throw new ComprobanteNoEmitibleException($error);
+        }
+
+        Log::warning('Comprobante solicitado no emitible; se aplica la regla del documento.', [
+            'pedido_id'  => $pedido->id,
+            'solicitado' => $solicitado,
+            'emitido'    => $porDocumento,
+            'motivo'     => $error,
+        ]);
+
+        return $porDocumento;
+    }
+
+    /**
+     * Nombre y documento del comprador: los que se escribieron en la venta y,
+     * si no hay, los de la cuenta del cliente (pedidos del portal).
+     *
+     * @return array{cliente_nombre: string, cliente_documento: ?string}
+     */
+    public function datosCliente(Pedido $pedido): array
+    {
+        $usuario = $pedido->usuario_id ? $pedido->usuario()->first() : null;
+
+        $documento = trim((string) $pedido->cliente_documento) ?: trim((string) ($usuario->dni ?? ''));
+        $nombre = trim((string) $pedido->cliente_nombre) ?: trim((string) ($usuario->nombre ?? ''));
+
+        return [
+            'cliente_nombre'    => $nombre !== '' ? $nombre : self::NOMBRE_SIN_IDENTIFICAR,
+            'cliente_documento' => $documento !== '' ? $documento : null,
+        ];
+    }
+
+    private function motivoNoEmitible(Pedido $pedido, string $tipo): ?string
+    {
+        $datos = $this->datosCliente($pedido);
+
+        if ($tipo === 'factura') {
+            if (! $this->esRuc($pedido)) {
+                return 'La factura exige el RUC del cliente (11 dígitos).';
+            }
+            if ($datos['cliente_nombre'] === self::NOMBRE_SIN_IDENTIFICAR) {
+                return 'La factura exige la razón social del cliente.';
+            }
+
+            return null;
+        }
+
+        if ($tipo === 'boleta') {
+            if ((float) $pedido->total > self::UMBRAL_BOLETA_IDENTIFICADA && $datos['cliente_documento'] === null) {
+                return 'Una boleta de más de S/ 700 exige el documento del cliente (DNI, C.E. o RUC).';
+            }
+
+            return null;
+        }
+
+        return "Tipo de comprobante no válido: {$tipo}.";
     }
 
     /**
@@ -163,13 +258,15 @@ class ComprobanteService
      * trabajo de esta versión. Lo que sí se hace es no emitir una factura
      * cuando el documento no puede ser un RUC, porque sería inválida de salida.
      */
-    private function correspondeFactura(Pedido $pedido): bool
+    private function esRuc(Pedido $pedido): bool
     {
-        if ($pedido->cliente_tipo_documento === 'ruc') {
-            return true;
+        /* Un DNI o un C.E. declarados no se reinterpretan como RUC por tener
+           11 caracteres: decide el tipo que se eligió en la venta. */
+        if (in_array($pedido->cliente_tipo_documento, ['dni', 'ce'], true)) {
+            return false;
         }
 
-        $doc = preg_replace('/\D/', '', (string) $pedido->cliente_documento);
+        $doc = preg_replace('/\D/', '', (string) $this->datosCliente($pedido)['cliente_documento']);
 
         return strlen((string) $doc) === 11;
     }

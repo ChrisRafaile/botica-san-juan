@@ -5,7 +5,7 @@ import api from '@/services/api'
 import { obtenerAlmacen } from '@/offline/almacen'
 import { CODIGOS, bitacora } from '@/offline/bitacora'
 import { nombreDelEquipo } from '@/offline/dispositivo'
-import type { VentaLocal } from '@/offline/tipos'
+import type { ComprobanteEmitido, VentaLocal } from '@/offline/tipos'
 
 /**
  * Cola de ventas cobradas sin conexión.
@@ -170,7 +170,12 @@ export const useOfflineStore = defineStore('offline', () => {
   async function cobrar(
     datos: Omit<VentaLocal, 'uuid_local' | 'estado' | 'intentos'>,
     opciones: { confirmarParcial?: boolean } = {},
-  ): Promise<{ via: 'servidor' | 'cola'; venta?: unknown; local: VentaLocal }> {
+  ): Promise<{
+    via: 'servidor' | 'cola'
+    venta?: unknown
+    comprobante?: ComprobanteEmitido | null
+    local: VentaLocal
+  }> {
     const local: VentaLocal = {
       ...datos,
       uuid_local: crypto.randomUUID(),
@@ -196,10 +201,18 @@ export const useOfflineStore = defineStore('offline', () => {
         cliente_documento: local.cliente.documento || null,
         cliente_tipo_documento: local.cliente.tipo_documento ?? 'sin_documento',
         confirmar_parcial: opciones.confirmarParcial ?? false,
+        ...(local.tipo_comprobante ? { tipo_comprobante: local.tipo_comprobante } : {}),
         ...(local.pagos.length > 0 ? { pagos: local.pagos } : {}),
+      }, {
+        /* El cobro espera el envío síncrono a SUNAT (hasta SUNAT_TIMEOUT, 20 s
+           por defecto, más el arranque en frío del firmante). Con el tope
+           general de 20 s la caja cortaría antes de que el servidor responda
+           y mandaría a la cola una venta que sí entró; el uuid_local evitaría
+           el duplicado, pero el vendedor vería un aviso falso de «sin red». */
+        timeout: 60_000,
       })
 
-      return { via: 'servidor', venta: data.data, local }
+      return { via: 'servidor', venta: data.data, comprobante: data.comprobante ?? null, local }
     } catch (error) {
       if (tieneRespuestaHttp(error)) throw error
 
@@ -447,6 +460,7 @@ function aPayload(venta: VentaLocal) {
     registrada_en: venta.registrada_en,
     cliente: venta.cliente,
     observacion: venta.observacion ?? null,
+    ...(venta.tipo_comprobante ? { tipo_comprobante: venta.tipo_comprobante } : {}),
     /* Solo lo que el servidor necesita. El nombre y el precio que la caja
        guardó son para reimprimir el ticket sin conexión; el precio bueno lo
        pone el servidor con su propia tabla, y mandarlo invitaría a que

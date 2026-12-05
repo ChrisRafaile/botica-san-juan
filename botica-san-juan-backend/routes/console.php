@@ -17,10 +17,13 @@ Schedule::command('pedidos:liberar-expirados')
     ->withoutOverlapping();
 
 /*
- * Worker de la cola de correos sin proceso dedicado: en la capa gratuita de
- * Render no hay otro. Solo esa cola; `--stop-when-empty` la hace barata.
+ * Worker de colas sin proceso dedicado: en la capa gratuita de Render no hay
+ * otro. Atiende `default` (envíos a SUNAT encolados: ventas offline
+ * sincronizadas, `enviar-sunat-async`, reintentos) y `correos`. Antes solo
+ * atendía `correos`, y lo encolado en `default` no salía nunca.
+ * `--stop-when-empty` lo hace barato.
  */
-Schedule::command('queue:work --queue=correos --stop-when-empty --max-time=50 --tries=3')
+Schedule::command('queue:work --queue=default,correos --stop-when-empty --max-time=50 --tries=3')
     ->everyMinute()
     ->withoutOverlapping(5)
     ->when(fn () => config('queue.default') !== 'sync')

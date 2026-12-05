@@ -2,19 +2,25 @@
 
 namespace App\Http\Controllers;
 
+use App\Exceptions\ComprobanteNoEmitibleException;
 use App\Exceptions\VentaSinStockException;
+use App\Models\ComprobanteElectronico;
 use App\Models\Lote;
 use App\Models\Pedido;
 use App\Models\PedidoPago;
 use App\Models\Producto;
 use App\Services\CajaService;
+use App\Services\ComprobanteService;
 use App\Services\InventarioService;
+use App\Services\Sunat\EnvioComprobante;
 use App\Services\VentaService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\Rule;
 use RuntimeException;
+use Throwable;
 
 /**
  * Punto de venta de mostrador.
@@ -30,6 +36,8 @@ class PosController extends Controller
         private readonly InventarioService $inventario,
         private readonly VentaService $ventas,
         private readonly CajaService $caja,
+        private readonly ComprobanteService $comprobantes,
+        private readonly EnvioComprobante $envio,
     ) {
     }
 
@@ -314,6 +322,10 @@ class PosController extends Controller
             'observacion'              => ['nullable', 'string', 'max:500'],
             'confirmar_parcial'        => ['nullable', 'boolean'],
 
+            /* Lo elige el vendedor en el modal de cobro. Sin él decide el
+               documento del cliente (RUC → factura, resto → boleta). */
+            'tipo_comprobante'         => ['nullable', Rule::in(['boleta', 'factura'])],
+
             /* El cobro es opcional: sin datos se asume efectivo exacto, que es
                la venta típica de mostrador. */
             'pagos'                    => ['nullable', 'array', 'max:4'],
@@ -334,6 +346,7 @@ class PosController extends Controller
                     'message'   => 'La venta ya estaba registrada.',
                     'duplicada' => true,
                     'data'      => $this->formatearVenta($yaRegistrada),
+                    'comprobante' => $this->formatearComprobante($yaRegistrada->comprobanteElectronico),
                 ], 200);
             }
         }
@@ -350,29 +363,48 @@ class PosController extends Controller
         }
 
         try {
-            $venta = $this->ventas->registrar(
-                items: $datos['items'],
-                datosCliente: [
-                    'cliente_nombre'         => $datos['cliente_nombre'] ?? null,
-                    'cliente_documento'      => $datos['cliente_documento'] ?? null,
-                    'cliente_tipo_documento' => $datos['cliente_tipo_documento'] ?? 'sin_documento',
-                    'observacion'            => $datos['observacion'] ?? null,
-                ],
-                vendedorId: $request->user()?->id,
-                pagos: $datos['pagos'] ?? [],
-            );
+            /* Venta y comprobante en UNA transacción. Si el comprobante pedido
+               no puede emitirse (factura sin RUC, boleta de más de S/ 700 sin
+               documento), la venta se revierte entera: no queda una venta
+               cobrada sin su comprobante, ni un correlativo gastado. Lo que
+               no entra aquí es la llamada a SUNAT, que va después del commit. */
+            [$venta, $comprobante] = DB::transaction(function () use ($datos, $request) {
+                $venta = $this->ventas->registrar(
+                    items: $datos['items'],
+                    datosCliente: [
+                        'cliente_nombre'         => $datos['cliente_nombre'] ?? null,
+                        'cliente_documento'      => $datos['cliente_documento'] ?? null,
+                        'cliente_tipo_documento' => $datos['cliente_tipo_documento'] ?? 'sin_documento',
+                        'observacion'            => $datos['observacion'] ?? null,
+                    ],
+                    vendedorId: $request->user()?->id,
+                    pagos: $datos['pagos'] ?? [],
+                );
 
-            /* La marca va despues de registrar, y no dentro del servicio,
-               para no ensuciar su firma con algo que solo le importa a la
-               caja. Si dos peticiones con el mismo UUID se cruzaran, el
-               indice unico de la columna hace fallar a la segunda; el cliente
-               reintenta y entonces encuentra la primera ya registrada. */
-            if (! empty($datos['uuid_local'])) {
-                $venta->forceFill([
-                    'uuid_local'        => $datos['uuid_local'],
-                    'nota_contingencia' => $datos['nota_contingencia'] ?? null,
-                ])->save();
-            }
+                /* La marca va despues de registrar, y no dentro del servicio,
+                   para no ensuciar su firma con algo que solo le importa a la
+                   caja. Si dos peticiones con el mismo UUID se cruzaran, el
+                   indice unico de la columna hace fallar a la segunda; el
+                   cliente reintenta y entonces encuentra la primera ya
+                   registrada. */
+                if (! empty($datos['uuid_local'])) {
+                    $venta->forceFill([
+                        'uuid_local'        => $datos['uuid_local'],
+                        'nota_contingencia' => $datos['nota_contingencia'] ?? null,
+                    ])->save();
+                }
+
+                /* El tipo se valida contra el total REAL de la venta, que con
+                   entrega parcial puede ser menor que el del carrito. */
+                $tipo = $this->comprobantes->resolverTipo($venta, $datos['tipo_comprobante'] ?? null, estricto: true);
+
+                return [$venta, $this->comprobantes->emitir($venta, $tipo)];
+            });
+        } catch (ComprobanteNoEmitibleException $e) {
+            return response()->json([
+                'message'           => $e->getMessage(),
+                'error_comprobante' => true,
+            ], 422);
         } catch (VentaSinStockException $e) {
             /* Confirmar la entrega parcial no puede convertirse en aceptar una
                venta vacía: si no hay ni una unidad que entregar, no hay venta. */
@@ -403,12 +435,59 @@ class PosController extends Controller
             }
         }
 
+        $comprobante = $this->enviarASunat($comprobante);
+
         return response()->json([
             'message'       => 'Venta registrada.',
             'data'          => $this->formatearVenta($venta),
+            'comprobante'   => $this->formatearComprobante($comprobante),
             'caja_vinculada' => $cajaVinculada,
             'caja_aviso'    => $cajaAviso,
         ], 201);
+    }
+
+    /**
+     * Envía el comprobante a SUNAT en el acto, con la venta ya confirmada.
+     *
+     * Va FUERA de la transacción a propósito: la venta y su comprobante ya
+     * existen pase lo que pase aquí. Si SUNAT o el firmante no responden, el
+     * comprobante queda `pendiente` y se reintenta desde Facturación; nunca se
+     * pierde la venta por un fallo de red. EnvioComprobante es idempotente, así
+     * que un reintento no duplica el envío.
+     */
+    private function enviarASunat(ComprobanteElectronico $comprobante): ComprobanteElectronico
+    {
+        try {
+            [, $doc] = $this->envio->enviar($comprobante->id);
+
+            return $doc;
+        } catch (Throwable $e) {
+            Log::warning('sunat.envio.pos_fallido', [
+                'comprobante_id' => $comprobante->id,
+                'error'          => $e->getMessage(),
+            ]);
+
+            return $comprobante->fresh() ?? $comprobante;
+        }
+    }
+
+    /** @return array<string, mixed>|null */
+    private function formatearComprobante(?ComprobanteElectronico $c): ?array
+    {
+        if ($c === null) {
+            return null;
+        }
+
+        return [
+            'id'            => $c->id,
+            'tipo'          => $c->tipo_comprobante,
+            'serie'         => $c->serie,
+            'numero'        => $c->serie.'-'.str_pad((string) $c->numero, 8, '0', STR_PAD_LEFT),
+            'estado_sunat'  => $c->estado_sunat,
+            'codigo_sunat'  => $c->codigo_respuesta_sunat,
+            'mensaje_sunat' => $c->mensaje_sunat,
+            'total'         => (float) $c->total,
+        ];
     }
 
     /**

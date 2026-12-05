@@ -199,7 +199,9 @@ class CorrelativoComprobanteTest extends TestCase
         $token = $admin->createToken('prueba')->plainTextToken;
 
         $this->pedido(100);
-        $this->pedido(800);
+        /* Factura por el RUC, no por el monto: antes el total ≥ S/ 700 la
+           convertía en factura aunque el cliente tuviera DNI. */
+        $this->pedido(800, '20123456789', 'ruc');
         $this->pedido(50);
 
         $r = $this->withHeader('Authorization', "Bearer {$token}")
