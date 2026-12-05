@@ -8,22 +8,21 @@ use App\Models\Pedido;
 use App\Services\ComprobanteService;
 use App\Services\NombreArchivoSunat;
 use App\Services\Sunat\ConstanciaRecepcion;
-use App\Services\Sunat\PayloadComprobante;
+use App\Services\Sunat\EnvioComprobante;
 use App\Services\Sunat\RepresentacionImpresa;
-use App\Services\SunatClient;
-use Carbon\Carbon;
+use App\Services\Sunat\RespaldoComprobante;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 
 class FacturacionController extends Controller
 {
     public function __construct(
-        private readonly SunatClient $sunatClient,
         private readonly ComprobanteService $comprobantes,
         private readonly NombreArchivoSunat $nombres,
         private readonly ConstanciaRecepcion $constancias,
         private readonly RepresentacionImpresa $representacion,
-        private readonly PayloadComprobante $payloadComprobante,
+        private readonly EnvioComprobante $envio,
+        private readonly RespaldoComprobante $respaldo,
     )
     {
     }
@@ -93,35 +92,43 @@ class FacturacionController extends Controller
         ]);
     }
 
+    /**
+     * Envía el comprobante y espera la respuesta.
+     *
+     * Idempotente: un comprobante ya aceptado u observado no se reenvía, y
+     * un segundo clic mientras el primero sigue en vuelo recibe 409 en vez de
+     * disparar otro envío. La regla vive en EnvioComprobante.
+     */
     public function enviarSunat(Request $request, string $id)
     {
-        $doc = ComprobanteElectronico::findOrFail($id);
-
         $validated = $request->validate([
             'force_status' => ['nullable', 'in:aceptada,rechazada'],
         ]);
 
-        $payload = $this->payloadComprobante->desde($doc);
+        [$accion, $doc] = $this->envio->enviar($id, $validated['force_status'] ?? null);
 
-        if (!empty($validated['force_status'])) {
-            $payload['__force_status'] = $validated['force_status'];
+        if ($accion === EnvioComprobante::YA_RESUELTO) {
+            return response()->json([
+                'message' => 'El comprobante ya fue aceptado por SUNAT; no se reenvia.',
+                'documento' => $this->transformDoc($doc->fresh('pedido.usuario')),
+            ], 200);
         }
 
-        $result = $this->sunatClient->send($payload);
-        $accepted = (bool) ($result['ok'] ?? false);
+        if ($accion === EnvioComprobante::EN_CURSO) {
+            return response()->json([
+                'message' => 'El comprobante ya se esta enviando a SUNAT. Espera el resultado antes de reintentar.',
+                'documento' => $this->transformDoc($doc->fresh('pedido.usuario')),
+            ], 409);
+        }
 
-        $doc->estado_sunat = $accepted ? 'aceptada' : 'rechazada';
-        $doc->codigo_respuesta_sunat = (string) ($result['code'] ?? ($accepted ? '0' : '1032'));
-        $doc->sunat_ticket = $result['ticket'] ?? null;
-        $doc->sunat_payload = $payload;
-        $doc->sunat_response = $result['response'] ?? null;
-        $doc->mensaje_sunat = (string) ($result['message'] ?? ($accepted ? 'Aceptado por SUNAT.' : 'Documento rechazado por SUNAT.'));
-        $doc->fecha_envio_sunat = Carbon::now();
-        $doc->hash_documento = hash('sha256', $doc->serie . '-' . $doc->numero . '-' . $doc->total . '-' . now()->timestamp);
-        $doc->save();
+        $aceptado = in_array($doc->estado_sunat, EnvioComprobante::ESTADOS_FINALES, true);
 
         return response()->json([
-            'message' => $accepted ? 'Documento aceptado por SUNAT.' : 'Documento rechazado por SUNAT.',
+            'message' => match (true) {
+                $aceptado => 'Documento aceptado por SUNAT.',
+                $doc->estado_sunat === 'pendiente' => 'SUNAT no respondio; el envio queda pendiente de reintento.',
+                default => 'Documento rechazado por SUNAT.',
+            },
             'documento' => $this->transformDoc($doc->fresh('pedido.usuario')),
         ]);
     }
@@ -141,7 +148,7 @@ class FacturacionController extends Controller
             'force_status' => ['nullable', 'in:aceptada,rechazada'],
         ]);
 
-        if ($doc->estado_sunat === 'aceptada') {
+        if (in_array($doc->estado_sunat, EnvioComprobante::ESTADOS_FINALES, true)) {
             return response()->json([
                 'message' => 'El comprobante ya fue aceptado por SUNAT; no se reenvia.',
                 'documento' => $this->transformDoc($doc),
@@ -165,6 +172,30 @@ class FacturacionController extends Controller
      */
     public function descargarXml(ComprobanteElectronico $comprobante)
     {
+        /* El XML firmado es el comprobante: se entrega tal cual salió hacia
+           la SUNAT, desde la base, que sobrevive a los despliegues. */
+        $firmado = $this->respaldo->xmlFirmado($comprobante);
+
+        if ($firmado !== null) {
+            return response($firmado, 200, [
+                'Content-Type' => 'application/xml; charset=UTF-8',
+                'Content-Disposition' => 'attachment; filename=' . $this->nombres->xml($comprobante),
+                'X-Documento-Firmado' => 'si',
+                'X-Documento-Sha256' => (string) $comprobante->xml_firmado_sha256,
+            ]);
+        }
+
+        /* Declarado ante la SUNAT pero sin XML guardado (los enviados por el
+           microservicio antes de que lo devolviera, como la B001-12): no se
+           fabrica uno nuevo, porque no sería el que la SUNAT recibió. */
+        if (! blank($comprobante->cdr_zip_base64) || ! blank($comprobante->cdr_path)) {
+            return response()->json([
+                'message' => 'El XML firmado de este comprobante no se conservo. La constancia de recepcion (CDR) si esta disponible.',
+                'estado_sunat' => $comprobante->estado_sunat,
+            ], 404);
+        }
+
+        // Sin envío real (modo simulado): representación interna, sin firma.
         $doc = $comprobante->load('pedido.usuario');
 
         $xmlContent = $this->buildXml($doc);
@@ -184,6 +215,7 @@ class FacturacionController extends Controller
         return response($xmlContent, 200, [
             'Content-Type' => 'application/xml; charset=UTF-8',
             'Content-Disposition' => 'attachment; filename=' . $fileName,
+            'X-Documento-Firmado' => 'no',
         ]);
     }
 

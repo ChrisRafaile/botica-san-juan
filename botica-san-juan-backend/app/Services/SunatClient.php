@@ -61,7 +61,9 @@ class SunatClient
         if (!$response->ok()) {
             return [
                 'ok' => false,
-                'status' => 'rechazada',
+                /* Un 5xx es un fallo del firmante, no un juicio de la SUNAT
+                   sobre el comprobante: queda pendiente para reintentar. */
+                'status' => $response->serverError() ? 'pendiente' : 'rechazada',
                 'code' => 'HTTP' . $response->status(),
                 'message' => 'SUNAT endpoint respondio error.',
                 'ticket' => null,

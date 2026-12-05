@@ -201,10 +201,19 @@
                 <div class="inline-flex items-center gap-2">
                   <button
                     class="rounded-lg p-2 text-botica-700 transition hover:bg-botica-50 disabled:cursor-not-allowed disabled:opacity-40"
-                    :disabled="doc.sunatStatus === 'aceptada'"
+                    :disabled="!canSend(doc)"
+                    :aria-busy="isSending(doc.id)"
+                    :title="isSending(doc.id) ? 'Enviando a SUNAT…' : (isFinal(doc.sunatStatus) ? 'Ya aceptado por SUNAT' : 'Enviar a SUNAT')"
                     @click="sendToSunat(doc.id)"
                   >
-                    <Send class="h-4 w-4" />
+                    <Loader2
+                      v-if="isSending(doc.id)"
+                      class="h-4 w-4 animate-spin"
+                    />
+                    <Send
+                      v-else
+                      class="h-4 w-4"
+                    />
                   </button>
                   <button
                     class="rounded-lg p-2 text-texto-marca transition hover:bg-botica-50"
@@ -303,7 +312,8 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
-import { BadgeDollarSign, FileDown, FilePlus2, FileText, RefreshCw, Send } from 'lucide-vue-next'
+import { BadgeDollarSign, FileDown, FilePlus2, FileText, Loader2, RefreshCw, Send } from 'lucide-vue-next'
+import axios from 'axios'
 import api from '@/services/api'
 import { useAdminToast } from '../composables/useAdminToast'
 
@@ -315,7 +325,7 @@ interface BillingDoc {
   customerName: string
   customerDoc: string
   total: number
-  sunatStatus: 'pendiente' | 'aceptada' | 'rechazada'
+  sunatStatus: 'pendiente' | 'aceptada' | 'observada' | 'rechazada'
   sunatCode?: string | null
   sunatTicket?: string | null
   sunatMessage?: string | null
@@ -377,8 +387,22 @@ const filteredDocs = computed(() => {
   })
 })
 
+/* Envíos en vuelo, por comprobante. El botón se deshabilita en cuanto se
+   pulsa, antes de que salga la petición: la B001-12 llegó tres veces a SUNAT
+   por un doble clic. El backend también lo impide (responde 409), pero el
+   botón no debe ni intentarlo. */
+const sendingIds = ref<Set<number>>(new Set())
+
+const isSending = (docId: number) => sendingIds.value.has(docId)
+
+/* Observada es aceptada con reparos: SUNAT ya la tiene y reenviarla duplica. */
+const isFinal = (status: BillingDoc['sunatStatus']) => status === 'aceptada' || status === 'observada'
+
+const canSend = (doc: BillingDoc) => !isFinal(doc.sunatStatus) && !isSending(doc.id)
+
 const statusClass = (status: BillingDoc['sunatStatus']) => {
   if (status === 'aceptada') return 'bg-exito-50 text-exito-700'
+  if (status === 'observada') return 'bg-exito-50 text-exito-700'
   if (status === 'rechazada') return 'bg-peligro-50 text-peligro-700'
   return 'bg-alerta-50 text-alerta-700'
 }
@@ -416,24 +440,47 @@ const generateDocuments = async () => {
   }
 }
 
+const replaceDoc = (updated: BillingDoc) => {
+  const index = docs.value.findIndex(item => item.id === updated.id)
+  if (index >= 0) {
+    docs.value[index] = updated
+  }
+}
+
 const sendToSunat = async (docId: number) => {
+  const doc = docs.value.find(item => item.id === docId)
+  if (!doc || !canSend(doc)) return
+
+  // Set nuevo para que Vue detecte el cambio.
+  sendingIds.value = new Set(sendingIds.value).add(docId)
+
   try {
     const response = await api.post(`/facturacion/documentos/${docId}/enviar-sunat`)
     const updated = response.data.documento as BillingDoc
-    const index = docs.value.findIndex(item => item.id === docId)
-    if (index >= 0) {
-      docs.value[index] = updated
-    }
+    replaceDoc(updated)
 
-    if (updated.sunatStatus === 'aceptada') {
-      notifySuccess('SUNAT', `Documento ${updated.number} aceptado.`)
+    if (isFinal(updated.sunatStatus)) {
+      notifySuccess('SUNAT', `Documento ${updated.number} ${updated.sunatStatus}.`)
+    } else if (updated.sunatStatus === 'pendiente') {
+      notifyError('SUNAT', `SUNAT no respondió para ${updated.number}; queda pendiente de reintento.`)
     } else {
       notifyError('SUNAT', `Documento ${updated.number} rechazado.`)
     }
     await loadCommissions()
   } catch (error) {
+    // 409: otro envío del mismo comprobante sigue en curso (otra pestaña u otra caja).
+    if (axios.isAxiosError(error) && error.response?.status === 409) {
+      const updated = error.response.data?.documento as BillingDoc | undefined
+      if (updated) replaceDoc(updated)
+      notifyError('SUNAT', error.response.data?.message ?? 'El comprobante ya se está enviando a SUNAT.')
+      return
+    }
     console.error('Error sending to SUNAT:', error)
     notifyError('SUNAT', 'No se pudo enviar el documento a SUNAT.')
+  } finally {
+    const next = new Set(sendingIds.value)
+    next.delete(docId)
+    sendingIds.value = next
   }
 }
 

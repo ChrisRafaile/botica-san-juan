@@ -143,6 +143,35 @@ archivo de la constancia, y la columna `sunat_response` guarda su lectura
 formal —código, descripción, notas, estado y SHA-256— para consultarla sin
 abrir archivos.
 
+### Respaldo en base: el disco de Render es efímero
+
+En Render, `storage/` se vacía en cada despliegue. El XML firmado y el CDR son
+la prueba de lo declarado, así que se guardan **en la base** y el disco queda
+como caché:
+
+| Columna | Contenido |
+|---|---|
+| `xml_firmado` / `xml_firmado_sha256` | El UBL exacto que devolvió el firmante y su SHA-256 (también en `hash_documento`) |
+| `cdr_zip_base64` | El ZIP del CDR tal como llegó |
+| `envio_en_curso_desde` | Marca de un envío en vuelo; caduca a `SUNAT_TIMEOUT + 60 s` |
+
+`GET …/xml` entrega el XML firmado desde la base. Si el comprobante se declaró
+pero su XML no se conservó (los enviados antes de este cambio, como la
+B001-12), responde 404 en vez de fabricar uno que la SUNAT no recibió. `GET
+…/cdr` lee el archivo y, si ya no está, lo sirve desde la base y lo repone.
+
+La migración `2026_12_05_100000` rellena al desplegar los comprobantes cuyo
+CDR solo existía dentro de `sunat_response`.
+
+### Envío idempotente
+
+`EnvioComprobante` es la única puerta hacia el firmante, para el endpoint
+síncrono y para el trabajo en cola: reserva el comprobante con
+`lockForUpdate()`, corta si ya está aceptado u observado o si otro envío está
+en vuelo (409), envía fuera de la transacción y registra el resultado de nuevo
+bajo bloqueo. El panel deshabilita el botón mientras la petición está en
+curso. Motivo: un doble clic mandó la B001-12 tres veces a la SUNAT.
+
 ### Lo que NO se tocó, y por qué
 
 No se implementó **la firma digital ni el XML UBL 2.1 definitivo**. No es una

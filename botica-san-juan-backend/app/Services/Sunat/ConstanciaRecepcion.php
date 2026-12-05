@@ -19,6 +19,10 @@ use RuntimeException;
  * fila se actualiza y se pierde el original; un archivo con nombre propio,
  * no.
  *
+ * El disco de Render, sin embargo, es efímero: por eso el ZIP se respalda
+ * también en `cdr_zip_base64` y `contenido()` recurre a él si el archivo ya no
+ * está. Ver RespaldoComprobante.
+ *
  * La columna `sunat_response` sigue existiendo, pero cambia de papel: ahora
  * guarda la lectura del CDR —código, descripción, notas y hash— mientras que
  * el documento íntegro vive en disco. Conviene tener las dos cosas: la
@@ -75,15 +79,30 @@ class ConstanciaRecepcion
     /** Devuelve el ZIP guardado, o null si todavía no hay constancia. */
     public function contenido(ComprobanteElectronico $comprobante): ?string
     {
-        if (blank($comprobante->cdr_path)) {
+        $disco = Storage::disk('local');
+
+        if (! blank($comprobante->cdr_path) && $disco->exists($comprobante->cdr_path)) {
+            return $disco->get($comprobante->cdr_path);
+        }
+
+        /* En Render el disco se vacía en cada despliegue: el archivo puede no
+           estar aunque el CDR se haya recibido. La copia en base es la que
+           manda, y de paso se repone el archivo para la siguiente lectura. */
+        $base64 = $comprobante->cdr_zip_base64;
+        $zip = is_string($base64) && $base64 !== '' ? base64_decode($base64, true) : false;
+
+        if ($zip === false || $zip === '') {
             return null;
         }
 
-        $disco = Storage::disk('local');
+        try {
+            $ruta = $comprobante->cdr_path ?: self::CARPETA.'/'.$this->nombres->cdr($comprobante);
+            $disco->put($ruta, $zip);
+        } catch (\Throwable) {
+            // Reponer la caché es un extra; la descarga no depende de ello.
+        }
 
-        return $disco->exists($comprobante->cdr_path)
-            ? $disco->get($comprobante->cdr_path)
-            : null;
+        return $zip;
     }
 
     public function nombreDescarga(ComprobanteElectronico $comprobante): string

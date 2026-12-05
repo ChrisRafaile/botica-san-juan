@@ -83,11 +83,17 @@ final class EnvioSunat
             $resultado = $this->see()->send($documento);
         } catch (Throwable $e) {
             // No se pudo completar el viaje: pendiente, se reintenta.
-            return $this->respuesta(false, 'pendiente', '', 'No se pudo enviar a la SUNAT: '.$e->getMessage());
+            return $this->respuesta(false, 'pendiente', '', 'No se pudo enviar a la SUNAT: '.$e->getMessage(), $this->xmlFirmado());
         }
 
+        /* El XML firmado es EL comprobante: lo que la SUNAT tiene y lo que hay
+           que poder enseñar. Se devuelve siempre que exista, también en un
+           rechazo, porque es la prueba de qué se mandó. Este servicio no lo
+           guarda: su disco en Render se borra en cada despliegue. */
+        $firmado = $this->xmlFirmado();
+
         if ($resultado === null) {
-            return $this->respuesta(false, 'pendiente', '', 'La SUNAT no devolvió respuesta.');
+            return $this->respuesta(false, 'pendiente', '', 'La SUNAT no devolvió respuesta.', $firmado);
         }
 
         if (! $resultado->isSuccess()) {
@@ -100,7 +106,7 @@ final class EnvioSunat
             // se tratan como pendientes para reintentar, no como rechazo.
             $status = $codigo === '' ? 'pendiente' : 'rechazada';
 
-            return $this->respuesta(false, $status, (string) $codigo, $mensaje);
+            return $this->respuesta(false, $status, (string) $codigo, $mensaje, $firmado);
         }
 
         $cdr = $resultado->getCdrResponse();
@@ -124,8 +130,22 @@ final class EnvioSunat
             extra: [
                 'cdr_base64' => $zip !== null ? base64_encode($zip) : null,
                 'notas' => $notas,
+                ...$firmado,
             ],
         );
+    }
+
+    /**
+     * XML firmado del último envío y su SHA-256, calculado sobre los bytes
+     * exactos que salieron hacia la SUNAT.
+     *
+     * @return array{xml_firmado_base64?: string, xml_firmado_sha256?: string}
+     */
+    private function xmlFirmado(): array
+    {
+        $xml = $this->see?->getLastXml();
+
+        return Firmado::campos($xml);
     }
 
     /**

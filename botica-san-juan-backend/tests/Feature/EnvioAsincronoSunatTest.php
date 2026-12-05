@@ -75,7 +75,7 @@ class EnvioAsincronoSunatTest extends TestCase
     {
         $doc = $this->crearComprobante();
 
-        (new EnviarComprobanteASunat($doc->id, 'aceptada'))->handle(app(\App\Services\SunatClient::class));
+        (new EnviarComprobanteASunat($doc->id, 'aceptada'))->handle(app(\App\Services\Sunat\EnvioComprobante::class));
 
         $doc->refresh();
         $this->assertSame('aceptada', $doc->estado_sunat);
@@ -86,7 +86,7 @@ class EnvioAsincronoSunatTest extends TestCase
     public function test_reejecutar_el_trabajo_sobre_un_comprobante_aceptado_no_lo_altera(): void
     {
         $doc = $this->crearComprobante();
-        $client = app(\App\Services\SunatClient::class);
+        $client = app(\App\Services\Sunat\EnvioComprobante::class);
 
         (new EnviarComprobanteASunat($doc->id, 'aceptada'))->handle($client);
         $ticketOriginal = $doc->fresh()->sunat_ticket;

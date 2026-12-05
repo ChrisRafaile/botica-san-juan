@@ -33,6 +33,9 @@ use App\Services\DesgloseFiscalService;
  */
 class PayloadComprobante
 {
+    /** Catálogo 06: «DOC.TRIB.NO.DOM.SIN.RUC», el de clientes varios. */
+    public const SIN_DOCUMENTO = '0';
+
     public function __construct(private readonly DesgloseFiscalService $desglose)
     {
     }
@@ -71,6 +74,7 @@ class PayloadComprobante
             'numero' => $comprobante->numero,
             'cliente_nombre' => $comprobante->cliente_nombre,
             'cliente_documento' => $comprobante->cliente_documento,
+            'cliente_tipo_doc' => $this->tipoDocumentoCliente($comprobante),
             'total' => (float) $comprobante->total,
             'fecha_emision' => optional($comprobante->fecha_emision)->toDateTimeString(),
             /* Sin detalle (p. ej. un comprobante heredado sin pedido con
@@ -78,6 +82,30 @@ class PayloadComprobante
                línea a partir del total: nunca se queda sin algo que enviar. */
             'lineas' => $lineas,
         ];
+    }
+
+    /**
+     * Tipo de documento del receptor, en el Catálogo N° 06 de la SUNAT.
+     *
+     * La venta de mostrador sin datos es «sin_documento»: va como '0'
+     * (clientes varios), no como un DNI '00000000', que afirmaría que el
+     * comprador tiene ese DNI. Sin número de documento, siempre '0', diga lo
+     * que diga el tipo guardado: un DNI sin número no identifica a nadie.
+     */
+    private function tipoDocumentoCliente(ComprobanteElectronico $comprobante): string
+    {
+        if (blank($comprobante->cliente_documento)) {
+            return self::SIN_DOCUMENTO;
+        }
+
+        return match ($comprobante->pedido?->cliente_tipo_documento) {
+            'dni' => '1',
+            'ce' => '4',
+            'ruc' => '6',
+            'sin_documento' => self::SIN_DOCUMENTO,
+            // Sin tipo guardado, el microservicio lo deduce por la longitud.
+            default => '',
+        };
     }
 
     private function codigo(?Producto $producto): string

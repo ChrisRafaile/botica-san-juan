@@ -144,7 +144,18 @@ final class FabricaComprobante
 
         $base = round($cantidad * $valorUnitario, 2);
         $gravado = $afect === '10';
-        $igv = $gravado ? round($base * self::IGV_TASA, 2) : 0.0;
+
+        /* EL IGV SE OBTIENE POR DIFERENCIA, NO SOBRE LA BASE REDONDEADA
+           El precio de botica ya incluye IGV: lo que el cliente paga es
+           cantidad × precio. Calcular el IGV como base_redondeada × 18 % mete
+           un segundo redondeo y descuadra el total: S/ 6.00 daba base 5.08 e
+           IGV 0.91 (5.08 × 0.18 = 0.914), total 5.99, un céntimo menos de lo
+           cobrado. Así salió la B001-12 a beta. Restando base al importe con
+           IGV, el total es siempre lo cobrado: 6.00 − 5.08 = 0.92. La
+           diferencia con base × 18 % nunca pasa de un céntimo, dentro de la
+           tolerancia que la SUNAT admite por línea. */
+        $importeConIgv = $gravado ? round($cantidad * $valorUnitario * (1 + self::IGV_TASA), 2) : $base;
+        $igv = $gravado ? round($importeConIgv - $base, 2) : 0.0;
         $porcentaje = $gravado ? 18.0 : 0.0;
         $precioUnitario = $gravado ? round($valorUnitario * (1 + self::IGV_TASA), 2) : $valorUnitario;
 
@@ -190,18 +201,18 @@ final class FabricaComprobante
         $numDoc = trim((string) ($c['num_doc'] ?? $payload['cliente_documento'] ?? ''));
         $nombre = trim((string) ($c['nombre'] ?? $payload['cliente_nombre'] ?? '')) ?: 'CLIENTE VARIOS';
 
-        $tipoDocCliente = (string) ($c['tipo_doc'] ?? '');
-        if ($tipoDocCliente === '') {
-            $tipoDocCliente = match (true) {
-                $tipoDoc === '01' => '6',               // factura exige RUC
-                strlen($numDoc) === 11 => '6',          // RUC
-                strlen($numDoc) === 8 => '1',           // DNI
-                default => '1',                          // boleta a consumidor
-            };
-        }
+        $tipoDocCliente = (string) ($c['tipo_doc'] ?? $payload['cliente_tipo_doc'] ?? '');
+        $tipoDocCliente = Catalogo06::normalizar($tipoDocCliente, $numDoc, $tipoDoc);
 
         if ($numDoc === '') {
-            $numDoc = $tipoDocCliente === '6' ? '00000000000' : '00000000';
+            if ($tipoDocCliente !== Catalogo06::SIN_DOCUMENTO) {
+                // Una factura a un RUC vacío no es un comprobante válido: mejor
+                // un 422 aquí que un rechazo de la SUNAT ya numerado.
+                throw new InvalidArgumentException(
+                    "El cliente con tipo de documento '{$tipoDocCliente}' necesita número de documento."
+                );
+            }
+            $numDoc = Catalogo06::NUMERO_SIN_DOCUMENTO;
         }
 
         return (new Client())

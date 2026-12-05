@@ -37,6 +37,20 @@ class ComprobanteElectronico extends Model
         'cdr_path',
         'cdr_recibido_en',
         'cdr_hash',
+
+        /* Respaldo en base: el disco de Render es efimero. Ver
+           app/Services/Sunat/RespaldoComprobante.php. */
+        'xml_firmado',
+        'xml_firmado_sha256',
+        'cdr_zip_base64',
+        'envio_en_curso_desde',
+    ];
+
+    /* Los binarios no viajan en una serializacion accidental (logs, toArray
+       en una respuesta JSON): se descargan por sus endpoints. */
+    protected $hidden = [
+        'xml_firmado',
+        'cdr_zip_base64',
     ];
 
     protected $casts = [
@@ -47,6 +61,7 @@ class ComprobanteElectronico extends Model
         'fecha_emision' => 'datetime',
         'fecha_envio_sunat' => 'datetime',
         'cdr_recibido_en' => 'datetime',
+        'envio_en_curso_desde' => 'datetime',
         'anulado_en' => 'datetime',
     ];
 

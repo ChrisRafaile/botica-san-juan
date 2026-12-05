@@ -99,6 +99,12 @@ class FacturadorSunat
             'cdr_path' => $lectura['ruta'],
             'cdr_recibido_en' => now(),
             'cdr_hash' => $lectura['hash'],
+            /* Respaldo en base: el disco de Render no sobrevive a un
+               despliegue. Ver RespaldoComprobante. */
+            'cdr_zip_base64' => base64_encode($zipCdr),
+            'xml_firmado' => $xmlFirmado,
+            'xml_firmado_sha256' => hash('sha256', $xmlFirmado),
+            'hash_documento' => hash('sha256', $xmlFirmado),
             /* La columna deja de guardar un volcado suelto y pasa a guardar
                la lectura formal de la constancia, que es lo que una auditoría
                externa necesita consultar sin abrir archivos. */

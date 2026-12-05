@@ -2,12 +2,10 @@
 
 namespace App\Jobs;
 
-use App\Models\ComprobanteElectronico;
-use App\Services\Sunat\PayloadComprobante;
-use App\Services\SunatClient;
-use Carbon\Carbon;
+use App\Services\Sunat\EnvioComprobante;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\Log;
 
@@ -47,47 +45,25 @@ class EnviarComprobanteASunat implements ShouldQueue, ShouldBeUnique
         return 'comprobante:' . $this->comprobanteId;
     }
 
-    public function handle(SunatClient $sunatClient): void
+    public function handle(EnvioComprobante $envio): void
     {
-        $doc = ComprobanteElectronico::find($this->comprobanteId);
-
-        if ($doc === null) {
+        /* La reserva, la idempotencia y el registro del resultado viven en
+           EnvioComprobante, la misma regla que usa el endpoint sincrono: si
+           este trabajo y un clic en el panel coinciden, solo uno envia. */
+        try {
+            [$accion, $doc] = $envio->enviar($this->comprobanteId, $this->forzarEstado);
+        } catch (ModelNotFoundException) {
             Log::warning('sunat.envio.comprobante_inexistente', ['id' => $this->comprobanteId]);
+
             return;
         }
-
-        // Idempotencia: un comprobante ya aceptado no se reenvia aunque el
-        // trabajo se ejecute de nuevo por un reintento de la cola.
-        if ($doc->estado_sunat === 'aceptada') {
-            Log::info('sunat.envio.omitido_ya_aceptado', ['id' => $doc->id]);
-            return;
-        }
-
-        $payload = app(PayloadComprobante::class)->desde($doc);
-
-        if (in_array($this->forzarEstado, ['aceptada', 'rechazada'], true)) {
-            $payload['__force_status'] = $this->forzarEstado;
-        }
-
-        $resultado = $sunatClient->send($payload);
-        $aceptado = (bool) ($resultado['ok'] ?? false);
-
-        $doc->estado_sunat = $aceptado ? 'aceptada' : 'rechazada';
-        $doc->codigo_respuesta_sunat = (string) ($resultado['code'] ?? ($aceptado ? '0' : '1032'));
-        $doc->sunat_ticket = $resultado['ticket'] ?? null;
-        $doc->sunat_payload = $payload;
-        $doc->sunat_response = $resultado['response'] ?? null;
-        $doc->mensaje_sunat = (string) ($resultado['message'] ?? '');
-        $doc->fecha_envio_sunat = Carbon::now();
-        $doc->hash_documento = hash('sha256', $doc->serie . '-' . $doc->numero . '-' . $doc->total . '-' . now()->timestamp);
-        $doc->save();
 
         // La bitacora nunca registra la carga util completa: solo el resultado.
-        Log::info('sunat.envio.resuelto', [
+        Log::info('sunat.envio.trabajo', [
             'comprobante_id' => $doc->id,
+            'accion' => $accion,
             'estado' => $doc->estado_sunat,
             'codigo' => $doc->codigo_respuesta_sunat,
-            'ticket' => $doc->sunat_ticket,
         ]);
     }
 }

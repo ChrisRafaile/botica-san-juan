@@ -77,7 +77,13 @@ Rutas:
   **30** inafecto. En el sistema es `producto.tipo_afectacion_igv`.
 - Los totales (bases, IGV, total) **los calcula el microservicio** a partir de
   las líneas. El backend dice qué se vende; el firmante dice cuánto suma.
-- `valor_unitario` es **sin IGV**. Para líneas gravadas el IGV (18 %) se añade.
+- `valor_unitario` es **sin IGV**. Para líneas gravadas el IGV (18 %) se añade
+  **por diferencia**: `round(cantidad × valor × 1.18, 2) − base`. Así el total
+  declarado es siempre lo cobrado. Calcularlo como `base_redondeada × 18 %`
+  descuadraba un céntimo (S/ 6.00 → IGV 0.91, total 5.99): así salió la B001-12.
+- `cliente_tipo_doc` (opcional) es el catálogo 06. Una **boleta sin número de
+  documento** se declara siempre como `0` (clientes varios), nunca como DNI
+  `00000000`. Una factura es siempre `6` y exige RUC: sin él responde 422.
 
 Respuesta (mismo contrato que espera `SunatClient`):
 
@@ -88,9 +94,18 @@ Respuesta (mismo contrato que espera `SunatClient`):
   "code": "0",
   "message": "La Boleta ... ha sido aceptada",
   "ticket": null,
-  "response": { "cdr_base64": "UEsDBB...", "notas": [] }
+  "response": {
+    "cdr_base64": "UEsDBB...",
+    "notas": [],
+    "xml_firmado_base64": "PD94bWwg...",  // el UBL exacto que salió hacia la SUNAT
+    "xml_firmado_sha256": "9f2c…"          // SHA-256 de esos mismos bytes
+  }
 }
 ```
+
+El XML firmado se devuelve siempre que exista, también en un rechazo. Este
+servicio **no lo guarda**: su disco en Render se borra en cada despliegue. Lo
+guarda el backend, en la base (`comprobantes_electronicos.xml_firmado`).
 
 `pendiente` = no se pudo llegar a la SUNAT (se reintenta). `rechazada` = la
 SUNAT rechazó el comprobante (se corrige). No son lo mismo.
