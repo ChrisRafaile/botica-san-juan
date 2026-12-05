@@ -177,15 +177,29 @@ class RepresentacionImpresa
     /**
      * Contenido del código QR, en el orden que fija la SUNAT:
      *
-     *   RUC | TIPO | SERIE | NUMERO | IGV | TOTAL | FECHA | TIPO DOC | Nº DOC |
+     *   RUC | TIPO | SERIE | NUMERO | IGV | TOTAL | FECHA | TIPO DOC | Nº DOC | HASH
      *
-     * La barra final no es un descuido: el formato la lleva, y detrás iría el
-     * valor resumen de la firma el día que el XML se firme.
+     * El último campo es el valor resumen (DigestValue) del XML firmado. Un
+     * comprobante que aún no se firmó lo deja vacío, y la cadena termina en
+     * la barra que el formato exige igualmente.
      *
      * @param  array{igv: float, total: float}|null  $totales
      * @param  array{tipo_documento: string, numero_documento: string}|null  $cliente
      */
     public function cadenaQr(ComprobanteElectronico $comprobante, ?array $totales = null, ?array $cliente = null): string
+    {
+        return implode('|', array_values($this->camposQr($comprobante, $totales, $cliente)));
+    }
+
+    /**
+     * Los diez campos del QR por separado. El panel los recibe así y arma el
+     * QR en el navegador con la misma cadena que imprime el PDF.
+     *
+     * @param  array{igv: float, total: float}|null  $totales
+     * @param  array{tipo_documento: string, numero_documento: string}|null  $cliente
+     * @return array{ruc: string, tipo: string, serie: string, correlativo: string, igv: string, total: string, fecha: string, tipo_doc_cliente: string, num_doc_cliente: string, hash: string}
+     */
+    public function camposQr(ComprobanteElectronico $comprobante, ?array $totales = null, ?array $cliente = null): array
     {
         $comprobante->loadMissing('pedido');
 
@@ -195,17 +209,18 @@ class RepresentacionImpresa
         );
         $cliente ??= $this->cliente($comprobante, $comprobante->pedido);
 
-        return implode('|', [
-            (string) config('company.ruc'),
-            $this->nombres->tipoDesdeNombre((string) $comprobante->tipo_comprobante),
-            (string) $comprobante->serie,
-            $this->correlativo($comprobante),
-            number_format($totales['igv'], 2, '.', ''),
-            number_format($totales['total'], 2, '.', ''),
-            ($comprobante->fecha_emision ?? now())->format('Y-m-d'),
-            $cliente['tipo_documento'],
-            $cliente['numero_documento'],
-        ]).'|';
+        return [
+            'ruc'              => (string) config('company.ruc'),
+            'tipo'             => $this->nombres->tipoDesdeNombre((string) $comprobante->tipo_comprobante),
+            'serie'            => (string) $comprobante->serie,
+            'correlativo'      => $this->correlativo($comprobante),
+            'igv'              => number_format($totales['igv'], 2, '.', ''),
+            'total'            => number_format($totales['total'], 2, '.', ''),
+            'fecha'            => ($comprobante->fecha_emision ?? now())->format('Y-m-d'),
+            'tipo_doc_cliente' => $cliente['tipo_documento'],
+            'num_doc_cliente'  => $cliente['numero_documento'],
+            'hash'             => (string) ($comprobante->hash_documento ?? ''),
+        ];
     }
 
     /**

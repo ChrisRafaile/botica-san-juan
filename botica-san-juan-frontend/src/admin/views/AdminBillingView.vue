@@ -229,6 +229,15 @@
                     <FileText class="h-4 w-4" />
                   </button>
                   <button
+                    class="rounded-lg p-2 text-texto-secundario transition hover:bg-superficie-interactiva"
+                    title="Ver código QR SUNAT"
+                    aria-label="Ver código QR SUNAT"
+                    data-test="ver-qr"
+                    @click="qrComprobanteId = doc.id"
+                  >
+                    <QrCode class="h-4 w-4" />
+                  </button>
+                  <button
                     v-if="!isSunatView"
                     class="rounded-lg p-2 text-botica-700 transition hover:bg-botica-50"
                     title="Registrar comision"
@@ -306,13 +315,18 @@
         ? 'Vista SUNAT: enfoca estados, envio y XML de comprobantes electronicos.'
         : 'Fase 3 activa: facturacion conectada a API real del backend para generar comprobantes desde pedidos, enviar a SUNAT (simulado con trazabilidad) y descargar XML.' }}
     </div>
+    <QrComprobante
+      :comprobante-id="qrComprobanteId"
+      @close="qrComprobanteId = null"
+    />
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
-import { BadgeDollarSign, FileDown, FilePlus2, FileText, Loader2, RefreshCw, Send } from 'lucide-vue-next'
+import { BadgeDollarSign, FileDown, FilePlus2, FileText, Loader2, QrCode, RefreshCw, Send } from 'lucide-vue-next'
+import QrComprobante from '../components/QrComprobante.vue'
 import axios from 'axios'
 import api from '@/services/api'
 import { useAdminToast } from '../composables/useAdminToast'
@@ -360,6 +374,8 @@ const { notifySuccess, notifyError } = useAdminToast()
 const route = useRoute()
 
 const docs = ref<BillingDoc[]>([])
+/* Comprobante cuyo QR se muestra; null = modal cerrado. */
+const qrComprobanteId = ref<number | null>(null)
 const loading = ref(false)
 const search = ref('')
 const docTypeFilter = ref<'all' | 'boleta' | 'factura'>('all')

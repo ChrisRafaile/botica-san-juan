@@ -253,6 +253,21 @@ class FacturacionController extends Controller
      * `RepresentacionImpresa`, para que la misma composición sirva el día que
      * el PDF se adjunte a un correo o se guarde junto al XML.
      */
+    /**
+     * Campos del QR de la representación impresa, para que el panel lo dibuje
+     * en el navegador sin pedir una imagen a ningún servicio externo.
+     */
+    public function datosQr(ComprobanteElectronico $comprobante)
+    {
+        $campos = $this->representacion->camposQr($comprobante);
+
+        return response()->json([
+            'campos' => $campos,
+            'cadena' => implode('|', array_values($campos)),
+            'numero' => $campos['serie'].'-'.$campos['correlativo'],
+        ]);
+    }
+
     public function descargarPdf(ComprobanteElectronico $comprobante)
     {
         return $this->representacion->pdf($comprobante)

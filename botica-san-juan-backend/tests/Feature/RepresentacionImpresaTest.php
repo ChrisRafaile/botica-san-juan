@@ -303,6 +303,35 @@ class RepresentacionImpresaTest extends TestCase
         $this->assertSame($esperada, $this->representacion()->datos($comprobante)['qr']['cadena']);
     }
 
+    public function test_con_el_xml_firmado_el_qr_termina_en_su_valor_resumen(): void
+    {
+        $comprobante = $this->boletaDeAmoxicilina();
+        $comprobante->forceFill(['hash_documento' => 'qXc9cW1dWQ3Rk2pT0aB+eFg='])->save();
+
+        $this->assertSame(
+            '20123456789|03|B001|00000001|5.72|37.50|2026-11-11|1|45678912|qXc9cW1dWQ3Rk2pT0aB+eFg=',
+            $this->representacion()->cadenaQr($comprobante->fresh()),
+        );
+    }
+
+    public function test_el_panel_recibe_los_campos_del_qr_con_la_misma_regla_que_el_pdf(): void
+    {
+        $boleta = $this->boletaDeAmoxicilina();
+
+        Sanctum::actingAs($this->vendedor);
+        $this->getJson("/api/facturacion/documentos/{$boleta->id}/qr")
+            ->assertOk()
+            ->assertJsonPath('numero', 'B001-00000001')
+            ->assertJsonPath('campos.tipo', '03')
+            ->assertJsonPath('campos.igv', '5.72')
+            ->assertJsonPath('campos.num_doc_cliente', '45678912')
+            ->assertJsonPath('cadena', '20123456789|03|B001|00000001|5.72|37.50|2026-11-11|1|45678912|');
+
+        /* Un cliente ajeno no puede leer los datos de un comprobante que no es suyo. */
+        Sanctum::actingAs($this->crearCliente(['email' => 'otro.cliente@correo.pe']));
+        $this->getJson("/api/facturacion/documentos/{$boleta->id}/qr")->assertForbidden();
+    }
+
     public function test_el_qr_de_la_factura_lleva_la_cadena_oficial(): void
     {
         $this->assertSame(
