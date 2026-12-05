@@ -84,7 +84,9 @@ class AlmacenImagenesProductos
         }
 
         $enBucket = $this->rutaEnBucket($imagen);
-        if ($enBucket !== null) {
+        /* Las fotos del catálogo también viven en el bucket y las administra
+           catalogo:poblar-imagenes: reemplazarlas en un producto no las borra. */
+        if ($enBucket !== null && ! self::esVersionada($enBucket)) {
             Storage::disk($this->disco())->delete($enBucket);
         }
     }

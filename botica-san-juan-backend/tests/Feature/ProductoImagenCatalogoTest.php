@@ -88,6 +88,37 @@ class ProductoImagenCatalogoTest extends TestCase
             ->assertSuccessful();
     }
 
+    public function test_con_bucket_sube_las_fotos_que_faltan_y_asigna_su_url_publica(): void
+    {
+        config(['filesystems.disco_imagenes_productos' => 'productos_nube']);
+        Storage::fake('productos_nube', ['url' => 'https://cdn.botica.test']);
+        Storage::fake('public');
+        Storage::disk('public')->put('productos/38530.webp', 'webp-amoxicilina');
+        $amoxicilina = $this->crearProducto(['imagen' => 'storage/productos/38530.webp']);
+        $ruta = $this->manifiesto([
+            ['archivo' => '38530.webp', 'nombre' => 'AMOXICILINA', 'concentracion' => '500 mg', 'presentacion' => 'Caja Envase Blister Cápsulas'],
+        ]);
+
+        /* Sin la foto en el bucket y sin --subir-a-nube, sigue en local. */
+        $this->artisan('catalogo:poblar-imagenes', ['--archivo' => $ruta])
+            ->expectsOutputToContain('Actualizados: 0 | Sin cambios: 1')
+            ->assertSuccessful();
+        $this->assertSame('storage/productos/38530.webp', $amoxicilina->fresh()->imagen);
+
+        $this->artisan('catalogo:poblar-imagenes', ['--archivo' => $ruta, '--subir-a-nube' => true])
+            ->expectsOutputToContain('Fotos del catálogo subidas al bucket: 1')
+            ->expectsOutputToContain('Actualizados: 1 | Sin cambios: 0')
+            ->assertSuccessful();
+        Storage::disk('productos_nube')->assertExists('productos/38530.webp');
+        $this->assertSame('https://cdn.botica.test/productos/38530.webp', $amoxicilina->fresh()->imagen);
+
+        /* La URL del bucket la sigue administrando el comando: no la toma por
+           una foto personalizada ni la devuelve a local. */
+        $this->artisan('catalogo:poblar-imagenes', ['--archivo' => $ruta])
+            ->expectsOutputToContain('Actualizados: 0 | Sin cambios: 1 | Sin coincidencia (respaldo): 0 | Archivos faltantes en disco: 0 | Restaurados a respaldo: 0 | Personalizadas (no se tocan): 0')
+            ->assertSuccessful();
+    }
+
     public function test_un_producto_ambiguo_no_recibe_foto_y_simular_no_escribe(): void
     {
         Storage::fake('public');

@@ -119,7 +119,9 @@ php artisan storage:link --force
 # falta se ve como la ilustracion de respaldo; una botica caida no vende. Por
 # eso el `||`, que ademas es lo unico que impide que `set -e` mate el proceso.
 echo "==> Asignando fotos del catalogo"
-php artisan catalogo:poblar-imagenes \
+# --subir-a-nube: con bucket (R2/S3) configurado sube las fotos del catalogo
+# que falten en el y las sirve desde alli. Sin bucket no hace nada distinto.
+php artisan catalogo:poblar-imagenes --subir-a-nube \
     || echo "!!! No se pudieron asignar las fotos del catalogo; se sirve con la ilustracion de respaldo"
 
 # ---------------------------------------------------------------------------

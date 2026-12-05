@@ -185,6 +185,19 @@ class AlmacenImagenesProductosTest extends TestCase
         Storage::disk('public')->assertExists('productos/03114.webp');
     }
 
+    public function test_nunca_borra_del_bucket_una_foto_del_catalogo(): void
+    {
+        $this->usarNube();
+        Storage::disk('productos_nube')->put('productos/03114.webp', 'webp-ibuprofeno');
+        $producto = Producto::create($this->datosDeProducto(['imagen' => self::CDN.'/productos/03114.webp']));
+
+        $this->withHeader('Authorization', 'Bearer '.$this->token())
+            ->post("/api/productos/{$producto->id}", ['_method' => 'PUT', 'quitar_imagen' => '1'])
+            ->assertOk();
+
+        Storage::disk('productos_nube')->assertExists('productos/03114.webp');
+    }
+
     public function test_no_borra_urls_ajenas_ni_fuera_de_la_carpeta_de_productos(): void
     {
         $this->usarNube();

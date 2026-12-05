@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Models\Producto;
+use App\Services\Catalogo\AlmacenImagenesProductos;
 use App\Services\Catalogo\EmparejadorImagenes;
 use App\Services\Catalogo\ManifiestoImagenes;
 use Illuminate\Console\Command;
@@ -10,6 +11,7 @@ use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use InvalidArgumentException;
+use Throwable;
 
 /**
  * Asigna de forma idempotente las fotos versionadas (storage/app/public/productos)
@@ -42,11 +44,12 @@ class PoblarImagenesProductos extends Command
     protected $signature = 'catalogo:poblar-imagenes
         {--archivo= : Ruta alternativa al archivo JSON de correspondencias}
         {--simular : Muestra qué asignaría, qué quedó ambiguo y qué no tiene pareja, sin escribir}
-        {--dry-run : Alias de --simular}';
+        {--dry-run : Alias de --simular}
+        {--subir-a-nube : Con bucket configurado, sube las fotos del catálogo que falten en él}';
 
     protected $description = 'Asigna de forma idempotente las fotos versionadas del catálogo emparejando por código de barras o nombre';
 
-    public function handle(EmparejadorImagenes $emparejador): int
+    public function handle(EmparejadorImagenes $emparejador, AlmacenImagenesProductos $almacen): int
     {
         $rutaJson = $this->option('archivo') ?: ManifiestoImagenes::rutaPorDefecto();
 
@@ -83,6 +86,19 @@ class PoblarImagenesProductos extends Command
             $rutasDelManifiesto['storage/productos/'.$archivo] = true;
         }
 
+        /* Con bucket, la foto se sirve desde él y deja de depender de la
+           imagen Docker. Solo se apunta al bucket la foto que de verdad está
+           allí; si no se puede consultar, todo sigue en local como siempre. */
+        $urlsEnNube = $almacen->enNube()
+            ? $this->fotosEnNube($almacen, $disponibles, $simular)
+            : [];
+        if ($almacen->enNube()) {
+            $nube = Storage::disk($almacen->disco());
+            foreach (array_merge(array_column($entradas, 'archivo'), array_keys($excluidos)) as $archivo) {
+                $rutasDelManifiesto[$nube->url('productos/'.$archivo)] = true;
+            }
+        }
+
         $productos = Producto::query()
             ->select(['id', 'nombre', 'concentracion', 'presentacion', 'laboratorio', 'codigo_barras', 'imagen'])
             ->orderBy('id')
@@ -95,9 +111,10 @@ class PoblarImagenesProductos extends Command
         $cambios = [];
         foreach ($productos as $producto) {
             $actual = trim((string) $producto->imagen);
-            $objetivo = isset($asignaciones[$producto->id])
-                ? 'storage/productos/'.$asignaciones[$producto->id]['archivo']
-                : null;
+            $archivo = $asignaciones[$producto->id]['archivo'] ?? null;
+            $objetivo = $archivo === null
+                ? null
+                : ($urlsEnNube[$archivo] ?? 'storage/productos/'.$archivo);
 
             if (! $this->esAdministrada($actual, $rutasDelManifiesto, $discoPublico)) {
                 $contadores['personalizadas']++;
@@ -149,6 +166,51 @@ class PoblarImagenesProductos extends Command
         }
 
         return self::SUCCESS;
+    }
+
+    /**
+     * URL pública de cada foto del catálogo que está en el bucket. Con
+     * --subir-a-nube sube antes las que falten (desde el disco local). Una
+     * sola petición para listar; si falla, no se usa el bucket.
+     *
+     * @param  list<array<string, mixed>>  $disponibles
+     * @return array<string, string> archivo => URL
+     */
+    private function fotosEnNube(AlmacenImagenesProductos $almacen, array $disponibles, bool $simular): array
+    {
+        $nube = Storage::disk($almacen->disco());
+
+        try {
+            $enBucket = array_fill_keys($nube->files('productos'), true);
+
+            $subidas = 0;
+            if ($this->option('subir-a-nube') && ! $simular) {
+                foreach ($disponibles as $entrada) {
+                    $ruta = 'productos/'.$entrada['archivo'];
+                    if (! isset($enBucket[$ruta])) {
+                        $nube->put($ruta, (string) Storage::disk('public')->get($ruta));
+                        $enBucket[$ruta] = true;
+                        $subidas++;
+                    }
+                }
+            }
+            if ($subidas > 0) {
+                $this->info("Fotos del catálogo subidas al bucket: {$subidas}");
+            }
+        } catch (Throwable $e) {
+            $this->warn('No se pudo consultar el bucket; las fotos del catálogo siguen en local: '.$e->getMessage());
+
+            return [];
+        }
+
+        $urls = [];
+        foreach ($disponibles as $entrada) {
+            if (isset($enBucket['productos/'.$entrada['archivo']])) {
+                $urls[$entrada['archivo']] = $nube->url('productos/'.$entrada['archivo']);
+            }
+        }
+
+        return $urls;
     }
 
     /**
