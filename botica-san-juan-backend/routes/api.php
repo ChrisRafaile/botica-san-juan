@@ -20,6 +20,7 @@ use App\Http\Controllers\CarritoPublicoController;
 use App\Http\Controllers\ContactoController;
 use App\Http\Controllers\ReporteContableController;
 use App\Http\Controllers\ReporteController;
+use App\Http\Controllers\ReporteInventarioController;
 use App\Http\Controllers\PagoController;
 use App\Http\Controllers\PedidoController;
 use App\Http\Controllers\ConteoController;
@@ -388,6 +389,11 @@ Route::middleware(['auth:sanctum', 'throttle:api'])->group(function () {
     Route::get('reportes/registro-ventas', [ReporteContableController::class, 'index'])->middleware('admin');
     Route::get('reportes/registro-ventas/csv', [ReporteContableController::class, 'csv'])->middleware('admin');
     Route::get('reportes/gerencial', [ReporteController::class, 'gerencial'])->middleware('admin');
+
+    // Inventario por producto cruzado con lotes: estado (vigente, por vencer,
+    // vencido, agotado) resuelto en SQL sobre el catalogo completo, y su CSV.
+    Route::get('reportes/inventario', [ReporteInventarioController::class, 'index'])->middleware('admin');
+    Route::get('reportes/inventario/exportar', [ReporteInventarioController::class, 'exportar'])->middleware('admin');
 
     /* `pedidos/confirmar` se declara FUERA de este grupo, mas abajo: admite
        tanto al cliente con sesion como al invitado del checkout rapido. */

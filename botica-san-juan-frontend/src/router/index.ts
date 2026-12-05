@@ -315,7 +315,7 @@ const router = createRouter({
         {
           path: 'reports/inventory',
           name: 'admin-reports-inventory',
-          component: () => import('../admin/views/AdminReportsView.vue'),
+          component: () => import('../admin/views/AdminReportsInventoryView.vue'),
         },
         {
           path: 'inventory',

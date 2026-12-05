@@ -16,6 +16,20 @@ class AlertaVencimientoService
     public const BUCKETS_VALIDOS = ['vencido', '<=30', '<=60', '<=90', 'vigente'];
 
     /**
+     * Horizonte de "por vencer": el último bucket de riesgo (<=90). Se expone
+     * como constante para que el reporte de inventario, que clasifica en SQL,
+     * use exactamente la misma ventana que este panel y no una propia.
+     */
+    public const DIAS_POR_VENCER = 90;
+
+    /**
+     * Estados de lote que todavía representan existencias físicas. Los
+     * agotados y retirados ya no están en el anaquel; los vencidos sí, y hay
+     * que verlos para retirarlos.
+     */
+    public const ESTADOS_CON_EXISTENCIA = ['activo', 'vencido'];
+
+    /**
      * Devuelve el resumen por bucket, el valor en riesgo a 90 días y los lotes
      * (filtrados opcionalmente por bucket).
      *
@@ -40,7 +54,7 @@ class AlertaVencimientoService
         $lotes = Lote::query()
             ->with('producto:id,nombre,concentracion,presentacion,laboratorio')
             ->where('cantidad_actual', '>', 0)
-            ->whereIn('estado', ['activo', 'vencido'])
+            ->whereIn('estado', self::ESTADOS_CON_EXISTENCIA)
             ->orderByRaw('fecha_vencimiento ASC NULLS LAST')
             ->orderBy('id')
             ->get();
@@ -109,7 +123,7 @@ class AlertaVencimientoService
         if ($estado === 'vencido' || ($dias !== null && $dias < 0)) {
             return 'vencido';
         }
-        if ($dias === null || $dias > 90) {
+        if ($dias === null || $dias > self::DIAS_POR_VENCER) {
             return 'vigente';
         }
         if ($dias <= 30) {
