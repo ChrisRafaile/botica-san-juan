@@ -1,549 +1,298 @@
-<template>
-  <div class="photo-capture-container">
-    <!-- Camera View -->
-    <div
-      v-show="isCapturing"
-      class="camera-view"
-    >
-      <div class="mb-2 text-center text-sm text-texto-secundario">
-        Cámara activa - Estado: {{ canCapture ? 'Listo para capturar' : 'Cargando...' }}
-      </div>
-      <video
-        ref="videoElement"
-        autoplay
-        playsinline
-        muted
-        style="width: 100%; height: 300px; object-fit: cover; background: #000;"
-        class="camera-video"
-        @loadedmetadata="onVideoLoaded"
-      ></video>
-      <canvas
-        ref="canvasElement"
-        class="hidden"
-      ></canvas>
-
-      <!-- Camera Controls -->
-      <div class="camera-controls">
-        <button
-          class="capture-btn"
-          :disabled="!canCapture"
-          @click="capturePhoto"
-        >
-          <Camera class="w-8 h-8" />
-        </button>
-        <button
-          class="stop-btn"
-          @click="stopCapture"
-        >
-          <X class="w-6 h-6" />
-        </button>
-      </div>
-    </div>
-
-    <!-- Photo Preview -->
-    <div
-      v-if="capturedPhoto"
-      class="photo-preview"
-    >
-      <img
-        :src="capturedPhoto"
-        alt="Captured photo"
-        class="preview-image"
-      />
-
-      <div class="preview-controls">
-        <button
-          class="retake-btn"
-          @click="retakePhoto"
-        >
-          <RotateCcw class="w-4 h-4 mr-2" />
-          Retomar
-        </button>
-        <button
-          class="confirm-btn"
-          @click="confirmPhoto"
-        >
-          <Check class="w-4 h-4 mr-2" />
-          Confirmar
-        </button>
-      </div>
-    </div>
-
-    <!-- Camera View -->
-    <div
-      v-else-if="isCapturing"
-      class="camera-view"
-    >
-      <div class="mb-2 text-center text-sm text-texto-secundario">
-        Cámara activa - Estado: {{ canCapture ? 'Listo para capturar' : 'Cargando...' }}
-      </div>
-      <video
-        ref="videoElement"
-        autoplay
-        playsinline
-        muted
-        style="width: 100%; height: 300px; object-fit: cover; background: #000;"
-        class="camera-video"
-        @loadedmetadata="onVideoLoaded"
-      ></video>
-
-      <div class="mt-4 flex gap-2 justify-center">
-        <button
-          :disabled="!canCapture"
-          class="px-4 py-2 bg-clinico-500 text-white rounded hover:bg-clinico-600 disabled:opacity-50"
-          @click="capturePhoto"
-        >
-          Capturar Foto
-        </button>
-        <button
-          class="px-4 py-2 bg-peligro-500 text-white rounded hover:bg-peligro-600"
-          @click="stopCapture"
-        >
-          Cancelar
-        </button>
-      </div>
-    </div>
-
-    <!-- Start Capture Button -->
-    <div
-      v-else
-      class="start-capture"
-    >
-      <div class="mb-4 text-center">
-        <p class="text-sm text-texto-secundario mb-2">
-          Estado de la cámara: {{ hasCamera ? 'Disponible' : 'No disponible' }}
-        </p>
-        <p
-          v-if="error"
-          class="text-sm text-peligro-600 mb-2"
-        >
-          {{ error }}
-        </p>
-      </div>
-      <button
-        class="start-btn"
-        :disabled="!hasCamera"
-        @click="startCapture"
-      >
-        <Camera class="w-6 h-6 mr-2" />
-        {{ hasCamera ? 'Tomar Foto' : 'Cámara no disponible' }}
-      </button>
-    </div>
-
-    <!-- Error Message -->
-    <div
-      v-if="error"
-      class="error-message"
-    >
-      <AlertTriangle class="w-5 h-5 text-peligro-500 mr-2" />
-      <span>{{ error }}</span>
-    </div>
-  </div>
-</template>
-
 <script setup lang="ts">
-import { ref, onMounted, onUnmounted, computed, nextTick } from 'vue'
-import { Camera, X, RotateCcw, Check, AlertTriangle } from 'lucide-vue-next'
+/**
+ * PhotoCapture · Foto del producto con la cámara, o con el selector del sistema
+ * ---------------------------------------------------------------------------
+ * Al montarse pide la cámara y muestra la vista previa sin pasos intermedios.
+ * Si no hay cámara, el permiso se niega o el navegador no la ofrece, no se
+ * bloquea: queda el respaldo `<input type="file" capture="environment">`, que
+ * en un móvil abre la cámara nativa y en escritorio el selector de archivos.
+ *
+ * Los mensajes van en la propia interfaz; nunca un alert() del navegador.
+ *
+ * Nota para despliegue: la página tiene que servirse con
+ * `Permissions-Policy: camera=(self)` (vercel.json). Con `camera=()` el
+ * navegador rechaza getUserMedia sin preguntar siquiera.
+ */
+import { onMounted, onUnmounted, ref } from 'vue'
+import { Camera, Check, ImagePlus, RotateCcw } from 'lucide-vue-next'
 
-// Props
-interface Props {
+const props = withDefaults(defineProps<{
   width?: number
   height?: number
   quality?: number
+  /** Arranca la cámara al montarse. */
   autoStart?: boolean
-}
-
-const props = withDefaults(defineProps<Props>(), {
-  width: 640,
-  height: 480,
-  quality: 0.8,
-  autoStart: false
+}>(), {
+  width: 1280,
+  height: 960,
+  quality: 0.85,
+  autoStart: true,
 })
 
-// Emits
 const emit = defineEmits<{
   photoCaptured: [photoData: string]
   error: [error: string]
 }>()
 
-// Refs
-const videoElement = ref<HTMLVideoElement>()
-const canvasElement = ref<HTMLCanvasElement>()
+type Estado = 'iniciando' | 'camara' | 'vista' | 'sin-camara'
 
-// State
-const isCapturing = ref(false)
-const capturedPhoto = ref<string>('')
-const canCapture = ref(false)
-const hasCamera = ref(false)
-const error = ref<string>('')
-const stream = ref<MediaStream | null>(null)
+const estado = ref<Estado>('iniciando')
+const mensaje = ref('')
+const listaParaCapturar = ref(false)
+const foto = ref('')
 
-// Check camera availability
-const checkCameraAvailability = async () => {
-  try {
-    // Check if we have permission to access camera
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      hasCamera.value = false
-      error.value = 'La API de medios no está disponible en este navegador'
-      return
-    }
+const video = ref<HTMLVideoElement>()
+const lienzo = ref<HTMLCanvasElement>()
+const selector = ref<HTMLInputElement>()
+let flujo: MediaStream | null = null
 
-    // Check if we're in a secure context (HTTPS or localhost/local IP)
-    const hostname = window.location.hostname
-    const isSecure = window.location.protocol === 'https:' ||
-                    hostname === 'localhost' ||
-                    hostname === '127.0.0.1' ||
-                    hostname.startsWith('192.168.') ||
-                    hostname.startsWith('10.') ||
-                    hostname.startsWith('172.')
+const detenerCamara = () => {
+  flujo?.getTracks().forEach(pista => pista.stop())
+  flujo = null
+  if (video.value) video.value.srcObject = null
+  listaParaCapturar.value = false
+}
 
-    console.log('Secure context check:', { protocol: window.location.protocol, hostname, isSecure })
-
-    if (!isSecure) {
-      hasCamera.value = false
-      error.value = 'Se requiere HTTPS o una conexión local segura para acceder a la cámara.'
-      return
-    }
-
-    const devices = await navigator.mediaDevices.enumerateDevices()
-    const videoDevices = devices.filter(device => device.kind === 'videoinput')
-    hasCamera.value = videoDevices.length > 0
-
-    if (!hasCamera.value) {
-      error.value = 'No se encontraron cámaras disponibles en este dispositivo'
-    }
-  } catch (err) {
-    console.error('Error checking camera availability:', err)
-    hasCamera.value = false
-    const errorMessage = err instanceof Error ? err.message : 'Error desconocido'
-    error.value = 'Error al verificar disponibilidad de cámara: ' + errorMessage
+const explicarFallo = (err: unknown): string => {
+  const nombre = err instanceof Error ? err.name : ''
+  switch (nombre) {
+    case 'NotAllowedError':
+    case 'SecurityError':
+      return 'No hay permiso para usar la cámara. Puedes permitirlo en el candado de la barra de direcciones, o elegir una foto.'
+    case 'NotFoundError':
+    case 'OverconstrainedError':
+      return 'Este dispositivo no tiene una cámara disponible. Elige una foto de tus archivos.'
+    case 'NotReadableError':
+      return 'La cámara está en uso por otra aplicación. Ciérrala e inténtalo de nuevo, o elige una foto.'
+    default:
+      return 'No se pudo abrir la cámara. Elige una foto de tus archivos.'
   }
 }
 
-// Start camera capture
-const startCapture = async () => {
-  try {
-    error.value = ''
+const iniciarCamara = async () => {
+  detenerCamara()
+  foto.value = ''
+  mensaje.value = ''
 
-    // Try different constraints in order of preference
-    const constraintOptions = [
-      {
-        video: {
-          width: { ideal: props.width },
-          height: { ideal: props.height },
-          facingMode: 'environment' // Back camera
-        }
-      },
-      {
-        video: {
-          width: { ideal: props.width },
-          height: { ideal: props.height },
-          facingMode: 'user' // Front camera
-        }
-      },
-      {
-        video: {
-          width: { ideal: props.width },
-          height: { ideal: props.height }
-        }
-      },
-      {
-        video: true // Basic video
-      }
-    ]
-
-    let streamObtained = false
-    let lastError = null
-
-    for (const constraints of constraintOptions) {
-      try {
-        stream.value = await navigator.mediaDevices.getUserMedia(constraints)
-        console.log('Camera access granted with constraints:', constraints)
-        streamObtained = true
-        break
-      } catch (err) {
-        console.log('Failed with constraints:', constraints, err)
-        lastError = err
-      }
-    }
-
-    if (!streamObtained) {
-      throw lastError || new Error('No se pudo acceder a la cámara con ninguna configuración')
-    }
-
-    console.log('Camera access granted, setting up video element')
-    isCapturing.value = true
-
-    // Wait for the next DOM update to ensure video element is rendered
-    await nextTick()
-
-    // Set video srcObject immediately since element should be available now
-    if (videoElement.value) {
-      console.log('Setting video srcObject')
-      videoElement.value.srcObject = stream.value
-      console.log('Camera capture started successfully')
-    } else {
-      console.error('Video element still not available after nextTick')
-      error.value = 'Elemento de video no encontrado'
-      stopCapture()
-    }
-  } catch (err: unknown) {
-    console.error('Error starting camera:', err)
-    isCapturing.value = false
-
-    let errorMessage = 'Error al acceder a la cámara'
-
-    if (err instanceof Error) {
-      if (err.name === 'NotAllowedError') {
-        errorMessage = 'Permiso denegado. Permite el acceso a la cámara en tu navegador.'
-      } else if (err.name === 'NotFoundError') {
-        errorMessage = 'No se encontró ninguna cámara en este dispositivo.'
-      } else if (err.name === 'NotReadableError') {
-        errorMessage = 'La cámara está siendo usada por otra aplicación.'
-      } else if (err.name === 'OverconstrainedError') {
-        errorMessage = 'La configuración de cámara solicitada no está disponible.'
-      } else if (err.name === 'SecurityError') {
-        errorMessage = 'Se requiere un contexto seguro (HTTPS) para acceder a la cámara.'
-      } else {
-        errorMessage = err.message
-      }
-    }
-
-    error.value = errorMessage
-    emit('error', error.value)
-  }
-}
-
-// Stop camera capture
-const stopCapture = () => {
-  if (stream.value) {
-    stream.value.getTracks().forEach(track => track.stop())
-    stream.value = null
+  if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
+    estado.value = 'sin-camara'
+    mensaje.value = 'Este navegador no permite usar la cámara aquí. Elige una foto de tus archivos.'
+    return
   }
 
-  if (videoElement.value) {
-    videoElement.value.srcObject = null
-  }
+  estado.value = 'iniciando'
+  /* Primero la cámara trasera (la del producto); si no existe, cualquiera. */
+  const intentos: MediaStreamConstraints[] = [
+    { video: { facingMode: { ideal: 'environment' }, width: { ideal: props.width }, height: { ideal: props.height } }, audio: false },
+    { video: true, audio: false },
+  ]
 
-  isCapturing.value = false
-  canCapture.value = false
-}
-
-// Handle video loaded
-const onVideoLoaded = async () => {
-  console.log('Video loaded, dimensions:', videoElement.value?.videoWidth, 'x', videoElement.value?.videoHeight)
-  canCapture.value = true
-
-  // Try to play the video explicitly (some browsers require this)
-  if (videoElement.value) {
+  let ultimoError: unknown = null
+  for (const restricciones of intentos) {
     try {
-      await videoElement.value.play()
-      console.log('Video playback started successfully')
+      flujo = await navigator.mediaDevices.getUserMedia(restricciones)
+      break
     } catch (err) {
-      console.error('Error playing video:', err)
+      ultimoError = err
+      /* Un permiso negado no mejora probando otra configuración. */
+      if (err instanceof Error && (err.name === 'NotAllowedError' || err.name === 'SecurityError')) break
     }
+  }
+
+  if (!flujo) {
+    estado.value = 'sin-camara'
+    mensaje.value = explicarFallo(ultimoError)
+    emit('error', mensaje.value)
+    return
+  }
+
+  estado.value = 'camara'
+  if (video.value) {
+    video.value.srcObject = flujo
+    video.value.play().catch(() => { /* autoplay+muted ya la reproduce */ })
   }
 }
 
-// Capture photo
-const capturePhoto = () => {
-  if (!videoElement.value || !canvasElement.value || !canCapture.value) return
-
-  const video = videoElement.value
-  const canvas = canvasElement.value
-  const context = canvas.getContext('2d')
-
-  if (!context) return
-
-  // Set canvas size to video size
-  canvas.width = video.videoWidth
-  canvas.height = video.videoHeight
-
-  // Draw video frame to canvas
-  context.drawImage(video, 0, 0, canvas.width, canvas.height)
-
-  // Convert to data URL
-  capturedPhoto.value = canvas.toDataURL('image/jpeg', props.quality)
-
-  // Stop camera
-  stopCapture()
+const alCargarVideo = () => {
+  listaParaCapturar.value = true
 }
 
-// Retake photo
-const retakePhoto = () => {
-  capturedPhoto.value = ''
-  startCapture()
+const capturar = () => {
+  const v = video.value
+  const c = lienzo.value
+  if (!v || !c || !listaParaCapturar.value) return
+  c.width = v.videoWidth
+  c.height = v.videoHeight
+  c.getContext('2d')?.drawImage(v, 0, 0, c.width, c.height)
+  foto.value = c.toDataURL('image/jpeg', props.quality)
+  detenerCamara()
+  estado.value = 'vista'
 }
 
-// Confirm photo
-const confirmPhoto = () => {
-  emit('photoCaptured', capturedPhoto.value)
-  capturedPhoto.value = ''
+const elegirArchivo = () => selector.value?.click()
+
+const alElegirArchivo = (evento: Event) => {
+  const entrada = evento.target as HTMLInputElement
+  const archivo = entrada.files?.[0]
+  entrada.value = ''
+  if (!archivo) return
+  if (!archivo.type.startsWith('image/')) {
+    mensaje.value = 'El archivo elegido no es una imagen.'
+    return
+  }
+  const lector = new FileReader()
+  lector.onload = () => {
+    foto.value = String(lector.result)
+    detenerCamara()
+    estado.value = 'vista'
+  }
+  lector.onerror = () => { mensaje.value = 'No se pudo leer la imagen elegida.' }
+  lector.readAsDataURL(archivo)
 }
 
-// Lifecycle
+const repetir = () => {
+  foto.value = ''
+  void iniciarCamara()
+}
+
+const confirmar = () => {
+  emit('photoCaptured', foto.value)
+  foto.value = ''
+}
+
 onMounted(() => {
-  console.log('PhotoCapture component mounted')
-  checkCameraAvailability()
+  if (props.autoStart) void iniciarCamara()
+  else estado.value = 'sin-camara'
 })
 
-onUnmounted(() => {
-  stopCapture()
-})
+onUnmounted(detenerCamara)
 
-// Watchers
-// Removed videoElement watcher as it's no longer needed with v-else-if structure
-
-// Expose methods
-defineExpose({
-  startCapture,
-  stopCapture,
-  hasCamera: computed(() => hasCamera.value)
-})
+defineExpose({ iniciarCamara, detenerCamara })
 </script>
 
-<style scoped>
-.photo-capture-container {
-  position: relative;
-  background-color: rgb(243 244 246);
-  border-radius: 0.5rem;
-  overflow: hidden;
-  min-height: 300px;
-}
+<template>
+  <div
+    class="space-y-4"
+    data-test="captura-foto"
+  >
+    <!-- Un solo <video>: siempre montado mientras no haya foto, para que el
+         flujo tenga dónde pintarse en cuanto el permiso llega. -->
+    <div
+      v-show="estado === 'iniciando' || estado === 'camara'"
+      class="relative overflow-hidden rounded-xl bg-neutro-950"
+    >
+      <video
+        ref="video"
+        autoplay
+        playsinline
+        muted
+        class="aspect-[4/3] w-full object-cover"
+        data-test="vista-camara"
+        @loadedmetadata="alCargarVideo"
+      ></video>
+      <p
+        v-if="estado === 'iniciando' || !listaParaCapturar"
+        class="absolute inset-0 flex items-center justify-center text-sm text-white/80"
+        role="status"
+      >
+        Abriendo la cámara…
+      </p>
+    </div>
+    <canvas
+      ref="lienzo"
+      class="hidden"
+    ></canvas>
 
-.camera-view {
-  position: relative;
-}
+    <img
+      v-if="estado === 'vista' && foto"
+      :src="foto"
+      alt="Foto capturada del producto"
+      class="aspect-[4/3] w-full rounded-xl bg-superficie-hundida object-contain"
+      data-test="vista-foto"
+    />
 
-.camera-video {
-  width: 100%;
-  height: auto;
-  max-height: 400px;
-}
+    <div
+      v-if="estado === 'sin-camara'"
+      class="flex aspect-[4/3] w-full flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-borde-base bg-superficie-hundida px-6 text-center"
+    >
+      <Camera class="h-8 w-8 text-texto-terciario" />
+      <p class="text-sm text-texto-secundario">
+        Usa la cámara de tu dispositivo o elige una foto guardada.
+      </p>
+    </div>
 
-.camera-controls {
-  position: absolute;
-  bottom: 1rem;
-  left: 50%;
-  transform: translateX(-50%);
-  display: flex;
-  gap: 1rem;
-}
+    <p
+      v-if="mensaje"
+      class="rounded-lg bg-alerta-50 px-3 py-2 text-sm text-alerta-700"
+      role="alert"
+      data-test="mensaje-camara"
+    >
+      {{ mensaje }}
+    </p>
 
-.capture-btn {
-  background-color: white;
-  border-radius: 9999px;
-  padding: 1rem;
-  box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
-  transition: background-color 0.15s ease-in-out;
-}
+    <!-- Acciones en su propia fila, debajo del contenido: nada se superpone. -->
+    <div class="flex flex-wrap items-center justify-end gap-2">
+      <input
+        ref="selector"
+        type="file"
+        accept="image/*"
+        capture="environment"
+        class="hidden"
+        data-test="respaldo-archivo"
+        @change="alElegirArchivo"
+      />
 
-.capture-btn:hover {
-  background-color: rgb(249 250 251);
-}
+      <template v-if="estado === 'vista'">
+        <button
+          type="button"
+          class="inline-flex items-center gap-2 rounded-lg border border-borde-base px-4 py-2 text-sm font-medium text-texto-secundario transition-colors hover:bg-superficie-interactiva"
+          @click="repetir"
+        >
+          <RotateCcw class="h-4 w-4" />
+          Repetir
+        </button>
+        <button
+          type="button"
+          class="inline-flex items-center gap-2 rounded-lg bg-botica-700 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-botica-800"
+          data-test="confirmar-foto"
+          @click="confirmar"
+        >
+          <Check class="h-4 w-4" />
+          Usar esta foto
+        </button>
+      </template>
 
-.capture-btn:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-.stop-btn {
-  background-color: rgb(239 68 68);
-  color: white;
-  border-radius: 9999px;
-  padding: 0.75rem;
-  box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
-  transition: background-color 0.15s ease-in-out;
-}
-
-.stop-btn:hover {
-  background-color: rgb(220 38 38);
-}
-
-.photo-preview {
-  padding: 1rem;
-}
-
-.preview-image {
-  width: 100%;
-  height: auto;
-  border-radius: 0.5rem;
-  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.05);
-  max-height: 500px;
-}
-
-.preview-controls {
-  margin-top: 1rem;
-  display: flex;
-  justify-content: center;
-  gap: 1rem;
-}
-
-.retake-btn {
-  background-color: rgb(107 114 128);
-  color: white;
-  padding: 0.5rem 1rem;
-  border-radius: 0.5rem;
-  transition: background-color 0.15s ease-in-out;
-  display: flex;
-  align-items: center;
-}
-
-.retake-btn:hover {
-  background-color: rgb(75 85 99);
-}
-
-.confirm-btn {
-  background-color: rgb(59 130 246);
-  color: white;
-  padding: 0.5rem 1rem;
-  border-radius: 0.5rem;
-  transition: background-color 0.15s ease-in-out;
-  display: flex;
-  align-items: center;
-}
-
-.confirm-btn:hover {
-  background-color: rgb(37 99 235);
-}
-
-.start-capture {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  height: 16rem;
-}
-
-.start-btn {
-  background-color: rgb(59 130 246);
-  color: white;
-  padding: 0.75rem 1.5rem;
-  border-radius: 0.5rem;
-  transition: background-color 0.15s ease-in-out;
-  display: flex;
-  align-items: center;
-  font-weight: 500;
-}
-
-.start-btn:hover {
-  background-color: rgb(37 99 235);
-}
-
-.start-btn:disabled {
-  background-color: rgb(156 163 175);
-  cursor: not-allowed;
-}
-
-.error-message {
-  position: absolute;
-  bottom: 1rem;
-  left: 1rem;
-  right: 1rem;
-  background-color: rgb(254 202 202);
-  color: rgb(185 28 28);
-  padding: 1rem;
-  border-radius: 0.5rem;
-  display: flex;
-  align-items: center;
-}
-</style>
+      <template v-else>
+        <button
+          type="button"
+          class="inline-flex items-center gap-2 rounded-lg border border-borde-base px-4 py-2 text-sm font-medium text-texto-secundario transition-colors hover:bg-superficie-interactiva"
+          data-test="elegir-archivo"
+          @click="elegirArchivo"
+        >
+          <ImagePlus class="h-4 w-4" />
+          {{ estado === 'sin-camara' ? 'Abrir cámara o elegir foto' : 'Elegir de archivos' }}
+        </button>
+        <button
+          v-if="estado === 'sin-camara' && mensaje"
+          type="button"
+          class="inline-flex items-center gap-2 rounded-lg border border-borde-base px-4 py-2 text-sm font-medium text-texto-secundario transition-colors hover:bg-superficie-interactiva"
+          @click="iniciarCamara"
+        >
+          <RotateCcw class="h-4 w-4" />
+          Reintentar cámara
+        </button>
+        <button
+          v-if="estado === 'camara'"
+          type="button"
+          class="inline-flex items-center gap-2 rounded-lg bg-botica-700 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-botica-800 disabled:cursor-not-allowed disabled:opacity-50"
+          :disabled="!listaParaCapturar"
+          data-test="capturar"
+          @click="capturar"
+        >
+          <Camera class="h-4 w-4" />
+          Capturar
+        </button>
+      </template>
+    </div>
+  </div>
+</template>
