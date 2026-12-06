@@ -310,6 +310,8 @@ class ComprobanteService
                 'telefono'       => $pedido->cliente_telefono,
             ],
             'items' => $pedido->detalles->map(fn ($d) => [
+                /* El código de barras si lo tiene; si no, el interno. */
+                'codigo'          => trim((string) ($d->producto->codigo_barras ?? '')) ?: (string) $d->producto_id,
                 'descripcion'     => trim(($d->producto->nombre ?? 'Producto').' '.($d->producto->concentracion ?? '')),
                 'unidad_venta'    => $d->unidad_venta,
                 'cantidad'        => $d->cantidad,

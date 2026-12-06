@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\MovimientoCaja;
 use App\Models\SesionCaja;
 use App\Services\CajaService;
+use App\Services\DatosFiscales;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -116,7 +117,29 @@ class CajaController extends Controller
         ]);
     }
 
-    public function historial(Request $request): JsonResponse
+    /**
+     * Datos del ticket térmico de cierre (abierta o cerrada) con el emisor,
+     * el ancho y la cola configurados para imprimirlo.
+     */
+    public function cierre(SesionCaja $sesion, DatosFiscales $fiscales): JsonResponse
+    {
+        $emisor = $fiscales->todos();
+
+        return response()->json($this->caja->resumenCierre($sesion) + [
+            'emisor' => [
+                'ruc'              => $emisor['ruc'],
+                'razon_social'     => $emisor['razon_social'],
+                'nombre_comercial' => $emisor['nombre_comercial'],
+                'direccion'        => $emisor['direccion'],
+                'telefono'         => $emisor['telefono'],
+            ],
+            'ancho_ticket'      => $emisor['ancho_ticket'],
+            'impresora_termica' => $emisor['impresora_termica'] !== '' ? $emisor['impresora_termica'] : null,
+            'generado_en'       => now()->toIso8601String(),
+        ]);
+    }
+
+        public function historial(Request $request): JsonResponse
     {
         $datos = $request->validate([
             'limite' => ['nullable', 'integer', 'min:1', 'max:100'],

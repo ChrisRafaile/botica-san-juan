@@ -149,12 +149,16 @@ class RepresentacionImpresa
 
         $datos['qr']['cadena'] = implode('|', array_values($datos['qr']['campos']));
         $datos['items'] = array_map(fn (array $item) => [
+            'codigo'          => $item['codigo'] ?? null,
             'descripcion'     => $item['descripcion'],
             'cantidad'        => $item['cantidad'],
             'unidad'          => $item['unidad'],
             'precio_unitario' => $item['precio_unitario'],
             'importe'         => $item['importe'],
         ], $datos['items']);
+        $datos['emisor']['lema'] = DatosFiscales::LEMA;
+        $datos['cajero'] = $this->cajero($comprobante->pedido);
+        $datos['pagos'] = $this->pagos($comprobante->pedido);
         $datos['consulta'] = 'Consulte su comprobante en www.sunat.gob.pe';
         $datos['ancho_ticket'] = $fiscales['ancho_ticket'];
         $datos['impresora_termica'] = $fiscales['impresora_termica'] !== '' ? $fiscales['impresora_termica'] : null;
@@ -335,6 +339,7 @@ class RepresentacionImpresa
             $gravado = ($linea['afectacion_igv'] ?? Producto::GRAVADO) === Producto::GRAVADO;
 
             return [
+                'codigo'          => $linea['codigo'] ?? null,
                 'cantidad'        => $linea['cantidad'],
                 'unidad'          => mb_strtoupper((string) ($linea['unidad_venta'] ?: 'unidad')),
                 'descripcion'     => (string) $linea['descripcion'],
@@ -404,6 +409,39 @@ class RepresentacionImpresa
             11      => self::DOC_RUC,
             default => self::DOC_CARNE_EXTRANJ,
         };
+    }
+
+    /** Quien cobró la venta en el mostrador; null en un encargo del portal. */
+    private function cajero(?Pedido $pedido): ?string
+    {
+        $nombre = trim((string) $pedido?->vendedor?->nombre);
+
+        return $nombre !== '' ? $nombre : null;
+    }
+
+    /**
+     * Cada medio con el que se pagó. En efectivo lleva lo recibido y el vuelto,
+     * como el ticket del sistema anterior («Recibido S/.» y «Vuelto S/.»).
+     *
+     * @return list<array{medio: string, etiqueta: string, monto: float, recibido: ?float, vuelto: ?float}>
+     */
+    private function pagos(?Pedido $pedido): array
+    {
+        if (! $pedido) {
+            return [];
+        }
+
+        return $pedido->pagos()->orderBy('id')->get()->map(function ($pago) {
+            $medio = strtolower((string) $pago->medio);
+
+            return [
+                'medio'    => $medio,
+                'etiqueta' => self::MEDIOS_DE_PAGO[$medio] ?? ucfirst($medio),
+                'monto'    => (float) $pago->monto,
+                'recibido' => $pago->monto_recibido !== null ? (float) $pago->monto_recibido : null,
+                'vuelto'   => $pago->vuelto !== null ? (float) $pago->vuelto : null,
+            ];
+        })->values()->all();
     }
 
     private function medioDePago(?Pedido $pedido): string

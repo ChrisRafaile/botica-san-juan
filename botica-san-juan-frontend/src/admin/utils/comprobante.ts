@@ -161,7 +161,17 @@ export const EMISOR_OFICIAL_TICKET = {
   ruc: '10075148297',
   razon_social: 'RAFAILE ORUE RUTHERFORD LINCOLN',
   nombre_comercial: 'BOTICAS SAN JUAN',
+  lema: 'Venta de Productos Farmacéuticos y de Tocador de Calidad y Garantía',
 } as const
+
+/** Un cobro de la venta. En efectivo trae lo recibido y el vuelto. */
+export interface PagoTicket {
+  medio: string
+  etiqueta: string
+  monto: number
+  recibido?: number | null
+  vuelto?: number | null
+}
 
 export interface DatosTicketTermico {
   emisor: {
@@ -172,6 +182,8 @@ export interface DatosTicketTermico {
     telefono?: string
     email?: string
     horario?: string
+    /** Lema del encabezado; si el servidor no lo manda, el oficial. */
+    lema?: string
   }
   comprobante: {
     denominacion: string
@@ -189,6 +201,8 @@ export interface DatosTicketTermico {
     nombre: string
   }
   items: {
+    /** Código de barras o, si no tiene, el interno. */
+    codigo?: string | null
     descripcion: string
     cantidad: number
     unidad?: string
@@ -210,8 +224,30 @@ export interface DatosTicketTermico {
   }
   leyenda?: string
   consulta?: string
+  /** Quien cobró (venta de mostrador). */
+  cajero?: string | null
+  pagos?: PagoTicket[]
   ancho_ticket?: AnchoTicketTermico
   impresora_termica?: string
+}
+
+/** Unidades vendidas: lo que el sistema anterior imprimía como «Items». */
+export function totalItemsTicket(datos: Pick<DatosTicketTermico, 'items'>): number {
+  return datos.items.reduce((suma, item) => suma + (Number(item.cantidad) || 0), 0)
+}
+
+/** Recibido y vuelto de los pagos en efectivo que los registran. */
+export function lineasEfectivo(datos: Pick<DatosTicketTermico, 'pagos'>): { recibido: number; vuelto: number } | null {
+  const efectivo = (datos.pagos ?? []).filter((p) => p.medio === 'efectivo' && p.recibido != null)
+  if (!efectivo.length) return null
+  return {
+    recibido: efectivo.reduce((s, p) => s + Number(p.recibido ?? 0), 0),
+    vuelto: efectivo.reduce((s, p) => s + Number(p.vuelto ?? 0), 0),
+  }
+}
+
+function lemaDe(datos: Pick<DatosTicketTermico, 'emisor'>): string {
+  return (datos.emisor.lema ?? '').trim() || EMISOR_OFICIAL_TICKET.lema
 }
 
 function escaparHtml(texto: unknown): string {
@@ -245,12 +281,15 @@ export function htmlTicketTermico(
   const direccion = (datos.emisor.direccion ?? '').trim()
   const telefono = (datos.emisor.telefono ?? '').trim()
   const horario = (datos.emisor.horario ?? '').trim()
+  const lema = lemaDe(datos)
+  const efectivo = lineasEfectivo(datos)
 
   const filasItems = datos.items
     .map((item) => {
       const unidad = item.unidad ? ` (${escaparHtml(item.unidad)})` : ''
+      const codigo = item.codigo ? `<span class="codigo">${escaparHtml(item.codigo)}</span> ` : ''
       return `<tr>
-        <td class="col-desc">${escaparHtml(item.descripcion)}${unidad}</td>
+        <td class="col-desc">${codigo}${escaparHtml(item.descripcion)}${unidad}</td>
         <td class="col-num">${escaparHtml(item.cantidad)}</td>
         <td class="col-num">${importe(item.precio_unitario)}</td>
         <td class="col-num">${importe(item.importe)}</td>
@@ -270,6 +309,10 @@ export function htmlTicketTermico(
       : '',
     `<div class="fila-total"><span>IGV (${escaparHtml(datos.totales.porcentaje_igv)}%)</span><span>S/ ${importe(datos.totales.igv)}</span></div>`,
     `<div class="fila-total total-final"><span>TOTAL</span><span>S/ ${importe(datos.totales.total)}</span></div>`,
+    efectivo
+      ? `<div class="fila-total"><span>Recibido</span><span>S/ ${importe(efectivo.recibido)}</span></div>
+         <div class="fila-total"><span>Vuelto</span><span>S/ ${importe(efectivo.vuelto)}</span></div>`
+      : '',
   ]
     .filter(Boolean)
     .join('')
@@ -337,6 +380,8 @@ export function htmlTicketTermico(
       image-rendering: pixelated;
       image-rendering: crisp-edges;
     }
+    .lema { font-size: ${spec.fuentePt - 1.5}pt; font-style: italic; margin-top: 2px; }
+    .codigo { font-size: ${spec.fuentePt - 1.5}pt; }
     .pie { text-align: center; font-size: ${spec.fuentePt - 1.2}pt; margin-top: 4px; }
   </style>
 </head>
@@ -349,6 +394,7 @@ export function htmlTicketTermico(
       ${direccion ? `<div class="meta">${escaparHtml(direccion)}</div>` : ''}
       ${telefono ? `<div class="meta">Tel: ${escaparHtml(telefono)}</div>` : ''}
       ${horario ? `<div class="meta">${escaparHtml(horario)}</div>` : ''}
+      <div class="lema">${escaparHtml(lema)}</div>
     </header>
 
     <section class="recuadro-doc">
@@ -361,6 +407,7 @@ export function htmlTicketTermico(
       ${datos.comprobante.medio_pago ? `<div class="datos-fila"><span>Pago:</span><span>${escaparHtml(datos.comprobante.medio_pago)}</span></div>` : ''}
       <div class="datos-fila"><span>Cliente:</span><span>${escaparHtml(datos.cliente.nombre)}</span></div>
       <div class="datos-fila"><span>${escaparHtml(datos.cliente.etiqueta_documento)}:</span><span>${escaparHtml(datos.cliente.numero_documento)}</span></div>
+      ${datos.cajero ? `<div class="datos-fila"><span>Cajero:</span><span>${escaparHtml(datos.cajero)}</span></div>` : ''}
     </section>
 
     <div class="separador"></div>
@@ -376,6 +423,7 @@ export function htmlTicketTermico(
       </thead>
       <tbody>${filasItems}</tbody>
     </table>
+    <div class="datos-fila"><span>Items:</span><span>${escaparHtml(totalItemsTicket(datos))}</span></div>
 
     <div class="separador"></div>
 
@@ -500,6 +548,7 @@ export function ticketTermicoNativo(
   if (direccion) lineas.push(...texto(direccion, centro))
   if (telefono) lineas.push(...texto(`Tel: ${telefono}`, centro))
   if (horario) lineas.push(...texto(horario, centro))
+  lineas.push(...texto(lemaDe(datos), centro))
 
   lineas.push(
     separador,
@@ -513,13 +562,16 @@ export function ticketTermicoNativo(
   if (datos.comprobante.medio_pago) lineas.push(...fila('Pago:', datos.comprobante.medio_pago))
   lineas.push(...texto(`Cliente: ${datos.cliente.nombre}`))
   lineas.push(...fila(`${datos.cliente.etiqueta_documento}:`, datos.cliente.numero_documento))
+  if (datos.cajero) lineas.push(...fila('Cajero:', datos.cajero))
   lineas.push(separador)
 
   for (const item of datos.items) {
     const unidad = item.unidad ? ` (${item.unidad})` : ''
-    lineas.push(...texto(`${item.descripcion}${unidad}`))
+    const codigo = item.codigo ? `${item.codigo} ` : ''
+    lineas.push(...texto(`${codigo}${item.descripcion}${unidad}`))
     lineas.push(...fila(`  ${item.cantidad} x ${importe(item.precio_unitario)}`, importe(item.importe)))
   }
+  lineas.push(...fila('Items:', String(totalItemsTicket(datos))))
   lineas.push(separador)
 
   if (datos.totales.gravada > 0) lineas.push(...fila('OP. GRAVADA', `S/ ${importe(datos.totales.gravada)}`))
@@ -527,6 +579,11 @@ export function ticketTermicoNativo(
   if (datos.totales.inafecta > 0) lineas.push(...fila('OP. INAFECTA', `S/ ${importe(datos.totales.inafecta)}`))
   lineas.push(...fila(`IGV (${datos.totales.porcentaje_igv}%)`, `S/ ${importe(datos.totales.igv)}`))
   lineas.push(...fila('TOTAL', `S/ ${importe(datos.totales.total)}`, { negrita: true }))
+  const efectivo = lineasEfectivo(datos)
+  if (efectivo) {
+    lineas.push(...fila('Recibido', `S/ ${importe(efectivo.recibido)}`))
+    lineas.push(...fila('Vuelto', `S/ ${importe(efectivo.vuelto)}`))
+  }
   if (datos.importe_en_letras) lineas.push(...texto(datos.importe_en_letras.toUpperCase()))
 
   const pie: LineaTicket[] = []

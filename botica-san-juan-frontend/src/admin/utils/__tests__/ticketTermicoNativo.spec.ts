@@ -123,3 +123,39 @@ describe('imprimirComprobanteTermico', () => {
     expect(opciones.html).toContain('data:image/png')
   })
 })
+
+describe('paridad con el ticket del sistema anterior (ITICKET_FAC1)', () => {
+  const venta: DatosTicketTermico = {
+    ...datos,
+    emisor: { ...datos.emisor, telefono: '963341343' },
+    cajero: 'Rutherford Rafaile',
+    items: [
+      { codigo: '7750182000123', descripcion: 'PARACETAMOL 500 mg', cantidad: 2, precio_unitario: 1.5, importe: 3 },
+      { codigo: '42', descripcion: 'ALCOHOL 70%', cantidad: 1, precio_unitario: 5, importe: 5 },
+    ],
+    pagos: [{ medio: 'efectivo', etiqueta: 'Efectivo', monto: 8, recibido: 20, vuelto: 12 }],
+  }
+  const textos = (d: DatosTicketTermico) => ticketTermicoNativo(d).lineas.map((l) => l.texto)
+
+  it('lleva teléfono, lema, cajero, código por línea e ítems', () => {
+    const t = textos(venta)
+    expect(t).toContain('Tel: 963341343')
+    expect(t.join(' ')).toContain('Venta de Productos Farmacéuticos y de Tocador de Calidad y Garantía')
+    expect(t.some((l) => l.startsWith('Cajero:') && l.endsWith('Rutherford Rafaile'))).toBe(true)
+    expect(t.some((l) => l.startsWith('7750182000123 PARACETAMOL'))).toBe(true)
+    expect(t.some((l) => l.startsWith('Items:') && l.endsWith('3'))).toBe(true)
+  })
+
+  it('en efectivo imprime Recibido y Vuelto; con Yape no', () => {
+    const t = textos(venta)
+    expect(t.some((l) => l.startsWith('Recibido') && l.endsWith('S/ 20.00'))).toBe(true)
+    expect(t.some((l) => l.startsWith('Vuelto') && l.endsWith('S/ 12.00'))).toBe(true)
+
+    const yape = textos({ ...venta, pagos: [{ medio: 'yape', etiqueta: 'Yape', monto: 8 }] })
+    expect(yape.some((l) => l.startsWith('Recibido'))).toBe(false)
+  })
+
+  it('el lema sale aunque un servidor antiguo no lo mande', () => {
+    expect(textos(datos).join(' ')).toContain('Calidad y Garantía')
+  })
+})

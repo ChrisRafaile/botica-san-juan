@@ -37,9 +37,12 @@ class DatosFiscales
 
     public const ANCHOS_TICKET = ['80mm', '58mm'];
 
+    /** Lema del encabezado del ticket, el mismo del sistema anterior. */
+    public const LEMA = 'Venta de Productos Farmacéuticos y de Tocador de Calidad y Garantía';
+
     /**
-     * Valores oficiales del emisor. Los que no se conocen (teléfono, correo,
-     * horario) no se inventan: quedan nulos, caen al entorno y el dueño los
+     * Valores oficiales del emisor. Los que no se conocen (correo, horario)
+     * no se inventan: quedan nulos, caen al entorno y el dueño los
      * completa desde Configuración. La impresora es la cola de comprobantes
      * de la POS-80C del local.
      */
@@ -48,7 +51,7 @@ class DatosFiscales
         'razon_social'      => 'RAFAILE ORUE RUTHERFORD LINCOLN',
         'nombre_comercial'  => 'BOTICAS SAN JUAN',
         'direccion'         => 'Av. Santa Rosa 103, San Juan de Lurigancho, Lima',
-        'telefono'          => null,
+        'telefono'          => '963341343',
         'correo'            => null,
         'horario'           => null,
         'igv'               => 18,

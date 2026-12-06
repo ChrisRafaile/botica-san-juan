@@ -3,6 +3,11 @@ import { flushPromises, mount } from '@vue/test-utils'
 import AdminCajaView from '../views/AdminCajaView.vue'
 import api from '@/services/api'
 
+const imprimirCierreTermico = vi.fn(async () => 'nativo' as const)
+vi.mock('../utils/ticketCierre', () => ({
+  imprimirCierreTermico: (...args: unknown[]) => imprimirCierreTermico(...(args as [])),
+}))
+
 vi.mock('@/services/api', () => ({
   default: {
     get: vi.fn(),
@@ -91,6 +96,8 @@ describe('AdminCajaView (P2)', () => {
     await flushPromises()
 
     expect(wrapper.text()).toContain('Abrir sesión de caja')
+    /* Un BoticaButton sin type="submit" no envía el formulario al pulsarlo. */
+    expect(wrapper.find('form button[type="submit"]').exists()).toBe(true)
 
     await wrapper.find('#monto-inicial').setValue('100')
     await wrapper.find('form').trigger('submit.prevent')
@@ -114,5 +121,12 @@ describe('AdminCajaView (P2)', () => {
 
     expect(api.get).toHaveBeenCalledWith('/caja/historial')
     expect(wrapper.text()).toContain('María López')
+
+    // Imprimir el cierre térmico de un turno del historial
+    vi.mocked(api.get).mockResolvedValueOnce({ data: { sesion: { id: 1 } } })
+    await wrapper.find('[data-prueba="imprimir-cierre-1"]').trigger('click')
+    await flushPromises()
+    expect(api.get).toHaveBeenCalledWith('/caja/1/cierre')
+    expect(imprimirCierreTermico).toHaveBeenCalledWith({ sesion: { id: 1 } })
   })
 })

@@ -3,7 +3,9 @@
 namespace App\Services;
 
 use App\Models\MovimientoCaja;
+use App\Models\ComprobanteElectronico;
 use App\Models\Pedido;
+use App\Models\PedidoPago;
 use App\Models\SesionCaja;
 use App\Models\Usuario;
 use Illuminate\Support\Facades\DB;
@@ -271,6 +273,133 @@ class CajaService
                 'abierta_en'           => $s->abierta_en?->toIso8601String(),
                 'cerrada_en'           => $s->cerrada_en?->toIso8601String(),
             ])->values()->all(),
+        ];
+    }
+
+    /**
+     * Medios que el cierre siempre muestra, aunque el turno no tenga ventas con
+     * ellos: así el ticket tiene la misma forma todos los días y un cero se lee
+     * como «no hubo», no como «falta el dato». Son los del cierre de SYSVGES.
+     */
+    public const MEDIOS_CIERRE = [
+        'efectivo' => 'Efectivo',
+        'yape'     => 'Yape',
+        'plin'     => 'Plin',
+        'tarjeta'  => 'Tarjeta',
+    ];
+
+    /**
+     * Lo que imprime el ticket de cierre de caja de un turno.
+     *
+     * Las ventas del turno son las de mostrador que registró el cajero de la
+     * sesión entre la apertura y el cierre (o ahora, si sigue abierta). Las
+     * anuladas no suman, pero se cuentan aparte para que se vean.
+     *
+     * @return array<string, mixed>
+     */
+    public function resumenCierre(SesionCaja $sesion): array
+    {
+        $sesion->loadMissing('usuario:id,nombre');
+        $desde = $sesion->abierta_en;
+        $hasta = $sesion->cerrada_en ?? now();
+
+        $delTurno = Pedido::query()
+            ->where('origen', Pedido::ORIGEN_POS)
+            ->where('vendedor_id', $sesion->usuario_id)
+            ->whereBetween('created_at', [$desde, $hasta]);
+
+        $validos = (clone $delTurno)->where('estado', '!=', Pedido::ESTADO_ANULADO);
+        $ids = (clone $validos)->pluck('id');
+
+        $sumas = (clone $validos)->selectRaw('
+            COUNT(*) AS cantidad,
+            COALESCE(SUM(subtotal_gravado), 0) AS gravada,
+            COALESCE(SUM(subtotal_exonerado), 0) AS exonerada,
+            COALESCE(SUM(subtotal_inafecto), 0) AS inafecta,
+            COALESCE(SUM(igv), 0) AS igv,
+            COALESCE(SUM(total), 0) AS total
+        ')->first();
+
+        $anuladas = (clone $delTurno)->where('estado', Pedido::ESTADO_ANULADO)
+            ->selectRaw('COUNT(*) AS cantidad, COALESCE(SUM(total), 0) AS total')->first();
+
+        $comprobantes = ComprobanteElectronico::query()
+            ->whereIn('pedido_id', $ids)
+            ->selectRaw('tipo_comprobante, serie, MIN(numero) AS desde, MAX(numero) AS hasta, COUNT(*) AS cantidad, COALESCE(SUM(total), 0) AS total')
+            ->groupBy('tipo_comprobante', 'serie')
+            ->orderBy('tipo_comprobante')->orderBy('serie')
+            ->get()
+            ->map(fn ($c) => [
+                'tipo'     => $c->tipo_comprobante,
+                'serie'    => (string) $c->serie,
+                'desde'    => $c->serie.'-'.str_pad((string) $c->desde, 8, '0', STR_PAD_LEFT),
+                'hasta'    => $c->serie.'-'.str_pad((string) $c->hasta, 8, '0', STR_PAD_LEFT),
+                'cantidad' => (int) $c->cantidad,
+                'total'    => round((float) $c->total, 2),
+            ])->values()->all();
+
+        /* Cada cobro por su medio. Una venta sin filas de pago (anterior al
+           cobro desglosado) cuenta con el medio que guardó el pedido. */
+        $porMedio = PedidoPago::query()
+            ->whereIn('pedido_id', $ids)
+            ->selectRaw('medio, COUNT(DISTINCT pedido_id) AS ventas, COALESCE(SUM(monto), 0) AS monto')
+            ->groupBy('medio')
+            ->get()
+            ->mapWithKeys(fn ($p) => [strtolower((string) $p->medio) => ['ventas' => (int) $p->ventas, 'monto' => (float) $p->monto]])
+            ->all();
+
+        $sinDesglose = (clone $validos)->whereDoesntHave('pagos')
+            ->selectRaw('medio_pago, COUNT(*) AS ventas, COALESCE(SUM(total), 0) AS monto')
+            ->groupBy('medio_pago')->get();
+        foreach ($sinDesglose as $p) {
+            $medio = strtolower(trim((string) $p->medio_pago)) ?: 'no_registrado';
+            $porMedio[$medio] ??= ['ventas' => 0, 'monto' => 0.0];
+            $porMedio[$medio]['ventas'] += (int) $p->ventas;
+            $porMedio[$medio]['monto'] += (float) $p->monto;
+        }
+
+        $medios = [];
+        foreach (self::MEDIOS_CIERRE + array_fill_keys(array_keys($porMedio), null) as $medio => $etiqueta) {
+            $medios[] = [
+                'medio'    => $medio,
+                'etiqueta' => $etiqueta ?? ($medio === 'no_registrado' ? 'Sin registrar' : ucfirst($medio)),
+                'ventas'   => $porMedio[$medio]['ventas'] ?? 0,
+                'monto'    => round((float) ($porMedio[$medio]['monto'] ?? 0), 2),
+            ];
+        }
+
+        $arqueo = $this->calcularArqueo($sesion);
+        $cerrada = $sesion->estado === SesionCaja::ESTADO_CERRADA;
+
+        return [
+            'sesion' => [
+                'id'         => $sesion->id,
+                'estado'     => $sesion->estado,
+                'cajero'     => $sesion->usuario?->nombre,
+                'abierta_en' => $desde?->toIso8601String(),
+                'cerrada_en' => $sesion->cerrada_en?->toIso8601String(),
+            ],
+            'ventas' => [
+                'cantidad'  => (int) ($sumas->cantidad ?? 0),
+                'gravada'   => round((float) ($sumas->gravada ?? 0), 2),
+                'exonerada' => round((float) ($sumas->exonerada ?? 0), 2),
+                'inafecta'  => round((float) ($sumas->inafecta ?? 0), 2),
+                'igv'       => round((float) ($sumas->igv ?? 0), 2),
+                'total'     => round((float) ($sumas->total ?? 0), 2),
+                'anuladas'  => (int) ($anuladas->cantidad ?? 0),
+                'total_anuladas' => round((float) ($anuladas->total ?? 0), 2),
+            ],
+            'comprobantes' => $comprobantes,
+            'medios'       => $medios,
+            'arqueo' => [
+                'monto_inicial'   => $arqueo['monto_inicial'],
+                'ventas_efectivo' => $arqueo['ventas_efectivo'],
+                'ingresos'        => $arqueo['ingresos'],
+                'egresos'         => $arqueo['egresos'],
+                'monto_esperado'  => $arqueo['monto_esperado'],
+                'monto_contado'   => $cerrada && $sesion->monto_contado !== null ? (float) $sesion->monto_contado : null,
+                'diferencia'      => $cerrada && $sesion->diferencia !== null ? (float) $sesion->diferencia : null,
+            ],
         ];
     }
 

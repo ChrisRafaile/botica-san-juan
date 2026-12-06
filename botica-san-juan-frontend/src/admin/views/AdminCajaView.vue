@@ -9,6 +9,7 @@ import {
   History,
   Lock,
   LockOpen,
+  Printer,
   RefreshCw,
   Wallet,
 } from 'lucide-vue-next'
@@ -16,6 +17,7 @@ import BoticaBadge from '../components/ui/BoticaBadge.vue'
 import BoticaButton from '../components/ui/BoticaButton.vue'
 import BoticaEstadoVacio from '../components/ui/BoticaEstadoVacio.vue'
 import BoticaStat from '../components/ui/BoticaStat.vue'
+import { imprimirCierreTermico, type DatosCierreCaja } from '../utils/ticketCierre'
 
 interface MovimientoCaja {
   id: number
@@ -206,7 +208,8 @@ async function cerrarCaja() {
 
   enviando.value = true
   try {
-    await api.post(`/caja/${sesion.value.id}/cerrar`, {
+    const cerradaId = sesion.value.id
+    await api.post(`/caja/${cerradaId}/cerrar`, {
       monto_contado: contado,
       observacion_cierre: observacionCierre.value.trim() || null,
     })
@@ -214,6 +217,7 @@ async function cerrarCaja() {
     arqueo.value = null
     montoContado.value = ''
     observacionCierre.value = ''
+    ultimoCierreId.value = cerradaId
     notifySuccess('Sesión de caja cerrada correctamente.')
     await cargarHistorial()
     tab.value = 'historial'
@@ -222,6 +226,25 @@ async function cerrarCaja() {
     notifyError(msg ?? 'No se pudo cerrar la caja.')
   } finally {
     enviando.value = false
+  }
+}
+
+/* ---- Ticket térmico de cierre ---- */
+/** Turno recién cerrado: se ofrece imprimir su cierre sin buscarlo en el historial. */
+const ultimoCierreId = ref<number | null>(null)
+const imprimiendoCierre = ref<number | null>(null)
+
+async function imprimirCierre(sesionId: number) {
+  imprimiendoCierre.value = sesionId
+  try {
+    const { data } = await api.get<DatosCierreCaja>(`/caja/${sesionId}/cierre`)
+    const via = await imprimirCierreTermico(data)
+    if (via === 'nativo') notifySuccess('Cierre enviado a la ticketera.')
+  } catch (err: unknown) {
+    const msg = (err as { response?: { data?: { message?: string } }; message?: string })
+    notifyError(msg?.response?.data?.message ?? msg?.message ?? 'No se pudo imprimir el cierre.')
+  } finally {
+    imprimiendoCierre.value = null
   }
 }
 
@@ -347,7 +370,7 @@ onMounted(() => {
           </div>
 
           <BoticaButton
-            tipo="submit"
+            type="submit"
             variante="primario"
             :icono="LockOpen"
             :cargando="enviando"
@@ -451,7 +474,7 @@ onMounted(() => {
                 >
               </div>
               <BoticaButton
-                tipo="submit"
+                type="submit"
                 :cargando="enviando"
               >
                 Registrar movimiento
@@ -510,12 +533,20 @@ onMounted(() => {
               </div>
 
               <BoticaButton
-                tipo="submit"
+                type="submit"
                 variante="primario"
                 :icono="Lock"
                 :cargando="enviando"
               >
                 Cerrar caja
+              </BoticaButton>
+              <BoticaButton
+                :icono="Printer"
+                :cargando="imprimiendoCierre === sesion?.id"
+                data-prueba="imprimir-corte"
+                @click="sesion && imprimirCierre(sesion.id)"
+              >
+                Imprimir cierre térmico (parcial)
               </BoticaButton>
             </form>
           </section>
@@ -600,6 +631,24 @@ onMounted(() => {
         class="overflow-hidden rounded-xl border border-borde-sutil bg-superficie-elevada"
         aria-label="Historial de sesiones de caja"
       >
+        <div
+          v-if="ultimoCierreId"
+          class="flex flex-wrap items-center justify-between gap-3 border-b border-borde-sutil bg-botica-50 px-4 py-3 text-sm text-botica-800 dark:bg-botica-500/15 dark:text-botica-200"
+          role="status"
+        >
+          <span>Turno #{{ ultimoCierreId }} cerrado. Imprime su cierre para archivarlo con el efectivo.</span>
+          <BoticaButton
+            variante="primario"
+            tamano="sm"
+            :icono="Printer"
+            :cargando="imprimiendoCierre === ultimoCierreId"
+            data-prueba="imprimir-cierre-reciente"
+            @click="imprimirCierre(ultimoCierreId)"
+          >
+            Imprimir cierre térmico
+          </BoticaButton>
+        </div>
+
         <BoticaEstadoVacio
           v-if="historial.length === 0"
           :icono="History"
@@ -624,6 +673,14 @@ onMounted(() => {
                 <span>Ventas: {{ soles(s.ventas_efectivo) }}</span>
                 <span>Diferencia: {{ s.diferencia !== null ? soles(s.diferencia) : '—' }}</span>
               </div>
+              <BoticaButton
+                tamano="sm"
+                :icono="Printer"
+                :cargando="imprimiendoCierre === s.id"
+                @click="imprimirCierre(s.id)"
+              >
+                Imprimir cierre térmico
+              </BoticaButton>
             </li>
           </ul>
 
@@ -641,6 +698,7 @@ onMounted(() => {
                   <th class="px-4 py-3 text-right">Contado</th>
                   <th class="px-4 py-3 text-right">Diferencia</th>
                   <th class="px-4 py-3 text-right">Estado</th>
+                  <th class="px-4 py-3 text-right"><span class="sr-only">Imprimir</span></th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-borde-sutil">
@@ -659,6 +717,17 @@ onMounted(() => {
                     <BoticaBadge :tono="s.estado === 'abierta' ? 'normal' : 'neutro'">
                       {{ s.estado === 'abierta' ? 'Abierta' : 'Cerrada' }}
                     </BoticaBadge>
+                  </td>
+                  <td class="px-4 py-3 text-right">
+                    <BoticaButton
+                      tamano="sm"
+                      variante="fantasma"
+                      :icono="Printer"
+                      :cargando="imprimiendoCierre === s.id"
+                      :etiqueta-accesible="`Imprimir cierre térmico del turno ${s.id}`"
+                      :data-prueba="`imprimir-cierre-${s.id}`"
+                      @click="imprimirCierre(s.id)"
+                    />
                   </td>
                 </tr>
               </tbody>

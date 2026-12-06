@@ -594,6 +594,7 @@ Route::middleware(['auth:sanctum', 'admin', 'throttle:api', 'audit.critical'])->
         Route::get('/historial', [CajaController::class, 'historial']);
         Route::post('/abrir', [CajaController::class, 'abrir']);
         Route::post('/movimientos', [CajaController::class, 'registrarMovimiento']);
+        Route::get('/{sesion}/cierre', [CajaController::class, 'cierre'])->whereNumber('sesion');
         Route::post('/{sesion}/cerrar', [CajaController::class, 'cerrar'])
             ->whereNumber('sesion')
             ->middleware('audit.critical');

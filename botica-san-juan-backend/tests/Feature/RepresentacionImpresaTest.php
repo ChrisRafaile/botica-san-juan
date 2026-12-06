@@ -228,6 +228,11 @@ class RepresentacionImpresaTest extends TestCase
         $datos = $this->representacion()->datos($this->boletaDeAmoxicilina());
 
         $this->assertCount(1, $datos['items']);
+        $item = $datos['items'][0];
+        /* Sin código de barras, el código es el id interno del producto. */
+        $this->assertMatchesRegularExpression('/^\d+$/', (string) $item['codigo']);
+        unset($item['codigo']);
+
         $this->assertSame([
             'cantidad'        => 3,
             'unidad'          => 'UNIDAD',
@@ -235,7 +240,7 @@ class RepresentacionImpresaTest extends TestCase
             'valor_unitario'  => 10.59,
             'precio_unitario' => 12.50,
             'importe'         => 37.50,
-        ], $datos['items'][0]);
+        ], $item);
     }
 
     public function test_un_producto_exonerado_no_genera_igv_y_el_total_sigue_cuadrando(): void

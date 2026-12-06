@@ -106,7 +106,7 @@ class ConfiguracionFiscalTest extends TestCase
             ->assertJsonPath('direccion', 'Av. Santa Rosa 103, San Juan de Lurigancho, Lima')
             ->assertJsonPath('impresora_termica', 'F_ELECT METRITO')
             /* No se inventan: vienen de COMPANY_* hasta que el dueño los escriba. */
-            ->assertJsonPath('telefono', '01 555 0000')
+            ->assertJsonPath('telefono', '963341343')
             ->assertJsonPath('correo', 'entorno@botica.test')
             ->assertJsonPath('horario', '');
     }
