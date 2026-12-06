@@ -26,7 +26,7 @@
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import {
   Search, ShoppingCart, Trash2, User, Receipt, TriangleAlert,
-  Package, X, CircleCheck, Keyboard, Loader, QrCode,
+  Package, X, CircleCheck, Keyboard, Loader, QrCode, Printer,
 } from 'lucide-vue-next'
 import {
   usePuntoVenta, MEDIOS_PAGO, daVuelto,
@@ -41,6 +41,8 @@ import BoticaEstadoVacio from '../components/ui/BoticaEstadoVacio.vue'
 import EstadoConexionCaja from '../components/EstadoConexionCaja.vue'
 import TicketContingencia from '../components/TicketContingencia.vue'
 import QrComprobante from '../components/QrComprobante.vue'
+import { imprimirTicketDeComprobante } from '../services/ticketComprobante'
+import { esEscritorio } from '@/services/impresionNativa'
 import { cobrosConQr, obtenerMediosQr, type MediosQr } from '../services/mediosPagoQr'
 import { urlDeMedia } from '@/utils/media'
 import ImagenConRespaldo from '@/components/ImagenConRespaldo.vue'
@@ -402,6 +404,13 @@ async function confirmarCobro(confirmarParcial = false) {
       const comprobante = resultado.comprobante ?? null
       ultimaVenta.value = { id: venta.id, total: venta.total, comprobante }
 
+      /* En la app de escritorio el ticket sale solo por la ticketera, sin
+         diálogo. En el navegador se deja al botón: abrir el diálogo de
+         impresión tras cada cobro estorbaría la venta siguiente. */
+      if (comprobante !== null && esEscritorio()) {
+        void imprimirTicketComprobante(comprobante.id)
+      }
+
       const importe = `S/ ${Number(venta.total).toFixed(2)}`
 
       if (comprobante === null) {
@@ -445,6 +454,22 @@ async function confirmarCobro(confirmarParcial = false) {
 
 function imprimirTicket(): void {
   window.print()
+}
+
+const imprimiendoTicket = ref(false)
+
+/** Ticket térmico del comprobante: ESC/POS en escritorio, diálogo en web. */
+async function imprimirTicketComprobante(comprobanteId: number): Promise<void> {
+  if (imprimiendoTicket.value) return
+  imprimiendoTicket.value = true
+  try {
+    await imprimirTicketDeComprobante(comprobanteId)
+  } catch (error: unknown) {
+    const mensaje = typeof error === 'string' ? error : error instanceof Error ? error.message : ''
+    notifyError('No se imprimió el ticket', mensaje || 'Revisa la ticketera y vuelve a intentarlo.')
+  } finally {
+    imprimiendoTicket.value = false
+  }
 }
 
 function cerrarTicket(): void {
@@ -1266,7 +1291,19 @@ const etiquetaForma: Record<string, string> = {
         <button
           v-if="ultimaVenta.comprobante"
           type="button"
-          class="ml-auto rounded-lg p-1.5 text-texto-secundario hover:bg-exito-500/10"
+          class="ml-auto rounded-lg p-1.5 text-texto-secundario hover:bg-exito-500/10 disabled:opacity-50"
+          title="Imprimir ticket"
+          aria-label="Imprimir ticket"
+          data-prueba="ticket-ultima-venta"
+          :disabled="imprimiendoTicket"
+          @click="imprimirTicketComprobante(ultimaVenta.comprobante.id)"
+        >
+          <Printer class="size-4" />
+        </button>
+        <button
+          v-if="ultimaVenta.comprobante"
+          type="button"
+          class="rounded-lg p-1.5 text-texto-secundario hover:bg-exito-500/10"
           title="Ver código QR SUNAT"
           aria-label="Ver código QR SUNAT"
           data-prueba="qr-ultima-venta"
