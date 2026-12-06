@@ -324,6 +324,37 @@ export function usePuntoVenta() {
     }
   }
 
+  /**
+   * Producto cuyo código de barras es exactamente `codigo` (lector USB o
+   * cámara), o null si no hay ninguno.
+   *
+   * Sin red, o si el servidor no responde, se busca en el catálogo local con
+   * la misma regla de coincidencia exacta.
+   */
+  async function buscarPorCodigo(codigo: string, preferirLocal = false): Promise<ProductoPos | null> {
+    const limpio = codigo.trim()
+    if (!limpio) return null
+
+    const enLocal = async (): Promise<ProductoPos | null> => {
+      try {
+        const candidatos = await buscarEnCatalogoLocal(limpio)
+        return candidatos.find((p) => p.codigo_barras?.trim() === limpio) ?? null
+      } catch {
+        return null
+      }
+    }
+
+    if (preferirLocal) return enLocal()
+
+    try {
+      const { data } = await api.get<{ data: ProductoPos[] }>('/pos/productos', { params: { codigo: limpio } })
+      return data.data.find((p) => p.codigo_barras?.trim() === limpio) ?? null
+    } catch (error: unknown) {
+      if ((error as { response?: unknown })?.response !== undefined) throw error
+      return enLocal()
+    }
+  }
+
   function limpiarBusqueda(): void {
     resultados.value = []
   }
@@ -514,6 +545,7 @@ export function usePuntoVenta() {
     totales,
     carritoRecuperado,
     buscar,
+    buscarPorCodigo,
     limpiarBusqueda,
     agregar,
     cambiarCantidad,

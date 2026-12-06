@@ -36,12 +36,30 @@
     >
       <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
         <div class="md:col-span-2">
-          <input
-            v-model="filters.search"
-            type="text"
-            placeholder="Buscar por nombre, laboratorio..."
-            class="w-full px-4 py-2 border border-borde-base rounded-lg focus:ring-2 focus:ring-botica-500/20 focus:border-transparent"
-            @input="debouncedSearch"
+          <div class="flex gap-2">
+            <input
+              v-model="filters.search"
+              type="text"
+              data-lector-codigo
+              placeholder="Buscar por nombre, laboratorio o código de barras..."
+              class="w-full px-4 py-2 border border-borde-base rounded-lg focus:ring-2 focus:ring-botica-500/20 focus:border-transparent"
+              @input="debouncedSearch"
+            />
+            <button
+              type="button"
+              class="inline-flex shrink-0 items-center gap-2 rounded-lg border border-borde-base px-3 text-sm font-medium text-texto-secundario hover:bg-superficie-interactiva"
+              title="Escanear con cámara"
+              data-prueba="catalogo-escanear-camara"
+              @click="escanerAbierto = true"
+            >
+              <ScanBarcode class="w-5 h-5" />
+              <span class="hidden lg:inline">Escanear</span>
+            </button>
+          </div>
+          <EscanerCamara
+            :abierto="escanerAbierto"
+            @leido="leidoPorCamara"
+            @close="escanerAbierto = false"
           />
         </div>
         <div>
@@ -82,6 +100,35 @@
             </option>
           </select>
         </div>
+      </div>
+
+      <!-- Código leído que todavía no tiene producto -->
+      <div
+        v-if="codigoPendiente"
+        class="mt-4 flex flex-wrap items-center gap-3 rounded-xl border border-alerta-500/30 bg-alerta-50 px-4 py-3 text-sm text-alerta-700 dark:bg-alerta-500/15 dark:text-alerta-500"
+        role="status"
+        data-prueba="codigo-pendiente"
+      >
+        <ScanBarcode class="w-5 h-5 shrink-0" />
+        <span class="flex-1">
+          El código <strong class="font-mono">{{ codigoPendiente }}</strong> no está registrado.
+          Pulsa <strong>Editar</strong> en el producto que corresponde para asignárselo, o crea uno nuevo.
+        </span>
+        <button
+          type="button"
+          class="rounded-lg bg-botica-600 px-3 py-1.5 font-medium text-white hover:bg-botica-700"
+          @click="openCreateModal"
+        >
+          Crear producto con este código
+        </button>
+        <button
+          type="button"
+          class="rounded-lg px-2 py-1.5 hover:bg-alerta-500/10"
+          aria-label="Descartar código leído"
+          @click="codigoPendiente = null"
+        >
+          <X class="w-4 h-4" />
+        </button>
       </div>
 
       <!-- Filtros activos -->
@@ -505,6 +552,7 @@
       :categories="categoryObjects"
       :subcategories="subCategoryObjects"
       :readonly="isModalReadonly"
+      :codigo-inicial="codigoParaModal"
       @close="closeModal"
       @saved="onProductSaved"
     />
@@ -581,9 +629,13 @@ import {
   CheckCircle,
   AlertTriangle,
   XCircle,
-  Upload
+  Upload,
+  ScanBarcode
 } from 'lucide-vue-next'
 import api from '@/services/api'
+import EscanerCamara from '@/admin/components/EscanerCamara.vue'
+import { useLectorCodigoBarras } from '@/admin/composables/useLectorCodigoBarras'
+import { useAdminToast } from '@/admin/composables/useAdminToast'
 import ProductModal from '@/admin/components/ProductModal.vue'
 import CategoryModal from '@/admin/components/CategoryModal.vue'
 import CategoryManager from '@/admin/components/CategoryManager.vue'
@@ -642,7 +694,7 @@ interface Product {
   subcategoria_id?: number | null
   stock_minimo?: number
   stock_reposicion?: number
-  codigo_barras?: string
+  codigo_barras?: string | null
   categoria?: {
     id: number
     nombre: string
@@ -728,6 +780,51 @@ const debouncedSearch = () => {
   searchTimeout = setTimeout(() => {
     fetchProducts()
   }, 500)
+}
+
+/* ---------------------------------------------------------------------------
+   Escaneo de códigos de barras (lector USB o cámara)
+   --------------------------------------------------------------------------- */
+
+const { notifyError, notifySuccess } = useAdminToast()
+const escanerAbierto = ref(false)
+/** Código leído sin producto: espera a que se lo asignen a uno. */
+const codigoPendiente = ref<string | null>(null)
+const codigoParaModal = ref<string | null>(null)
+
+/**
+ * Una lectura filtra el catálogo por el código y, si un producto lo tiene
+ * exactamente, abre su ficha. Si nadie lo tiene, queda pendiente para
+ * asignarlo desde «Editar» o para crear un producto nuevo con él.
+ */
+async function alEscanearCatalogo(codigo: string): Promise<void> {
+  const limpio = codigo.trim()
+  if (searchTimeout) clearTimeout(searchTimeout as unknown as number)
+
+  filters.search = limpio
+  await fetchProducts()
+
+  const exacto = products.value.find((p) => p.codigo_barras?.trim() === limpio)
+  if (exacto) {
+    codigoPendiente.value = null
+    openEditModal(exacto)
+    return
+  }
+
+  codigoPendiente.value = limpio
+  filters.search = ''
+  await fetchProducts()
+  notifyError('Código no registrado', `${limpio} no está asignado a ningún producto.`)
+}
+
+useLectorCodigoBarras((codigo) => void alEscanearCatalogo(codigo), {
+  activo: () => !isModalOpen.value && !escanerAbierto.value
+    && !isCategoryModalOpen.value && !isSubcategoryModalOpen.value,
+})
+
+function leidoPorCamara(codigo: string): void {
+  escanerAbierto.value = false
+  void alEscanearCatalogo(codigo)
 }
 
 // Computed properties
@@ -930,24 +1027,34 @@ const changePage = (page: number) => {
 
 // Funciones del modal
 const openCreateModal = () => {
+  codigoParaModal.value = codigoPendiente.value
   selectedProduct.value = null
   isModalReadonly.value = false
   isModalOpen.value = true
 }
 
 const openEditModal = (product: Product) => {
+  /* Solo se propone el código leído a un producto que aún no tiene uno: no
+     se pisa en silencio un código ya asignado. */
+  codigoParaModal.value = codigoPendiente.value && !product.codigo_barras ? codigoPendiente.value : null
   selectedProduct.value = product
   isModalReadonly.value = false
   isModalOpen.value = true
 }
 
 const closeModal = () => {
+  codigoParaModal.value = null
   isModalOpen.value = false
   selectedProduct.value = null
   isModalReadonly.value = false
 }
 
-const onProductSaved = async () => {
+const onProductSaved = async (guardado?: Product) => {
+  if (codigoPendiente.value && guardado?.codigo_barras?.trim() === codigoPendiente.value) {
+    notifySuccess('Código asignado', `${codigoPendiente.value} ahora identifica a ${guardado.nombre}.`)
+    codigoPendiente.value = null
+  }
+
   // Recargar la lista de productos
   await fetchProducts(pagination.current_page)
   

@@ -359,6 +359,59 @@
                   </div>
 
                   <div>
+                    <label
+                      for="campo-codigo-barras"
+                      class="block text-sm font-medium text-texto-secundario mb-2"
+                    >
+                      Código de barras
+                    </label>
+                    <div class="flex gap-2">
+                      <input
+                        id="campo-codigo-barras"
+                        v-model="form.codigo_barras"
+                        type="text"
+                        inputmode="numeric"
+                        autocomplete="off"
+                        data-lector-codigo
+                        data-prueba="campo-codigo-barras"
+                        :disabled="props.readonly"
+                        class="w-full px-4 py-3 border border-borde-base rounded-lg font-mono focus:ring-2 focus:ring-botica-500/20 focus:border-transparent transition-all disabled:bg-superficie-interactiva disabled:cursor-not-allowed"
+                        :class="codigoRecienLeido ? 'ring-2 ring-exito-500/60' : ''"
+                        placeholder="Escanéalo con el lector o la cámara"
+                      />
+                      <button
+                        v-if="!props.readonly"
+                        type="button"
+                        class="shrink-0 rounded-lg border border-borde-base px-3 text-texto-secundario hover:bg-superficie-interactiva"
+                        title="Escanear con cámara"
+                        aria-label="Escanear código de barras con cámara"
+                        @click="escanerAbierto = true"
+                      >
+                        <ScanBarcode class="size-5" />
+                      </button>
+                    </div>
+                    <p
+                      v-if="errors.codigo_barras"
+                      class="mt-1 text-sm text-peligro-600"
+                    >
+                      {{ errors.codigo_barras }}
+                    </p>
+                    <p
+                      v-else-if="codigoRecienLeido"
+                      class="mt-1 text-sm text-exito-700"
+                      role="status"
+                    >
+                      Código leído: revísalo y guarda para asignarlo.
+                    </p>
+                    <EscanerCamara
+                      :abierto="escanerAbierto"
+                      titulo="Escanear código del producto"
+                      @leido="asignarCodigo"
+                      @close="escanerAbierto = false"
+                    />
+                  </div>
+
+                  <div>
                     <label class="block text-sm font-medium text-texto-secundario mb-2">
                       Código DIGEMID
                     </label>
@@ -625,7 +678,9 @@
 
 <script setup lang="ts">
 import { ref, computed, watch, nextTick } from 'vue'
-import { X, Upload, Save, Camera } from 'lucide-vue-next'
+import { X, Upload, Save, Camera, ScanBarcode } from 'lucide-vue-next'
+import EscanerCamara from './EscanerCamara.vue'
+import { useLectorCodigoBarras } from '../composables/useLectorCodigoBarras'
 
 import ImagenConRespaldo from '@/components/ImagenConRespaldo.vue'
 import api from '@/services/api'
@@ -639,11 +694,14 @@ interface Props {
   categories?: Category[]
   subcategories?: Subcategory[]
   readonly?: boolean
+  /** Código leído en el catálogo para asignarlo a un producto que no lo tiene. */
+  codigoInicial?: string | null
 }
 
 const props = withDefaults(defineProps<Props>(), {
   product: null,
-  readonly: false
+  readonly: false,
+  codigoInicial: null
 })
 
 // Emits
@@ -664,6 +722,7 @@ interface Product {
   categoria_id?: number | null
   subcategoria_id?: number | null
   codigo_digemid?: string | null
+  codigo_barras?: string | null
   principio_activo?: string | null
   requiere_receta?: boolean
   laboratorio_fabricante?: string | null
@@ -702,6 +761,7 @@ const form = ref({
   subcategoria_id: '',
   tipo: '',
   codigo_digemid: '',
+  codigo_barras: '',
   principio_activo: '',
   requiere_receta: false,
   laboratorio_fabricante: '',
@@ -766,6 +826,7 @@ const resetForm = () => {
     subcategoria_id: '',
     tipo: '',
     codigo_digemid: '',
+    codigo_barras: '',
     principio_activo: '',
     requiere_receta: false,
     laboratorio_fabricante: '',
@@ -797,6 +858,7 @@ const loadProduct = () => {
       subcategoria_id: props.product.subcategoria_id ? String(props.product.subcategoria_id) : '',
       tipo: (props.product.tipo || '').trim().toUpperCase(),
       codigo_digemid: props.product.codigo_digemid || '',
+      codigo_barras: props.product.codigo_barras || props.codigoInicial || '',
       principio_activo: props.product.principio_activo || '',
       requiere_receta: Boolean(props.product.requiere_receta),
       laboratorio_fabricante: props.product.laboratorio_fabricante || '',
@@ -1011,6 +1073,29 @@ watch(
   },
   { immediate: true },
 )
+
+/* ---- Código de barras: lector USB o cámara ---- */
+const escanerAbierto = ref(false)
+const codigoRecienLeido = ref(false)
+
+function asignarCodigo(codigo: string): void {
+  escanerAbierto.value = false
+  form.value.codigo_barras = codigo.trim()
+  codigoRecienLeido.value = true
+}
+
+/* Con el modal abierto, una lectura llena el código (y su Enter no envía el
+   formulario a medio llenar). */
+useLectorCodigoBarras(asignarCodigo, {
+  activo: () => props.isOpen && !props.readonly && !escanerAbierto.value,
+})
+
+watch(() => props.isOpen, (abierto) => {
+  codigoRecienLeido.value = Boolean(abierto && props.codigoInicial)
+  if (abierto && !isEditing.value && props.codigoInicial) {
+    nextTick(() => { form.value.codigo_barras = props.codigoInicial ?? '' })
+  }
+})
 
 watch(() => props.product, () => {
   if (props.isOpen && isEditing.value) {
