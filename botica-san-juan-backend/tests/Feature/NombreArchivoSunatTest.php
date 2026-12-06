@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\ComprobanteElectronico;
 use App\Services\NombreArchivoSunat;
 use InvalidArgumentException;
+use Tests\Concerns\DatosFiscalesDesdeConfiguracion;
 use Tests\TestCase;
 
 /**
@@ -17,6 +18,8 @@ use Tests\TestCase;
  */
 class NombreArchivoSunatTest extends TestCase
 {
+    use DatosFiscalesDesdeConfiguracion;
+
     private NombreArchivoSunat $nombres;
 
     protected function setUp(): void
@@ -24,6 +27,7 @@ class NombreArchivoSunatTest extends TestCase
         parent::setUp();
         $this->nombres = new NombreArchivoSunat();
         config(['company.ruc' => '20123456789']);
+        $this->usarDatosFiscalesDeConfiguracion();
     }
 
     public function test_construye_el_nombre_con_el_formato_de_la_sunat(): void

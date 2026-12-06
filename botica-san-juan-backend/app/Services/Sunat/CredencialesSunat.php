@@ -2,6 +2,7 @@
 
 namespace App\Services\Sunat;
 
+use App\Services\DatosFiscales;
 use RuntimeException;
 
 /**
@@ -46,7 +47,10 @@ final class CredencialesSunat
     public static function desdeConfiguracion(): self
     {
         return new self(
-            ruc: (string) config('company.ruc', ''),
+            /* El RUC del sobre tiene que ser el del XML: ambos salen de los
+               datos fiscales. El usuario SOL y su clave siguen en el entorno,
+               porque son secretos y no se editan desde el panel. */
+            ruc: app(DatosFiscales::class)->ruc(),
             usuarioSol: (string) config('services.sunat.sol_usuario', ''),
             clave: (string) config('services.sunat.sol_clave', ''),
         );

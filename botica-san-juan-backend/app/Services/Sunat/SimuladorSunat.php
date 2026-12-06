@@ -3,6 +3,7 @@
 namespace App\Services\Sunat;
 
 use App\Models\ComprobanteElectronico;
+use App\Services\DatosFiscales;
 use App\Services\NombreArchivoSunat;
 
 /**
@@ -93,7 +94,7 @@ class SimuladorSunat
         string $descripcion,
         array $notas,
     ): string {
-        $emisor = (string) config('company.ruc', '');
+        $emisor = app(DatosFiscales::class)->ruc();
         $fecha = now();
         $identificador = $comprobante->serie.'-'.str_pad((string) $comprobante->numero, 8, '0', STR_PAD_LEFT);
 

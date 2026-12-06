@@ -105,7 +105,7 @@ class NombreArchivoSunat
 
         if (strlen($ruc) !== 11) {
             throw new InvalidArgumentException(
-                "El RUC del emisor debe tener 11 dígitos; se recibió «{$ruc}». Revisa COMPANY_RUC."
+                "El RUC del emisor debe tener 11 dígitos; se recibió «{$ruc}». Revisa el RUC en Configuración (o COMPANY_RUC)."
             );
         }
 
@@ -150,8 +150,12 @@ class NombreArchivoSunat
         return self::NOMBRES[$clave];
     }
 
+    /**
+     * El RUC del nombre es el mismo que va dentro del XML y en el PDF: el de
+     * los datos fiscales (Configuración, o COMPANY_RUC si no se guardó).
+     */
     private function ruc(): string
     {
-        return (string) config('company.ruc', '');
+        return app(DatosFiscales::class)->ruc();
     }
 }

@@ -6,8 +6,6 @@ namespace App;
 
 use DateTime;
 use Greenter\Model\Client\Client;
-use Greenter\Model\Company\Address;
-use Greenter\Model\Company\Company;
 use Greenter\Model\Sale\Invoice;
 use Greenter\Model\Sale\Legend;
 use Greenter\Model\Sale\SaleDetail;
@@ -78,7 +76,7 @@ final class FabricaComprobante
             ->setCorrelativo((string) (int) ($payload['numero'] ?? throw new InvalidArgumentException('Falta numero.')))
             ->setFechaEmision($this->fecha($payload))
             ->setTipoMoneda($moneda)
-            ->setCompany($this->empresa())
+            ->setCompany(Emisor::resolver($this->config, $payload))
             ->setClient($this->cliente($payload, $tipoDoc))
             ->setMtoOperGravadas($gravadas)
             ->setMtoOperExoneradas($exoneradas)
@@ -172,24 +170,6 @@ final class FabricaComprobante
             ->setTipAfeIgv($afect)
             ->setTotalImpuestos($igv)
             ->setMtoPrecioUnitario($precioUnitario);
-    }
-
-    private function empresa(): Company
-    {
-        $direccion = (new Address())
-            ->setUbigueo($this->config->get('COMPANY_UBIGEO', '150101'))
-            ->setDepartamento($this->config->get('COMPANY_DEPARTAMENTO', 'LIMA'))
-            ->setProvincia($this->config->get('COMPANY_PROVINCIA', 'LIMA'))
-            ->setDistrito($this->config->get('COMPANY_DISTRITO', 'LIMA'))
-            ->setUrbanizacion($this->config->get('COMPANY_URBANIZACION', '-'))
-            ->setDireccion($this->config->obligatorio('COMPANY_DIRECCION'))
-            ->setCodLocal($this->config->get('COMPANY_COD_LOCAL', '0000'));
-
-        return (new Company())
-            ->setRuc($this->config->obligatorio('COMPANY_RUC'))
-            ->setRazonSocial($this->config->obligatorio('COMPANY_RAZON_SOCIAL'))
-            ->setNombreComercial($this->config->get('COMPANY_NOMBRE_COMERCIAL', $this->config->obligatorio('COMPANY_RAZON_SOCIAL')))
-            ->setAddress($direccion);
     }
 
     /** @param array<string,mixed> $payload */
