@@ -1,0 +1,40 @@
+[package]
+name = "boticas-san-juan-pos"
+version = "1.0.0"
+description = "Punto de venta de escritorio de Boticas San Juan"
+authors = ["Boticas San Juan"]
+edition = "2021"
+publish = false
+
+# La lógica vive en una biblioteca y `main.rs` solo la arranca: así
+# `cargo test` ejercita el armado de tickets sin levantar ninguna ventana.
+[lib]
+name = "boticas_pos_lib"
+crate-type = ["rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+# Solo Windows tiene spooler con modo RAW: en el resto de sistemas el módulo
+# de impresión compila un sustituto que devuelve error, y esta dependencia ni
+# siquiera se descarga.
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.59", features = [
+  "Win32_Foundation",
+  "Win32_Graphics_Gdi",
+  "Win32_Graphics_Printing",
+] }
+
+[profile.release]
+# Un POS se instala una vez y se usa todo el día: se prefiere un binario más
+# pequeño y rápido aunque compilarlo tarde algo más.
+codegen-units = 1
+lto = true
+opt-level = "s"
+panic = "abort"
+strip = true
