@@ -105,6 +105,8 @@ return [
         /* simulado | beta | produccion | api (historico). `base_url` es la del
            microservicio OSE-Greenter, nunca la de SUNAT. Ver SunatClient. */
         'mode' => env('SUNAT_MODE', 'simulado'),
+        /* Solo en modo simulado: porcentaje de comprobantes que se rechazan al azar. */
+        'tasa_rechazo_simulado' => (int) env('SUNAT_TASA_RECHAZO_SIMULADO', 12),
         'base_url' => env('SUNAT_BASE_URL'),
         'token' => env('SUNAT_TOKEN'),
         /* 30 s: el firmante vive en el plan gratuito de Render y se duerme.

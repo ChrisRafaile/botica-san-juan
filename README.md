@@ -17,8 +17,8 @@ con control de lotes, trazabilidad de vencimientos y facturación electrónica S
 ![TypeScript](https://img.shields.io/badge/TypeScript-5.9-3178C6?style=flat-square&logo=typescript&logoColor=white)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-4169E1?style=flat-square&logo=postgresql&logoColor=white)
 ![Tauri](https://img.shields.io/badge/Tauri-2-24C8DB?style=flat-square&logo=tauri&logoColor=white)
-![Tests](https://img.shields.io/badge/tests-1039%20passing-22C55E?style=flat-square)
-![Versión](https://img.shields.io/badge/versión-1.0.0-0F766E?style=flat-square)
+![Tests](https://img.shields.io/badge/tests-1041%20passing-22C55E?style=flat-square)
+![Versión](https://img.shields.io/badge/versión-1.0.1-0F766E?style=flat-square)
 
 </div>
 
@@ -57,7 +57,7 @@ de artículos.
 
 Arquitectura en capas con API REST sin estado. El desacople entre Frontend y
 Backend permite que la misma API atienda al navegador, a la aplicación de
-escritorio (Tauri 2, v1.0.0) y al portal público del cliente. La firma y el
+escritorio (Tauri 2, v1.0.1) y al portal público del cliente. La firma y el
 envío a la SUNAT viven en un microservicio propio que custodia el certificado.
 
 ```
@@ -134,7 +134,7 @@ pnpm tauri build --bundles nsis
 ```
 
 El sistema queda disponible en `http://localhost:5173` y la API en `http://localhost:8083/api`.
-El instalador queda en `src-tauri/target/release/bundle/nsis/Boticas San Juan POS_1.0.0_x64-setup.exe`.
+El instalador queda en `src-tauri/target/release/bundle/nsis/Boticas San Juan POS_1.0.1_x64-setup.exe`.
 
 <br />
 
@@ -143,7 +143,7 @@ El instalador queda en `src-tauri/target/release/bundle/nsis/Boticas San Juan PO
 | Suite | Comando | Resultado al 6/12/2026 |
 |---|---|---|
 | Backend (PHPUnit, PostgreSQL) | `cd botica-san-juan-backend && php artisan test` | 672 pruebas |
-| Frontend (Vitest) | `cd botica-san-juan-frontend && pnpm vitest run` | 318 pruebas en 53 archivos |
+| Frontend (Vitest) | `cd botica-san-juan-frontend && pnpm vitest run` | 320 pruebas en 54 archivos |
 | Tipos | `pnpm vue-tsc --build --force` | Sin errores |
 | App de escritorio (Rust) | `cd src-tauri && cargo test` | 12 pruebas |
 | `servicio-sunat` | `cd servicio-sunat && vendor/bin/phpunit` | 37 pruebas |
@@ -198,13 +198,13 @@ Los mensajes de commit siguen la convención
 
 | Componente | Estado |
 |---|:---:|
-| v1.0.0 desplegada: Vercel (front), Render (API y `servicio-sunat`) y Neon (PostgreSQL 16) | Operativa |
+| v1.0.1 desplegada: Vercel (front), Render (API y `servicio-sunat`) y Neon (PostgreSQL 16) | Operativa |
 | Catálogo real de SYSVGES: 1 221 productos, 121 proveedores, 76 309 unidades en 1 134 lotes activos | Operativa en Neon |
 | API REST con 38 controladores, 134 rutas y 68 migraciones | Operativa |
 | Seguridad: roles, doble factor, auditoría y cambio de contraseña desde Mi Perfil | Operativa |
 | Panel administrativo con 16 vistas | Operativa |
 | Punto de venta con lotes FEFO, lector de códigos y cámara | Operativa |
-| App de escritorio Tauri 2 (v1.0.0) con impresión ESC/POS 80/58 mm y respaldo HTML | Operativa; instalador NSIS |
+| App de escritorio Tauri 2 (v1.0.1) con impresión ESC/POS 80/58 mm y respaldo HTML | Operativa; instalador NSIS |
 | Integración con la SUNAT | Beta: boletas firmadas y aceptadas por la SUNAT beta (CDR código 0). Producción pendiente del certificado digital real |
 | Corte final con SYSVGES | Pendiente: `legado:comparar-sysvfarm` listo; falta una lectura en vivo de la PC de la botica |
 

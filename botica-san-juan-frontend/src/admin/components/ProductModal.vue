@@ -524,7 +524,19 @@
 
                       <!-- Botones de carga de imagen -->
                       <div class="flex gap-2">
-                        <div class="flex-1 border-2 border-dashed border-borde-base rounded-lg p-4 text-center hover:border-botica-400 transition-colors">
+                        <!-- Zona de arrastrar y soltar: en la app de escritorio
+                             funciona porque tauri.conf.json apaga dragDropEnabled. -->
+                        <div
+                          data-prueba="zona-imagen"
+                          class="flex-1 border-2 border-dashed rounded-lg p-4 text-center hover:border-botica-400 transition-colors"
+                          :class="arrastrandoImagen > 0 && !props.readonly
+                            ? 'border-botica-500 bg-botica-50 dark:bg-botica-500/10'
+                            : 'border-borde-base'"
+                          @dragenter.prevent="arrastrandoImagen++"
+                          @dragleave.prevent="arrastrandoImagen = Math.max(0, arrastrandoImagen - 1)"
+                          @dragover.prevent
+                          @drop.prevent="alSoltarImagen"
+                        >
                           <input
                             ref="fileInput"
                             type="file"
@@ -539,7 +551,7 @@
                           >
                             <Upload class="w-6 h-6 text-texto-terciario mx-auto mb-2" />
                             <p class="text-xs text-texto-secundario">
-                              Subir archivo
+                              Arrastra una imagen o haz clic para elegirla
                             </p>
                           </div>
                         </div>
@@ -917,25 +929,23 @@ const TIPOS_IMAGEN_PERMITIDOS = new Set(['image/jpeg', 'image/png', 'image/webp'
 const EXTENSIONES_PERMITIDAS = /\.(jpe?g|png|webp)$/i
 const MAX_TAMANO_IMAGEN_BYTES = 2 * 1024 * 1024
 
-const handleFileChange = (event: Event) => {
-  const target = event.target as HTMLInputElement
-  const file = target.files?.[0]
+const arrastrandoImagen = ref(0)
 
-  if (!file) return
+/** Valida y deja lista la imagen, venga del selector o de soltarla. */
+function aceptarArchivo(file: File | undefined | null): boolean {
+  if (!file || props.readonly) return false
 
   const tipoValido =
     TIPOS_IMAGEN_PERMITIDOS.has(file.type) ||
     (!file.type && EXTENSIONES_PERMITIDAS.test(file.name))
   if (!tipoValido) {
     errors.value.imagen = 'Formato no compatible. Usa JPG, PNG o WebP.'
-    target.value = ''
-    return
+    return false
   }
 
   if (file.size > MAX_TAMANO_IMAGEN_BYTES) {
     errors.value.imagen = 'La imagen no puede superar los 2 MB.'
-    target.value = ''
-    return
+    return false
   }
 
   delete errors.value.imagen
@@ -948,6 +958,17 @@ const handleFileChange = (event: Event) => {
     currentImage.value = (e.target?.result as string) || ''
   }
   reader.readAsDataURL(file)
+  return true
+}
+
+const handleFileChange = (event: Event) => {
+  const target = event.target as HTMLInputElement
+  if (!aceptarArchivo(target.files?.[0])) target.value = ''
+}
+
+const alSoltarImagen = (event: DragEvent) => {
+  arrastrandoImagen.value = 0
+  aceptarArchivo(event.dataTransfer?.files?.[0])
 }
 
 const removeImage = () => {

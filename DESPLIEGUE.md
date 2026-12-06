@@ -1,7 +1,7 @@
-# Despliegue a producción · v1.0.0
+# Despliegue a producción · v1.0.1
 
 Arquitectura del entorno desplegado, procedimiento y decisiones. Actualizado
-al 6 de diciembre de 2026 (commit en `main`, etiqueta `v1.0.0`). Fue también
+al 6 de diciembre de 2026 (commit en `main`, etiqueta `v1.0.1`). Fue también
 la evidencia del punto 20 de la guía del APF2.
 
 ---
@@ -30,7 +30,7 @@ la API quiere estar cerca de la base de datos y no replicarse.
 | API | **Desplegada** | `GET /api/salud` → `{"ok":true,"base":true}` en botica-san-juan-api.onrender.com; despliegue automático desde `main` |
 | Firma SUNAT | **Desplegada · beta** | `GET https://botica-san-juan-sunat.onrender.com/salud` → `{"ok":true,"ambiente":"beta"}`; B001-12 a B001-15 aceptadas con CDR código 0 |
 | Front-End | **Desplegado** | botica-san-juan.vercel.app responde 200 sin exigir autenticación |
-| App de escritorio | **v1.0.0** | `Boticas San Juan POS_1.0.0_x64-setup.exe` (NSIS), instalada en la laptop de desarrollo; aún no en la PC de la botica |
+| App de escritorio | **v1.0.1** | `Boticas San Juan POS_1.0.1_x64-setup.exe` (NSIS), instalada en la laptop de desarrollo; aún no en la PC de la botica |
 | Control de acceso | **Verificado** | `/api/productos` → 200; `/api/tablero`, `/api/pedidos` y `/api/caja/{id}/cierre` → 401 sin token |
 
 ### Cuatro fallos que solo aparecieron al desplegar
@@ -144,7 +144,7 @@ El envío a SUNAT corre en un servicio separado (`servicio-sunat/`) que aísla e
 
 1. En `botica-san-juan-frontend`: `pnpm tauri build --bundles nsis` (pnpm
    12.4.2, Rust estable).
-2. Instalador: `src-tauri/target/release/bundle/nsis/Boticas San Juan POS_1.0.0_x64-setup.exe`.
+2. Instalador: `src-tauri/target/release/bundle/nsis/Boticas San Juan POS_1.0.1_x64-setup.exe`.
    Se instala sin preguntas con `/S`, en `%LOCALAPPDATA%\Boticas San Juan POS`.
 3. En **Configuración** del panel, elegir la cola térmica (`F_ELECT METRITO`
    por defecto) y el ancho (80 o 58 mm). En la PC de la botica, las colas

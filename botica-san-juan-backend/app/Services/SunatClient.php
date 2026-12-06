@@ -150,7 +150,10 @@ class SunatClient
         if (in_array($forcedStatus, ['aceptada', 'rechazada'], true)) {
             $accepted = $forcedStatus === 'aceptada';
         } else {
-            $accepted = random_int(1, 100) <= 88;
+            /* En demostraciones conviene ver algún rechazo (12 % por omisión);
+               las pruebas lo ponen en 0 para no depender del azar. */
+            $tasaRechazo = max(0, min(100, (int) config('services.sunat.tasa_rechazo_simulado', 12)));
+            $accepted = random_int(1, 100) > $tasaRechazo;
         }
 
         $series = (string) ($documentPayload['serie'] ?? 'B001');
