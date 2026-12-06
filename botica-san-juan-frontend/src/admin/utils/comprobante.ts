@@ -9,6 +9,7 @@ import type { TipoComprobante } from '@/offline/tipos'
 import {
   esEscritorio,
   imprimirTicketTermico,
+  type ViaImpresion,
   type LineaTicket,
   type TicketTermico,
 } from '@/services/impresionNativa'
@@ -610,14 +611,18 @@ export function ticketTermicoNativo(
  */
 export async function imprimirComprobanteTermico(
   datos: DatosTicketTermico,
-  opciones?: { ancho?: AnchoTicketTermico; impresora?: string | null },
-): Promise<'nativo' | 'navegador'> {
+  // eslint-disable-next-line no-unused-vars
+  opciones?: { ancho?: AnchoTicketTermico; impresora?: string | null; alUsarRespaldo?: (motivo: string) => void },
+): Promise<ViaImpresion> {
   const ancho = resolverAncho(opciones?.ancho ?? datos.ancho_ticket)
   const impresora = opciones?.impresora?.trim() || datos.impresora_termica?.trim() || null
   const ticket = ticketTermicoNativo(datos, { ancho })
 
-  // El HTML (con el QR rasterizado) solo sirve en el navegador.
-  const html = esEscritorio() ? undefined : await renderizarTicketTermico(datos, { ancho })
+  // En escritorio el HTML (con el QR rasterizado) solo se arma si la
+  // ticketera falla y hace falta el respaldo.
+  const html = esEscritorio()
+    ? () => renderizarTicketTermico(datos, { ancho })
+    : await renderizarTicketTermico(datos, { ancho })
 
-  return imprimirTicketTermico(ticket, { impresora, html })
+  return imprimirTicketTermico(ticket, { impresora, html, alUsarRespaldo: opciones?.alUsarRespaldo })
 }

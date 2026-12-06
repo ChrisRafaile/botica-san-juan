@@ -48,8 +48,35 @@ export interface ImpresorasDisponibles {
 export interface OpcionesImpresion {
   /** Cola de Windows. Sin ella se usa la predeterminada del equipo. */
   impresora?: string | null
-  /** Solo web: HTML del ticket para imprimirlo sin el resto de la pantalla. */
-  html?: string
+  /**
+   * HTML del ticket para imprimirlo sin el resto de la pantalla. En el
+   * navegador es el camino normal; en escritorio, el respaldo cuando la
+   * ticketera falla. Puede ser una función para no armarlo (QR incluido) si
+   * no hace falta.
+   */
+  html?: string | (() => string | Promise<string>)
+  /**
+   * En escritorio, si la ticketera falla y hay `html`, se abre la vista de
+   * impresión y se llama con el mensaje exacto del error para avisarlo.
+   */
+  // eslint-disable-next-line no-unused-vars
+  alUsarRespaldo?: (motivo: string) => void
+}
+
+/** `nativo`: ticketera. `navegador`: diálogo web. `respaldo`: falló la ticketera y se abrió el diálogo. */
+export type ViaImpresion = 'nativo' | 'navegador' | 'respaldo'
+
+/**
+ * Texto legible de un error de impresión. `invoke` de Tauri rechaza con el
+ * texto que devolvió Rust, no con un `Error`, así que `error.message` no sirve.
+ */
+export function mensajeDeError(error: unknown): string {
+  if (typeof error === 'string') return error
+  if (error instanceof Error) return error.message
+  const respuesta = (error as { response?: { data?: { message?: unknown } } } | null)?.response?.data?.message
+  if (typeof respuesta === 'string') return respuesta
+  const mensaje = (error as { message?: unknown } | null)?.message
+  return typeof mensaje === 'string' ? mensaje : ''
 }
 
 /**
@@ -83,30 +110,41 @@ export async function listarImpresoras(): Promise<ImpresorasDisponibles> {
 /**
  * Imprime el ticket por el mejor camino disponible y dice cuál usó.
  *
- * En escritorio los errores se propagan tal cual (vienen redactados en
- * castellano desde Rust: «No se encontró la impresora…»): quien llama decide
- * si avisa al cajero o reintenta. NO se cae en silencio a `window.print()`,
- * porque un ticket que no sale por la ticketera tiene que notarse.
+ * En escritorio, si la ticketera falla (por ejemplo, la cola configurada no
+ * está instalada en este equipo) y hay `html`, se abre la vista de impresión
+ * para previsualizarlo o guardarlo en PDF, y `alUsarRespaldo` recibe el
+ * mensaje exacto de Rust. Nunca en silencio: un ticket que no sale por la
+ * ticketera tiene que notarse. Sin `html`, el error se propaga tal cual.
  */
 export async function imprimirTicketTermico(
   ticket: TicketTermico,
   opciones: OpcionesImpresion = {},
-): Promise<'nativo' | 'navegador'> {
+): Promise<ViaImpresion> {
   if (esEscritorio()) {
-    await invocar<void>('imprimir_ticket_termico', {
-      impresora: opciones.impresora ?? null,
-      ticket,
-    })
-    return 'nativo'
+    try {
+      await invocar<void>('imprimir_ticket_termico', {
+        impresora: opciones.impresora ?? null,
+        ticket,
+      })
+      return 'nativo'
+    } catch (error) {
+      if (!opciones.html) throw error
+      opciones.alUsarRespaldo?.(mensajeDeError(error) || 'La ticketera no respondió.')
+      const html = typeof opciones.html === 'function' ? await opciones.html() : opciones.html
+      await imprimirHtmlAislado(html)
+      return 'respaldo'
+    }
   }
 
   if (opciones.html) {
-    await imprimirHtmlAislado(opciones.html)
+    // Un HTML ya armado se imprime sin esperar: el iframe entra en el mismo turno.
+    await imprimirHtmlAislado(typeof opciones.html === 'function' ? await opciones.html() : opciones.html)
   } else {
     window.print()
   }
   return 'navegador'
 }
+
 
 /**
  * Imprime un HTML suelto en un iframe oculto.

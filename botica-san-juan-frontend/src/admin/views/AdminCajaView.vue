@@ -18,6 +18,7 @@ import BoticaButton from '../components/ui/BoticaButton.vue'
 import BoticaEstadoVacio from '../components/ui/BoticaEstadoVacio.vue'
 import BoticaStat from '../components/ui/BoticaStat.vue'
 import { imprimirCierreTermico, type DatosCierreCaja } from '../utils/ticketCierre'
+import { mensajeDeError } from '@/services/impresionNativa'
 
 interface MovimientoCaja {
   id: number
@@ -238,11 +239,13 @@ async function imprimirCierre(sesionId: number) {
   imprimiendoCierre.value = sesionId
   try {
     const { data } = await api.get<DatosCierreCaja>(`/caja/${sesionId}/cierre`)
-    const via = await imprimirCierreTermico(data)
+    const via = await imprimirCierreTermico(data, {
+      alUsarRespaldo: (motivo) =>
+        notifyError('No se imprimió en la ticketera', `${motivo} Se abrió la vista de impresión para previsualizarlo o guardarlo en PDF.`),
+    })
     if (via === 'nativo') notifySuccess('Cierre enviado a la ticketera.')
   } catch (err: unknown) {
-    const msg = (err as { response?: { data?: { message?: string } }; message?: string })
-    notifyError(msg?.response?.data?.message ?? msg?.message ?? 'No se pudo imprimir el cierre.')
+    notifyError('No se pudo imprimir el cierre', mensajeDeError(err) || 'Revisa la conexión y vuelve a intentarlo.')
   } finally {
     imprimiendoCierre.value = null
   }

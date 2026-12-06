@@ -80,7 +80,10 @@ describe('ticket térmico de cierre de caja', () => {
 
   it('imprime por la cola configurada en escritorio y con HTML en el navegador', async () => {
     await imprimirCierreTermico(cierre)
-    expect(imprimirTicketTermico).toHaveBeenLastCalledWith(expect.objectContaining({ qr: null }), { impresora: 'F_ELECT METRITO', html: undefined })
+    expect(imprimirTicketTermico).toHaveBeenLastCalledWith(
+      expect.objectContaining({ qr: null }),
+      expect.objectContaining({ impresora: 'F_ELECT METRITO', html: expect.stringContaining('CIERRE DE CAJA') }),
+    )
 
     esEscritorio.mockReturnValue(false)
     await imprimirCierreTermico(cierre)

@@ -53,10 +53,44 @@ pub async fn imprimir_ticket_termico(impresora: Option<String>, ticket: TicketTe
                     .to_string()
             })?,
         };
+        // Antes de abrir la cola: si no existe en este equipo, OpenPrinter
+        // solo devuelve un código de Windows que el cajero no entiende.
+        let destino = verificar_instalada(&destino, &listar()?.nombres)?;
         enviar_raw(&destino, NOMBRE_DOCUMENTO, &bytes)
     })
     .await
     .map_err(|e| format!("No se pudo completar la impresión: {e}"))?
+}
+
+/// Devuelve la cola tal como la nombra Windows, o el error que ve el cajero.
+/// Windows no distingue mayúsculas en los nombres de impresora.
+pub fn verificar_instalada(destino: &str, instaladas: &[String]) -> Result<String, String> {
+    instaladas
+        .iter()
+        .find(|n| n.eq_ignore_ascii_case(destino) || n.to_lowercase() == destino.to_lowercase())
+        .cloned()
+        .ok_or_else(|| {
+            format!(
+                "Impresora '{destino}' no encontrada en este equipo. Instálala en Windows o elige                  otra en Configuración."
+            )
+        })
+}
+
+#[cfg(test)]
+mod pruebas {
+    use super::verificar_instalada;
+
+    #[test]
+    fn la_cola_instalada_se_acepta_sin_importar_mayusculas() {
+        let instaladas = vec!["F_ELECT METRITO".to_string(), "TICKET METRITO".to_string()];
+        assert_eq!(verificar_instalada("f_elect metrito", &instaladas).unwrap(), "F_ELECT METRITO");
+    }
+
+    #[test]
+    fn una_cola_que_no_existe_da_el_mensaje_exacto() {
+        let error = verificar_instalada("F_ELECT METRITO", &["Microsoft Print to PDF".to_string()]).unwrap_err();
+        assert!(error.starts_with("Impresora 'F_ELECT METRITO' no encontrada en este equipo."));
+    }
 }
 
 // ----------------------------------------------------- según el sistema

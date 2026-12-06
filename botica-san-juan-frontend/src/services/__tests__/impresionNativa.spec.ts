@@ -19,6 +19,7 @@ import {
   esEscritorio,
   imprimirTicketTermico,
   listarImpresoras,
+  mensajeDeError,
   type TicketTermico,
 } from '@/services/impresionNativa'
 
@@ -139,5 +140,46 @@ describe('en la app de escritorio', () => {
 
     await expect(imprimirTicketTermico(ticket)).rejects.toBe('No hay una impresora predeterminada en este equipo.')
     expect(imprimir).not.toHaveBeenCalled()
+  })
+  it('si la cola no está en este equipo avisa el error exacto y abre la vista de impresión', async () => {
+    const motivo = "Impresora 'F_ELECT METRITO' no encontrada en este equipo. Instálala en Windows o elige otra en Configuración."
+    invoke.mockRejectedValue(motivo)
+    const avisos: string[] = []
+    const armarHtml = vi.fn(async () => '<p>Ticket de respaldo</p>')
+
+    const imprimirMarco = vi.fn()
+    vi.spyOn(HTMLIFrameElement.prototype, 'contentWindow', 'get')
+      .mockReturnValue({ focus: vi.fn(), print: imprimirMarco } as unknown as Window)
+
+    const promesa = imprimirTicketTermico(ticket, {
+      impresora: 'F_ELECT METRITO',
+      html: armarHtml,
+      alUsarRespaldo: (m) => avisos.push(m),
+    })
+    await vi.waitFor(() => expect(document.querySelector('iframe')).not.toBeNull())
+
+    const marco = document.querySelector('iframe')!
+    expect(marco.srcdoc).toBe('<p>Ticket de respaldo</p>')
+    marco.dispatchEvent(new Event('load'))
+
+    await expect(promesa).resolves.toBe('respaldo')
+    expect(avisos).toEqual([motivo])
+    expect(imprimirMarco).toHaveBeenCalledOnce()
+  })
+
+  it('si la ticketera responde no arma el HTML de respaldo', async () => {
+    invoke.mockResolvedValue(undefined)
+    const armarHtml = vi.fn(async () => '<p>no</p>')
+    await expect(imprimirTicketTermico(ticket, { html: armarHtml })).resolves.toBe('nativo')
+    expect(armarHtml).not.toHaveBeenCalled()
+  })
+})
+
+describe('mensajeDeError', () => {
+  it('lee el texto que rechaza invoke, un Error y una respuesta de la API', () => {
+    expect(mensajeDeError("Impresora 'X' no encontrada en este equipo.")).toBe("Impresora 'X' no encontrada en este equipo.")
+    expect(mensajeDeError(new Error('falló'))).toBe('falló')
+    expect(mensajeDeError({ response: { data: { message: 'Sesión no encontrada' } } })).toBe('Sesión no encontrada')
+    expect(mensajeDeError(null)).toBe('')
   })
 })

@@ -127,6 +127,6 @@ describe('AdminCajaView (P2)', () => {
     await wrapper.find('[data-prueba="imprimir-cierre-1"]').trigger('click')
     await flushPromises()
     expect(api.get).toHaveBeenCalledWith('/caja/1/cierre')
-    expect(imprimirCierreTermico).toHaveBeenCalledWith({ sesion: { id: 1 } })
+    expect(imprimirCierreTermico).toHaveBeenCalledWith({ sesion: { id: 1 } }, expect.objectContaining({ alUsarRespaldo: expect.any(Function) }))
   })
 })

@@ -44,6 +44,7 @@ import QrComprobante from '../components/QrComprobante.vue'
 import EscanerCamara from '../components/EscanerCamara.vue'
 import { useLectorCodigoBarras } from '../composables/useLectorCodigoBarras'
 import { imprimirTicketDeComprobante } from '../services/ticketComprobante'
+import { mensajeDeError } from '@/services/impresionNativa'
 import { esEscritorio } from '@/services/impresionNativa'
 import { cobrosConQr, obtenerMediosQr, type MediosQr } from '../services/mediosPagoQr'
 import { urlDeMedia } from '@/utils/media'
@@ -512,9 +513,12 @@ async function imprimirTicketComprobante(comprobanteId: number): Promise<void> {
   if (imprimiendoTicket.value) return
   imprimiendoTicket.value = true
   try {
-    await imprimirTicketDeComprobante(comprobanteId)
+    await imprimirTicketDeComprobante(comprobanteId, {
+      alUsarRespaldo: (motivo) =>
+        notifyError('No se imprimió en la ticketera', `${motivo} Se abrió la vista de impresión para previsualizarlo o guardarlo en PDF.`),
+    })
   } catch (error: unknown) {
-    const mensaje = typeof error === 'string' ? error : error instanceof Error ? error.message : ''
+    const mensaje = mensajeDeError(error)
     notifyError('No se imprimió el ticket', mensaje || 'Revisa la ticketera y vuelve a intentarlo.')
   } finally {
     imprimiendoTicket.value = false

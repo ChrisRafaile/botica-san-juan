@@ -16,8 +16,8 @@ import {
   type AnchoTicketTermico,
 } from './comprobante'
 import {
-  esEscritorio,
   imprimirTicketTermico,
+  type ViaImpresion,
   type LineaTicket,
   type TicketTermico,
 } from '@/services/impresionNativa'
@@ -269,10 +269,14 @@ export function htmlTicketCierre(datos: DatosCierreCaja, opciones?: { ancho?: An
 /** Imprime el cierre por la cola configurada (Tauri) o con el diálogo del navegador. */
 export async function imprimirCierreTermico(
   datos: DatosCierreCaja,
-  opciones?: { ancho?: AnchoTicketTermico; impresora?: string | null },
-): Promise<'nativo' | 'navegador'> {
+  // eslint-disable-next-line no-unused-vars
+  opciones?: { ancho?: AnchoTicketTermico; impresora?: string | null; alUsarRespaldo?: (motivo: string) => void },
+): Promise<ViaImpresion> {
   const ancho = resolverAncho(opciones?.ancho ?? datos.ancho_ticket)
   const impresora = opciones?.impresora?.trim() || datos.impresora_termica?.trim() || null
-  const html = esEscritorio() ? undefined : htmlTicketCierre(datos, { ancho })
-  return imprimirTicketTermico(ticketCierreNativo(datos, { ancho }), { impresora, html })
+  // También en escritorio: es el respaldo si la ticketera no está en este equipo.
+  const html = htmlTicketCierre(datos, { ancho })
+  return imprimirTicketTermico(ticketCierreNativo(datos, { ancho }), {
+    impresora, html, alUsarRespaldo: opciones?.alUsarRespaldo,
+  })
 }

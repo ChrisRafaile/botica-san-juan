@@ -99,12 +99,15 @@ describe('imprimirComprobanteTermico', () => {
     imprimirTicketTermico.mockClear()
   })
 
-  it('en escritorio manda el ESC/POS a la cola configurada sin componer HTML', async () => {
+  it('en escritorio manda el ESC/POS a la cola configurada y deja el HTML solo como respaldo', async () => {
     esEscritorio.mockReturnValue(true)
     await expect(imprimirComprobanteTermico(datos)).resolves.toBe('nativo')
-    const [ticket, opciones] = imprimirTicketTermico.mock.calls[0] as unknown as [{ columnas: number }, { impresora: string; html?: string }]
+    const [ticket, opciones] = imprimirTicketTermico.mock.calls[0] as unknown as [{ columnas: number }, { impresora: string; html: () => Promise<string> }]
     expect(ticket.columnas).toBe(48)
-    expect(opciones).toEqual({ impresora: 'TICKET METRITO', html: undefined })
+    expect(opciones.impresora).toBe('TICKET METRITO')
+    // No se arma hasta que haga falta; si se pide, es el ticket con su QR.
+    expect(typeof opciones.html).toBe('function')
+    expect(await opciones.html()).toContain('B001-00000007')
   })
 
   it('la impresora explícita manda; sin ninguna se deja a la predeterminada', async () => {

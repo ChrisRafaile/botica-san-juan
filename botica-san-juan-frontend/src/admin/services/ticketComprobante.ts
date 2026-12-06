@@ -7,6 +7,7 @@
  * ESC/POS nativo (escritorio) o por el diálogo del navegador.
  */
 import api from '@/services/api'
+import type { ViaImpresion } from '@/services/impresionNativa'
 import { imprimirComprobanteTermico, type DatosTicketTermico } from '../utils/comprobante'
 
 export async function obtenerDatosTicket(comprobanteId: number): Promise<DatosTicketTermico> {
@@ -14,6 +15,10 @@ export async function obtenerDatosTicket(comprobanteId: number): Promise<DatosTi
   return data
 }
 
-export async function imprimirTicketDeComprobante(comprobanteId: number): Promise<'nativo' | 'navegador'> {
-  return imprimirComprobanteTermico(await obtenerDatosTicket(comprobanteId))
+export async function imprimirTicketDeComprobante(
+  comprobanteId: number,
+  // eslint-disable-next-line no-unused-vars
+  opciones?: { alUsarRespaldo?: (motivo: string) => void },
+): Promise<ViaImpresion> {
+  return imprimirComprobanteTermico(await obtenerDatosTicket(comprobanteId), opciones)
 }
