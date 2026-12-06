@@ -10,7 +10,7 @@
  *
  * DE DÓNDE SALEN TIEMPOS Y TARIFAS
  *
- * Por distancia desde el local (Av. Sta. Rosa de Lima 103), en tramos: la
+ * Por distancia desde el local (Av. Santa Rosa 103), en tramos: la
  * tarifa base de SJL que ya publicaba la página (S/ 5.00, 20-35 min) queda
  * para el tramo medio, y sube o baja con la distancia. El cobro real lo
  * confirma la botica al tomar el pedido; si cambian, se cambian aquí y la

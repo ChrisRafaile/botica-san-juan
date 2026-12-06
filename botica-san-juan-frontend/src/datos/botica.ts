@@ -51,13 +51,13 @@ export const WHATSAPP: string | null =
 export const CORREO = 'Boticassanjuan16@gmail.com'
 
 export const DIRECCION = {
-  calle: 'Av. Sta. Rosa de Lima 103',
+  calle: 'Av. Santa Rosa 103',
   distrito: 'San Juan de Lurigancho',
   codigoPostal: '15423',
   ciudad: 'Lima',
   pais: 'Perú',
   /** Una línea, para enlaces y mensajes. */
-  completa: 'Av. Sta. Rosa de Lima 103, San Juan de Lurigancho 15423, Lima, Perú',
+  completa: 'Av. Santa Rosa 103, San Juan de Lurigancho, Lima',
 }
 
 /**
@@ -145,7 +145,7 @@ export function enlaceWhatsApp(mensaje?: string): string | null {
 
 /** Mapa de la sede. Se usa en Contacto; se declara aquí para no repetirlo. */
 export const MAPA_EMBED =
-  'https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3903.1093089078936!2d-76.99819362405982!3d-11.966933240421248!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x9105c5919fa13ef3%3A0xba67ea4c5d045e15!2sAv.%20Sta.%20Rosa%20de%20Lima%20103%2C%20San%20Juan%20de%20Lurigancho%2015423!5e0!3m2!1ses-419!2spe!4v1760860710905!5m2!1ses-419!2spe'
+  'https://maps.google.com/maps?q=-11.9685445,-76.99436&z=18&output=embed'
 
 export const MAPA_COMO_LLEGAR =
-  'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(DIRECCION.completa)
+  'https://www.google.com/maps/dir/?api=1&destination=-11.9685445,-76.99436'

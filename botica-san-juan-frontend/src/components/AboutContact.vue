@@ -28,9 +28,9 @@
                   Tienda Física
                 </h3>
                 <p class="text-texto-secundario mb-4">
-                  Av. Sta. Rosa de Lima 103<br />
-                  San Juan de Lurigancho 15423<br />
-                  Lima, Perú
+                  {{ DIRECCION.calle }}<br />
+                  {{ DIRECCION.distrito }}<br />
+                  {{ DIRECCION.ciudad }}, {{ DIRECCION.pais }}
                 </p>
                 <div class="flex flex-col sm:flex-row gap-4">
                   <button class="bg-clinico-700 text-white px-6 py-3 rounded-xl font-semibold hover:bg-clinico-700 transition-colors">
@@ -151,7 +151,8 @@
             <div class="relative bg-superficie-interactiva rounded-2xl h-96 mb-6 overflow-hidden">
               <!-- Google Maps Embed -->
               <iframe
-                src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3903.1093089078936!2d-76.99819362405982!3d-11.966933240421248!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x9105c5919fa13ef3%3A0xba67ea4c5d045e15!2sAv.%20Sta.%20Rosa%20de%20Lima%20103%2C%20San%20Juan%20de%20Lurigancho%2015423!5e0!3m2!1ses-419!2spe!4v1760860710905!5m2!1ses-419!2spe"
+                :src="MAPA_EMBED"
+                title="Ubicación de Botica San Juan en el mapa"
                 width="100%"
                 height="100%"
                 style="border:0;"
@@ -170,7 +171,7 @@
                     Dirección
                   </div>
                   <div>
-                    Av. Sta. Rosa de Lima 103, San Juan de Lurigancho, Lima
+                    {{ DIRECCION.completa }}
                   </div>
                 </div>
               </div>
@@ -211,6 +212,7 @@ import { onMounted } from 'vue'
 import { gsap } from 'gsap'
 import { MapPin, Phone, Mail, Clock, AlertTriangle, Navigation, Car, Bus } from 'lucide-vue-next'
 import { prefiereMenosMovimiento } from '@/utils/motion'
+import { DIRECCION, MAPA_EMBED } from '@/datos/botica'
 
 onMounted(() => {
   /* Si la persona pidió reducir el movimiento, no se anima: el contenido ya

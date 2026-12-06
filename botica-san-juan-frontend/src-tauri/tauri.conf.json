@@ -35,7 +35,7 @@
         "connect-src": "'self' ipc: http://ipc.localhost data: blob: https://botica-san-juan-api.onrender.com",
         "media-src": "'self' blob: data:",
         "worker-src": "'self' blob:",
-        "frame-src": "'self' blob:",
+        "frame-src": "'self' blob: https://www.google.com https://maps.google.com",
         "object-src": "'none'",
         "base-uri": "'self'",
         "form-action": "'self'"
@@ -49,7 +49,7 @@
         "connect-src": "'self' ipc: http://ipc.localhost data: blob: http://localhost:5173 ws://localhost:5173 https://botica-san-juan-api.onrender.com",
         "media-src": "'self' blob: data:",
         "worker-src": "'self' blob:",
-        "frame-src": "'self' blob:",
+        "frame-src": "'self' blob: https://www.google.com https://maps.google.com",
         "object-src": "'none'",
         "base-uri": "'self'",
         "form-action": "'self'"
