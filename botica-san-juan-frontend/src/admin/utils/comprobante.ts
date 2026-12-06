@@ -113,3 +113,296 @@ export async function qrSunatDataUrl(campos: CamposQrSunat, tamano = 220): Promi
     color: { dark: '#000000', light: '#ffffff' },
   })
 }
+
+/* ------------------------------------------------------------------------
+ * Plantilla de ticket térmico (80 mm · 72.1 mm POS-80C y 58 mm · 48 mm)
+ *
+ * Consume el JSON que devuelve GET /facturacion/documentos/{id}/ticket y
+ * genera HTML autónomo listo para impresión térmica, con encabezado real de
+ * Boticas San Juan y código QR SUNAT centrado y nítido (pixelated / crisp).
+ * --------------------------------------------------------------------- */
+
+export type AnchoTicketTermico = '80mm' | '58mm'
+
+export interface EspecificacionTicket {
+  papelMm: number
+  /** Área útil de cabezal térmico (72.1 mm para POS-80C de 80 mm; 48 mm para 58 mm). */
+  imprimibleMm: number
+  qrMm: number
+  qrPx: number
+  fuentePt: number
+}
+
+export const ESPECIFICACIONES_TICKET: Record<AnchoTicketTermico, EspecificacionTicket> = {
+  '80mm': {
+    papelMm: 80,
+    imprimibleMm: 72.1,
+    qrMm: 34,
+    qrPx: 260,
+    fuentePt: 9,
+  },
+  '58mm': {
+    papelMm: 58,
+    imprimibleMm: 48,
+    qrMm: 28,
+    qrPx: 220,
+    fuentePt: 8,
+  },
+}
+
+/** Datos oficiales por defecto cuando algún campo del emisor llega vacío. */
+export const EMISOR_OFICIAL_TICKET = {
+  ruc: '10075148297',
+  razon_social: 'RAFAILE ORUE RUTHERFORD LINCOLN',
+  nombre_comercial: 'BOTICAS SAN JUAN',
+} as const
+
+export interface DatosTicketTermico {
+  emisor: {
+    ruc: string
+    razon_social: string
+    nombre_comercial: string
+    direccion?: string
+    telefono?: string
+    email?: string
+    horario?: string
+  }
+  comprobante: {
+    denominacion: string
+    serie: string
+    numero: string
+    identificador: string
+    fecha_emision: string
+    hora_emision?: string
+    medio_pago?: string
+  }
+  cliente: {
+    tipo_documento?: string
+    etiqueta_documento: string
+    numero_documento: string
+    nombre: string
+  }
+  items: {
+    descripcion: string
+    cantidad: number
+    unidad?: string
+    precio_unitario: number
+    importe: number
+  }[]
+  totales: {
+    gravada: number
+    exonerada: number
+    inafecta: number
+    igv: number
+    porcentaje_igv: number
+    total: number
+  }
+  importe_en_letras: string
+  qr: {
+    campos: CamposQrSunat
+    cadena?: string
+  }
+  leyenda?: string
+  consulta?: string
+  ancho_ticket?: AnchoTicketTermico
+  impresora_termica?: string
+}
+
+function escaparHtml(texto: unknown): string {
+  return String(texto ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;')
+}
+
+function resolverAncho(ancho?: string): AnchoTicketTermico {
+  return ancho === '58mm' ? '58mm' : '80mm'
+}
+
+/**
+ * Construye el HTML completo de impresión térmica para 80 mm (72.1 mm POS-80C)
+ * o 58 mm (48 mm) con el QR SUNAT centrado y nítido.
+ */
+export function htmlTicketTermico(
+  datos: DatosTicketTermico,
+  qrDataUrl: string,
+  opciones?: { ancho?: AnchoTicketTermico },
+): string {
+  const ancho = resolverAncho(opciones?.ancho ?? datos.ancho_ticket)
+  const spec = ESPECIFICACIONES_TICKET[ancho]
+
+  const nombreComercial = (datos.emisor.nombre_comercial || EMISOR_OFICIAL_TICKET.nombre_comercial).trim()
+  const razonSocial = (datos.emisor.razon_social || EMISOR_OFICIAL_TICKET.razon_social).trim()
+  const ruc = (datos.emisor.ruc || EMISOR_OFICIAL_TICKET.ruc).trim()
+  const direccion = (datos.emisor.direccion ?? '').trim()
+  const telefono = (datos.emisor.telefono ?? '').trim()
+  const horario = (datos.emisor.horario ?? '').trim()
+
+  const filasItems = datos.items
+    .map((item) => {
+      const unidad = item.unidad ? ` (${escaparHtml(item.unidad)})` : ''
+      return `<tr>
+        <td class="col-desc">${escaparHtml(item.descripcion)}${unidad}</td>
+        <td class="col-num">${escaparHtml(item.cantidad)}</td>
+        <td class="col-num">${importe(item.precio_unitario)}</td>
+        <td class="col-num">${importe(item.importe)}</td>
+      </tr>`
+    })
+    .join('')
+
+  const lineasTotales = [
+    datos.totales.gravada > 0
+      ? `<div class="fila-total"><span>OP. GRAVADA</span><span>S/ ${importe(datos.totales.gravada)}</span></div>`
+      : '',
+    datos.totales.exonerada > 0
+      ? `<div class="fila-total"><span>OP. EXONERADA</span><span>S/ ${importe(datos.totales.exonerada)}</span></div>`
+      : '',
+    datos.totales.inafecta > 0
+      ? `<div class="fila-total"><span>OP. INAFECTA</span><span>S/ ${importe(datos.totales.inafecta)}</span></div>`
+      : '',
+    `<div class="fila-total"><span>IGV (${escaparHtml(datos.totales.porcentaje_igv)}%)</span><span>S/ ${importe(datos.totales.igv)}</span></div>`,
+    `<div class="fila-total total-final"><span>TOTAL</span><span>S/ ${importe(datos.totales.total)}</span></div>`,
+  ]
+    .filter(Boolean)
+    .join('')
+
+  const fechaHora = [datos.comprobante.fecha_emision, datos.comprobante.hora_emision]
+    .filter(Boolean)
+    .join(' ')
+
+  return `<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <title>${escaparHtml(datos.comprobante.identificador)} · ${escaparHtml(nombreComercial)}</title>
+  <style>
+    @page {
+      size: ${spec.papelMm}mm auto;
+      margin: 0;
+    }
+    * {
+      box-sizing: border-box;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: #ffffff;
+      color: #000000;
+      font-family: "Courier New", Courier, monospace;
+      font-size: ${spec.fuentePt}pt;
+      line-height: 1.25;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+    .ticket {
+      width: ${spec.imprimibleMm}mm;
+      max-width: ${spec.imprimibleMm}mm;
+      margin: 0 auto;
+      padding: 2mm 0;
+    }
+    .centro { text-align: center; }
+    .negrita { font-weight: 700; }
+    .nombre-comercial { font-size: ${spec.fuentePt + 2}pt; font-weight: 700; text-transform: uppercase; letter-spacing: 0.4px; }
+    .razon-social { font-size: ${spec.fuentePt - 0.5}pt; font-weight: 700; text-transform: uppercase; margin-top: 1px; }
+    .ruc { font-weight: 700; margin-top: 2px; }
+    .meta { font-size: ${spec.fuentePt - 1}pt; margin-top: 1px; }
+    .separador { border-top: 1px dashed #000000; margin: 5px 0; }
+    .recuadro-doc { border-top: 1px dashed #000000; border-bottom: 1px dashed #000000; padding: 4px 0; margin: 5px 0; text-align: center; }
+    .recuadro-doc .denom { font-weight: 700; text-transform: uppercase; }
+    .recuadro-doc .serie { font-size: ${spec.fuentePt + 1}pt; font-weight: 700; margin-top: 1px; }
+    .datos-fila { display: flex; justify-content: space-between; gap: 6px; font-size: ${spec.fuentePt - 0.5}pt; }
+    table.items { width: 100%; border-collapse: collapse; margin-top: 4px; font-size: ${spec.fuentePt - 0.8}pt; }
+    table.items th { border-bottom: 1px dashed #000000; padding: 2px 0; text-align: left; font-weight: 700; }
+    table.items th.col-num, table.items td.col-num { text-align: right; white-space: nowrap; padding-left: 3px; }
+    table.items td { padding: 2px 0; vertical-align: top; }
+    table.items td.col-desc { word-break: break-word; }
+    .totales { margin-top: 4px; }
+    .fila-total { display: flex; justify-content: space-between; font-size: ${spec.fuentePt - 0.5}pt; }
+    .total-final { font-size: ${spec.fuentePt + 1}pt; font-weight: 700; margin-top: 2px; padding-top: 2px; border-top: 1px dashed #000000; }
+    .letras { margin-top: 4px; font-size: ${spec.fuentePt - 1}pt; text-transform: uppercase; }
+    .bloque-qr { text-align: center; margin: 7px 0 4px; }
+    .qr-sunat {
+      display: block;
+      margin: 0 auto;
+      width: ${spec.qrMm}mm;
+      height: ${spec.qrMm}mm;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+    }
+    .pie { text-align: center; font-size: ${spec.fuentePt - 1.2}pt; margin-top: 4px; }
+  </style>
+</head>
+<body>
+  <article class="ticket" data-ancho="${ancho}" data-imprimible-mm="${spec.imprimibleMm}">
+    <header class="centro">
+      <div class="nombre-comercial">${escaparHtml(nombreComercial)}</div>
+      <div class="razon-social">${escaparHtml(razonSocial)}</div>
+      <div class="ruc">RUC ${escaparHtml(ruc)}</div>
+      ${direccion ? `<div class="meta">${escaparHtml(direccion)}</div>` : ''}
+      ${telefono ? `<div class="meta">Tel: ${escaparHtml(telefono)}</div>` : ''}
+      ${horario ? `<div class="meta">${escaparHtml(horario)}</div>` : ''}
+    </header>
+
+    <section class="recuadro-doc">
+      <div class="denom">${escaparHtml(datos.comprobante.denominacion)}</div>
+      <div class="serie">${escaparHtml(datos.comprobante.identificador)}</div>
+    </section>
+
+    <section>
+      <div class="datos-fila"><span>Fecha:</span><span>${escaparHtml(fechaHora)}</span></div>
+      ${datos.comprobante.medio_pago ? `<div class="datos-fila"><span>Pago:</span><span>${escaparHtml(datos.comprobante.medio_pago)}</span></div>` : ''}
+      <div class="datos-fila"><span>Cliente:</span><span>${escaparHtml(datos.cliente.nombre)}</span></div>
+      <div class="datos-fila"><span>${escaparHtml(datos.cliente.etiqueta_documento)}:</span><span>${escaparHtml(datos.cliente.numero_documento)}</span></div>
+    </section>
+
+    <div class="separador"></div>
+
+    <table class="items">
+      <thead>
+        <tr>
+          <th>Descripción</th>
+          <th class="col-num">Cant</th>
+          <th class="col-num">P.U.</th>
+          <th class="col-num">Imp</th>
+        </tr>
+      </thead>
+      <tbody>${filasItems}</tbody>
+    </table>
+
+    <div class="separador"></div>
+
+    <section class="totales">
+      ${lineasTotales}
+      <div class="letras">${escaparHtml(datos.importe_en_letras)}</div>
+    </section>
+
+    <section class="bloque-qr">
+      <img class="qr-sunat" src="${escaparHtml(qrDataUrl)}" alt="Código QR SUNAT ${escaparHtml(datos.comprobante.identificador)}" />
+    </section>
+
+    <footer class="pie">
+      ${datos.leyenda ? `<div>${escaparHtml(datos.leyenda)}</div>` : ''}
+      ${datos.consulta ? `<div>${escaparHtml(datos.consulta)}</div>` : ''}
+      <div class="negrita" style="margin-top:3px;">¡Gracias por su preferencia!</div>
+    </footer>
+  </article>
+</body>
+</html>`
+}
+
+/**
+ * Genera el QR SUNAT localmente en alta nitidez y compone el HTML listo para
+ * impresión térmica en 80 mm (72.1 mm POS-80C) o 58 mm.
+ */
+export async function renderizarTicketTermico(
+  datos: DatosTicketTermico,
+  opciones?: { ancho?: AnchoTicketTermico },
+): Promise<string> {
+  const ancho = resolverAncho(opciones?.ancho ?? datos.ancho_ticket)
+  const spec = ESPECIFICACIONES_TICKET[ancho]
+  const qrUrl = await qrSunatDataUrl(datos.qr.campos, spec.qrPx)
+
+  return htmlTicketTermico(datos, qrUrl, { ancho })
+}

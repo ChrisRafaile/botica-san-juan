@@ -6,6 +6,7 @@ use App\Models\ComprobanteElectronico;
 use App\Models\Pedido;
 use App\Models\Producto;
 use App\Services\ComprobanteService;
+use App\Services\DatosFiscales;
 use App\Services\DesgloseFiscalService;
 use App\Services\NombreArchivoSunat;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -86,6 +87,7 @@ class RepresentacionImpresa
         private readonly DesgloseFiscalService $fiscal,
         private readonly NombreArchivoSunat $nombres,
         private readonly ImporteEnLetras $letras,
+        private readonly DatosFiscales $fiscales,
     ) {
     }
 
@@ -119,6 +121,55 @@ class RepresentacionImpresa
      */
     public function datos(ComprobanteElectronico $comprobante): array
     {
+        $datos = $this->composicion($comprobante);
+        $cadena = implode('|', array_values($datos['qr']['campos']));
+
+        $datos['qr'] = [
+            'cadena' => $cadena,
+            'imagen' => $this->imagenQr($cadena),
+        ];
+        $datos['logo'] = $this->logo();
+
+        return $datos;
+    }
+
+    /**
+     * Lo que necesita el ticket térmico de 80 o 58 mm.
+     *
+     * Las mismas cifras que el PDF —salen de la misma composición—, sin la
+     * imagen del QR (el ticket lo dibuja en el navegador o en la impresora a
+     * partir de los campos) y con el ancho y la cola de impresión configurados.
+     *
+     * @return array<string, mixed>
+     */
+    public function ticket(ComprobanteElectronico $comprobante): array
+    {
+        $datos = $this->composicion($comprobante);
+        $fiscales = $this->fiscales->todos();
+
+        $datos['qr']['cadena'] = implode('|', array_values($datos['qr']['campos']));
+        $datos['items'] = array_map(fn (array $item) => [
+            'descripcion'     => $item['descripcion'],
+            'cantidad'        => $item['cantidad'],
+            'unidad'          => $item['unidad'],
+            'precio_unitario' => $item['precio_unitario'],
+            'importe'         => $item['importe'],
+        ], $datos['items']);
+        $datos['consulta'] = 'Consulte su comprobante en www.sunat.gob.pe';
+        $datos['ancho_ticket'] = $fiscales['ancho_ticket'];
+        $datos['impresora_termica'] = $fiscales['impresora_termica'] !== '' ? $fiscales['impresora_termica'] : null;
+
+        return $datos;
+    }
+
+    /**
+     * La composición común al PDF y al ticket: emisor, comprobante, cliente,
+     * ítems, totales, letras y los campos del QR.
+     *
+     * @return array<string, mixed>
+     */
+    private function composicion(ComprobanteElectronico $comprobante): array
+    {
         $comprobante->loadMissing('pedido');
         $pedido = $comprobante->pedido;
 
@@ -128,16 +179,17 @@ class RepresentacionImpresa
         $moneda  = isset(self::MONEDAS[$moneda]) ? $moneda : 'PEN';
         $cliente = $this->cliente($comprobante, $pedido);
         $fecha   = $comprobante->fecha_emision ?? now();
-        $cadena  = $this->cadenaQr($comprobante, $totales, $cliente);
+        $emisor  = $this->fiscales->todos();
 
         return [
             'emisor' => [
-                'ruc'              => (string) config('company.ruc'),
-                'razon_social'     => (string) config('company.razon_social'),
-                'nombre_comercial' => (string) config('company.nombre_comercial'),
-                'direccion'        => (string) config('company.direccion'),
-                'telefono'         => (string) config('company.telefono'),
-                'email'            => (string) config('company.email'),
+                'ruc'              => $emisor['ruc'],
+                'razon_social'     => $emisor['razon_social'],
+                'nombre_comercial' => $emisor['nombre_comercial'],
+                'direccion'        => $emisor['direccion'],
+                'telefono'         => $emisor['telefono'],
+                'email'            => $emisor['correo'],
+                'horario'          => $emisor['horario'],
             ],
             'comprobante' => [
                 'tipo'          => $comprobante->tipo_comprobante,
@@ -159,11 +211,9 @@ class RepresentacionImpresa
             'totales'           => $totales,
             'importe_en_letras' => $this->letras->leyenda($totales['total'], $moneda),
             'qr' => [
-                'cadena' => $cadena,
-                'imagen' => $this->imagenQr($cadena),
+                'campos' => $this->camposQr($comprobante, $totales, $cliente),
             ],
             'leyenda' => 'Representación impresa de la '.$this->denominacion($comprobante).'.',
-            'logo'    => $this->logo(),
         ];
     }
 
@@ -210,7 +260,7 @@ class RepresentacionImpresa
         $cliente ??= $this->cliente($comprobante, $comprobante->pedido);
 
         return [
-            'ruc'              => (string) config('company.ruc'),
+            'ruc'              => $this->fiscales->ruc(),
             'tipo'             => $this->nombres->tipoDesdeNombre((string) $comprobante->tipo_comprobante),
             'serie'            => (string) $comprobante->serie,
             'correlativo'      => $this->correlativo($comprobante),
@@ -235,7 +285,11 @@ class RepresentacionImpresa
      * que base + IGV devuelva exactamente el total.
      *
      * @param  array<string, float>|null  $delPedido
-     * @return array{gravada: float, exonerada: float, inafecta: float, igv: float, tasa_igv: float, total: float}
+     * `tasa_igv` es la del motor fiscal con la que se calcularon las cifras;
+     * `porcentaje_igv` es la tasa configurada en Configuración, que es la que
+     * se imprime junto al importe del IGV.
+     *
+     * @return array{gravada: float, exonerada: float, inafecta: float, igv: float, tasa_igv: float, porcentaje_igv: float, total: float}
      */
     private function totales(ComprobanteElectronico $comprobante, ?array $delPedido): array
     {
@@ -251,6 +305,7 @@ class RepresentacionImpresa
             'inafecta'  => $delPedido['subtotal_inafecto'],
             'igv'       => $delPedido['igv'],
             'tasa_igv'  => $delPedido['tasa_igv'],
+            'porcentaje_igv' => $this->fiscales->igv(),
             'total'     => $delPedido['total'],
         ];
     }

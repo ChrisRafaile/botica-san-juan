@@ -17,6 +17,11 @@ class AppServiceProvider extends ServiceProvider
     {
         $this->app->singleton(\App\Services\Correo\VaciadoDeCola::class);
 
+        /* Una lectura de los datos del emisor por petición o por trabajo en
+           cola: `scoped` y no `singleton`, para que el worker no siga
+           imprimiendo el RUC de ayer después de un cambio en Configuración. */
+        $this->app->scoped(\App\Services\DatosFiscales::class);
+
         // El sistema depende del contrato, no de Izipay. Cambiar de pasarela
         // consiste en enlazar otra implementacion aqui.
         $this->app->bind(

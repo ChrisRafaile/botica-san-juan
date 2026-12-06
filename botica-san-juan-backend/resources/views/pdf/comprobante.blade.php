@@ -286,7 +286,7 @@
                         </tr>
                     @endif
                     <tr>
-                        <td class="concepto">IGV {{ rtrim(rtrim(number_format($totales['tasa_igv'] * 100, 2, '.', ''), '0'), '.') }} %</td>
+                        <td class="concepto">IGV {{ rtrim(rtrim(number_format($totales['porcentaje_igv'], 2, '.', ''), '0'), '.') }} %</td>
                         <td class="derecha">{{ $simbolo }} {{ $dinero($totales['igv']) }}</td>
                     </tr>
                     <tr class="total">

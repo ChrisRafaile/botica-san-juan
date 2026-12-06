@@ -14,6 +14,7 @@ use chillerlan\QRCode\QRCode;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\File;
 use Laravel\Sanctum\Sanctum;
+use Tests\Concerns\DatosFiscalesDesdeConfiguracion;
 use Tests\TestCase;
 
 /**
@@ -37,6 +38,7 @@ use Tests\TestCase;
  */
 class RepresentacionImpresaTest extends TestCase
 {
+    use DatosFiscalesDesdeConfiguracion;
     use RefreshDatabase;
 
     private const RUC_EMISOR  = '20123456789';
@@ -56,6 +58,7 @@ class RepresentacionImpresaTest extends TestCase
             'company.email'            => 'ventas@boticasanjuan.example',
             'company.logo_path'        => '',
         ]);
+        $this->usarDatosFiscalesDeConfiguracion();
 
         /* `storage/framework` está fuera del control de versiones: en un
            clon o un worktree recién creado no existe, y Blade no compila sin

@@ -130,6 +130,30 @@ SUNAT_TOKEN=<el mismo SERVICE_TOKEN de aquí>
 > una sola línea gravada a partir de `total`, suficiente para validar el
 > empaquetado y la firma contra beta, pero no para un comprobante real.
 
+## El RUC del emisor
+
+El backend envía en cada payload un bloque `emisor` con el RUC, la razón social,
+el nombre comercial y la dirección que el dueño guarda en Configuración: los
+mismos que imprimen el PDF, el QR y el ticket. `App\Emisor` decide qué se firma:
+
+- Lo que trae `emisor` gana; lo que falte sale de `COMPANY_*` (un backend que no
+  manda `emisor` sigue funcionando como antes).
+- **Beta**: el usuario de homologación `MODDATOS` vale para cualquier RUC, así
+  que se firma con el RUC del payload (p. ej. `10075148297`, persona natural).
+- **Producción**: el usuario SOL pertenece a `COMPANY_RUC`. Si el payload trae
+  otro RUC, no se firma: responde 500 con `status: pendiente` (`EmisorIncoherente`)
+  y el backend reintenta cuando las variables estén al día.
+- El usuario del sobre SOAP se arma con el RUC del documento ya construido, así
+  que el RUC del XML y el del usuario SOL nunca difieren.
+
+Para pasar a producción con el RUC real (persona natural) hay que actualizar en
+el servicio de Render del firmante: `COMPANY_RUC=10075148297`,
+`COMPANY_RAZON_SOCIAL=RAFAILE ORUE RUTHERFORD LINCOLN`,
+`COMPANY_NOMBRE_COMERCIAL=BOTICAS SAN JUAN`, `COMPANY_DIRECCION` (la del
+domicilio fiscal), `SUNAT_SOL_USUARIO` / `SUNAT_SOL_CLAVE` (usuario secundario
+de ese RUC) y el certificado digital del mismo RUC (`SUNAT_CERT_BASE64` /
+`SUNAT_CERT_CLAVE`).
+
 ## Credenciales de prueba (beta)
 
 La SUNAT publica un emisor de homologación: **RUC `20000000001`**, usuario
