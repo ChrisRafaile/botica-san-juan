@@ -64,13 +64,19 @@ class PosController extends Controller
                sin exigir término de búsqueda, opcionalmente de una categoría. */
             'explorar'     => ['nullable', 'boolean'],
             'categoria_id' => ['nullable', 'integer', 'exists:categorias,id'],
+            /* Lectura de un lector de código de barras o de la cámara: solo
+               vale la coincidencia exacta. Mezclarla con la búsqueda por
+               nombre haría que «7750...» agregara al carrito el primer
+               producto cuyo nombre contenga esos dígitos. */
+            'codigo'       => ['nullable', 'string', 'max:64'],
         ]);
 
+        $codigo   = trim($datos['codigo'] ?? '');
         $termino  = trim($datos['q'] ?? '');
         $limite   = (int) ($datos['limit'] ?? 20);
         $explorar = (bool) ($datos['explorar'] ?? false);
 
-        if (! $explorar && mb_strlen($termino) < 2) {
+        if ($codigo === '' && ! $explorar && mb_strlen($termino) < 2) {
             return response()->json(['data' => []]);
         }
 
@@ -83,7 +89,8 @@ class PosController extends Controller
                 'afecto_igv', 'tipo_afectacion_igv', 'base_legal_exoneracion', 'stock',
                 'imagen', 'categoria_id',
             ])
-            ->when(mb_strlen($termino) >= 2, function ($consulta) use ($termino) {
+            ->when($codigo !== '', fn ($consulta) => $consulta->where('codigo_barras', '=', $codigo))
+            ->when($codigo === '' && mb_strlen($termino) >= 2, function ($consulta) use ($termino) {
                 $consulta->where(function ($q) use ($termino) {
                     $q->buscar($termino, ['nombre', 'principio_activo'])
                       ->orWhere('codigo_barras', '=', $termino);

@@ -26,7 +26,7 @@
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import {
   Search, ShoppingCart, Trash2, User, Receipt, TriangleAlert,
-  Package, X, CircleCheck, Keyboard, Loader, QrCode, Printer,
+  Package, X, CircleCheck, Keyboard, Loader, QrCode, Printer, ScanBarcode,
 } from 'lucide-vue-next'
 import {
   usePuntoVenta, MEDIOS_PAGO, daVuelto,
@@ -41,6 +41,8 @@ import BoticaEstadoVacio from '../components/ui/BoticaEstadoVacio.vue'
 import EstadoConexionCaja from '../components/EstadoConexionCaja.vue'
 import TicketContingencia from '../components/TicketContingencia.vue'
 import QrComprobante from '../components/QrComprobante.vue'
+import EscanerCamara from '../components/EscanerCamara.vue'
+import { useLectorCodigoBarras } from '../composables/useLectorCodigoBarras'
 import { imprimirTicketDeComprobante } from '../services/ticketComprobante'
 import { esEscritorio } from '@/services/impresionNativa'
 import { cobrosConQr, obtenerMediosQr, type MediosQr } from '../services/mediosPagoQr'
@@ -55,7 +57,7 @@ import type { ComprobanteEmitido, TipoComprobante, VentaLocal } from '@/offline/
 
 const {
   lineas, resultados, catalogo, cargandoCatalogo, cargarCatalogo, desdeCatalogoLocal, buscando, registrando, cliente, totales, carritoRecuperado,
-  buscar, limpiarBusqueda, agregar, cambiarCantidad, quitar, vaciar,
+  buscar, buscarPorCodigo, limpiarBusqueda, agregar, cambiarCantidad, quitar, vaciar,
   verificar, registrar,
 } = usePuntoVenta()
 
@@ -290,7 +292,14 @@ function agregarProducto(producto: ProductoPos, forma?: FormaVenta) {
     return
   }
 
-  if (!elegida.disponible) {
+  if (producto.stock_disponible === 0) {
+    /* Igual que abajo, no se bloquea; pero «no alcanza para una unidad» se
+       lee mal cuando no queda nada. */
+    notifyError(
+      'Sin stock',
+      `${producto.nombre} no tiene stock disponible. Se agregó igual: confírmalo antes de cobrar.`,
+    )
+  } else if (!elegida.disponible) {
     /* No se bloquea: se avisa y se deja continuar. La regla del negocio es
        que decide el vendedor con el cliente delante, no el software. */
     notifyError(
@@ -303,6 +312,46 @@ function agregarProducto(producto: ProductoPos, forma?: FormaVenta) {
   termino.value = ''
   limpiarBusqueda()
   enfocarBusqueda()
+}
+
+/* ---------------------------------------------------------------------------
+   Lector de código de barras (USB) y cámara
+   --------------------------------------------------------------------------- */
+
+const escanerAbierto = ref(false)
+
+/**
+ * Una lectura agrega el producto por coincidencia exacta del código, sin
+ * pasar por la lista de resultados: el Enter del lector llega antes de que
+ * la búsqueda con rebote haya respondido.
+ */
+async function alEscanear(codigo: string): Promise<void> {
+  termino.value = ''
+  limpiarBusqueda()
+
+  try {
+    const producto = await buscarPorCodigo(codigo, !offline.enLinea)
+    if (!producto) {
+      notifyError('Código no registrado', `${codigo} no corresponde a ningún producto del catálogo.`)
+      enfocarBusqueda()
+      return
+    }
+    agregarProducto(producto)
+  } catch {
+    notifyError('Lectura fallida', `No se pudo consultar el código ${codigo}.`)
+    enfocarBusqueda()
+  }
+}
+
+useLectorCodigoBarras((codigo) => void alEscanear(codigo), {
+  /* Con el cobro, un modal o la cámara abiertos, una lectura no debe meter
+     productos en una venta que ya se está cerrando. */
+  activo: () => !panelCobro.value && !ventaDeContingencia.value && !confirmacionParcial.value && !escanerAbierto.value,
+})
+
+function leidoPorCamara(codigo: string): void {
+  escanerAbierto.value = false
+  void alEscanear(codigo)
 }
 
 function enfocarBusqueda() {
@@ -788,16 +837,32 @@ const etiquetaForma: Record<string, string> = {
         <input
           ref="campoBusqueda"
           v-model="termino"
+          data-lector-codigo
           type="search"
           autocomplete="off"
           placeholder="Buscar producto, principio activo o código de barras…   (F2)"
           aria-label="Buscar producto"
-          class="h-14 w-full rounded-xl border border-borde-base bg-superficie-elevada pl-11 pr-11 text-base text-texto-primario shadow-xs outline-none transition placeholder:text-texto-terciario focus:border-borde-marca focus:ring-2 focus:ring-botica-500/20"
+          class="h-14 w-full rounded-xl border border-borde-base bg-superficie-elevada pl-11 pr-24 text-base text-texto-primario shadow-xs outline-none transition placeholder:text-texto-terciario focus:border-borde-marca focus:ring-2 focus:ring-botica-500/20"
         >
         <Loader
           v-if="buscando"
-          class="absolute right-4 top-1/2 size-4 -translate-y-1/2 animate-spin text-texto-terciario"
+          class="absolute right-14 top-1/2 size-4 -translate-y-1/2 animate-spin text-texto-terciario"
           aria-hidden="true"
+        />
+        <button
+          type="button"
+          class="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg p-2.5 text-texto-secundario hover:bg-superficie-interactiva"
+          title="Escanear con cámara"
+          aria-label="Escanear con cámara"
+          data-prueba="escanear-camara"
+          @click="escanerAbierto = true"
+        >
+          <ScanBarcode class="size-5" />
+        </button>
+        <EscanerCamara
+          :abierto="escanerAbierto"
+          @leido="leidoPorCamara"
+          @close="escanerAbierto = false; enfocarBusqueda()"
         />
       </div>
 
