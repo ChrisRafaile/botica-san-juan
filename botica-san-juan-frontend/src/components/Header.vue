@@ -75,8 +75,20 @@
             <!-- Dropdown Menu -->
             <div
               v-if="showUserMenu"
-              class="absolute right-0 mt-2 w-48 bg-superficie-elevada rounded-lg shadow-lg border border-borde-sutil py-1 z-50"
+              class="absolute right-0 mt-2 w-52 bg-superficie-elevada rounded-lg shadow-lg border border-borde-sutil py-1 z-50"
             >
+              <!-- Volver al panel sin cerrar sesión: solo quien puede entrar a /admin. -->
+              <template v-if="esAdministrador">
+                <router-link
+                  to="/admin"
+                  data-prueba="ir-al-panel"
+                  class="block px-4 py-2 text-sm font-medium text-texto-marca hover:bg-superficie-hundida transition-colors"
+                  @click="showUserMenu = false"
+                >
+                  Panel administrativo
+                </router-link>
+                <hr class="my-1 border-borde-sutil" />
+              </template>
               <router-link
                 to="/client/perfil"
                 class="block px-4 py-2 text-sm text-texto-secundario hover:bg-superficie-hundida transition-colors"
@@ -158,6 +170,15 @@
               @click="closeMobileMenu"
             >
               {{ item.name }}
+            </router-link>
+
+            <router-link
+              v-if="esAdministrador"
+              to="/admin"
+              class="px-3 py-3 text-base font-medium text-texto-marca transition-colors duration-200 rounded-md hover:bg-superficie-hundida"
+              @click="closeMobileMenu"
+            >
+              Panel administrativo
             </router-link>
 
             <hr
@@ -244,6 +265,8 @@ const isAuthenticated = computed(() => authStore.isAuthenticated)
    sitio del portal. Se reutiliza el mismo avatar del panel para que la cara
    sea la misma en los dos lados y el respaldo a iniciales se comporte igual. */
 const usuario = computed(() => authStore.user)
+/* Mismo criterio que la guarda de /admin (meta.role: 'administrador'). */
+const esAdministrador = computed(() => isAuthenticated.value && authStore.user?.rol === 'administrador')
 
 const toggleUserMenu = () => {
   showUserMenu.value = !showUserMenu.value

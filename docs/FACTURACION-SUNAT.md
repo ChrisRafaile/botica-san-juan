@@ -1,5 +1,23 @@
 # Facturación electrónica: lo que hay y lo que falta
 
+> **Estado al 6/12/2026.** Este análisis es del 29/10, cuando el envío era
+> simulado. Desde entonces:
+>
+> - El envío real va por el microservicio `servicio-sunat` (PHP + Greenter),
+>   desplegado en Render como `botica-san-juan-sunat`. Genera el XML UBL 2.1,
+>   lo firma, lo envía y devuelve el CDR.
+> - El backend corre con `SUNAT_MODE=beta` y el microservicio con
+>   `SUNAT_ENV=beta`. Las boletas B001-12 a B001-15 fueron **aceptadas por la
+>   SUNAT beta** (código 0) y sus CDR están guardados en
+>   `comprobantes_electronicos`.
+> - **Falta para producción:** el certificado digital real del RUC
+>   10075148297 y su clave (la del `certificado2025.p12` no se encontró),
+>   `SUNAT_ENV=produccion` y `COMPANY_RUC=10075148297` en el microservicio,
+>   `SUNAT_MODE=produccion` en la API. El usuario SOL secundario (`BOTICASJ`)
+>   ya está en el `.env` local del backend. Detalle en `DESPLIEGUE.md` §5.3.
+>
+> Las secciones siguientes se conservan como análisis original.
+
 > Botica San Juan · análisis del 29/10/2026
 > Contrastado con la clase abierta **«Aprende a Conectar tu Facturador
 > Electrónico PHP (Directo SUNAT)»**

@@ -1,5 +1,47 @@
 # Auditoría técnica y plan de refinamiento — Botica San Juan
 
+## Estado de los hallazgos al 6 de diciembre de 2026
+
+La auditoría original (25 de agosto) se conserva más abajo tal como se
+escribió. Esta tabla dice qué pasó con cada hallazgo, comprobado contra el
+código de `main` (v1.0.0).
+
+| ID | Hallazgo de agosto | Estado | Evidencia hoy |
+|---|---|---|---|
+| C-01 | La base era SQLite | **Resuelto** | PostgreSQL 16 en local, en pruebas (`phpunit.xml`: `pgsql`) y en Neon |
+| C-02 | Sin descuento de stock en la venta | **Resuelto** | `PosController` y servicios de venta descuentan por lotes FEFO dentro de transacción con `lockForUpdate` |
+| C-03 | Carrera en el correlativo | **Resuelto** | `SerieComprobante` toma el siguiente número con `lockForUpdate` |
+| C-04 | `CONCAT/LPAD` incompatible | **Resuelto** | No quedan usos de `CONCAT(serie` en `app/` |
+| A-01 | 1 de 15 controladores con transacciones | **Resuelto** | Las operaciones multi-tabla viven en servicios: 11 servicios y 2 controladores usan `DB::transaction` |
+| A-02 | `baseURL` quemada | **Resuelto** | `src/services/api.ts` lee `VITE_API_URL` |
+| A-03 | Modelos `User` y `Usuario` duplicados | **Resuelto** | Solo existe `Usuario` |
+| A-04 | Clientes HTTP `.js` duplicados | **Resuelto** | No quedan `.js` en `src/services/` |
+| A-05 | Archivos de depuración en el backend | **Resuelto** | No hay `check_*.php` ni `test_*.php` en la raíz |
+| A-06 | `test_hash.php` con contraseña | **Resuelto** | Archivo eliminado |
+| M-01 | Sin pruebas | **Resuelto** | 672 pruebas de backend, 315 de Vitest, 12 de Rust y 37 de `servicio-sunat` |
+| M-02 | Validación inline | **Parcial** | 6 Form Requests; la mayoría de controladores sigue validando inline |
+| M-03 | Vistas monolíticas | **Abierto** | `AdminPosView` 1 893 líneas, `AdminBulkUploadView` 1 649, `AdminSupplyView` 1 363, `AdminProductsView` 1 283 |
+| M-04 | `console.log` en la API | **Resuelto** | Retirado del módulo de API |
+| M-05 | Interceptor sin notificar | **Resuelto** | El interceptor maneja 401/403/422/500 y las vistas muestran el mensaje |
+| M-06 | `APP_DEBUG=true` | **Resuelto en producción** | Render usa `APP_DEBUG=false`; `.env.example` sigue en `true` por ser de desarrollo |
+| M-07 | Respaldos `.sqlite.bak` versionados | **Resuelto** | Ninguno en Git |
+
+### Pendientes que siguen abiertos
+
+1. **SUNAT en producción.** Hoy se emite contra la SUNAT beta, con CDR
+   código 0. Para producción falta el certificado digital real y su clave
+   (ver `DESPLIEGUE.md`, apartado 5.3).
+2. **Corte final con SYSVGES.** Neon coincide con la extracción del 2/12/2026
+   (`legado:comparar-sysvfarm`: cero diferencias). Falta una lectura en vivo
+   de la PC de la botica, con la caja cerrada, antes de sincronizar.
+3. **Instalar la app de escritorio en la PC de la botica** e imprimir un
+   ticket y un cierre de prueba en la POS-80C.
+4. **Deuda técnica M-03** (dividir las vistas grandes del panel).
+
+---
+
+## Auditoría original
+
 **Fecha:** 25 de agosto de 2026
 **Alcance:** `botica-san-juan-backend` (Laravel 12) · `botica-san-juan-frontend` (Vue 3 + TS) · `infra/`
 **Método:** inspección estática del código, consulta directa a la base de datos y verificación de compatibilidad SQL.
@@ -132,7 +174,7 @@ Tres afirmaciones del documento deben ajustarse para que coincidan con el códig
 
 ---
 
-## 7. Estado actual de los datos
+## 7. Estado de los datos en agosto (histórico)
 
 | Tabla | Filas | Observación |
 |---|---|---|

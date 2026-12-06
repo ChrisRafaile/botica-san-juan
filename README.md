@@ -16,7 +16,9 @@ con control de lotes, trazabilidad de vencimientos y facturación electrónica S
 ![Vue](https://img.shields.io/badge/Vue-3.5-4FC08D?style=flat-square&logo=vuedotjs&logoColor=white)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5.9-3178C6?style=flat-square&logo=typescript&logoColor=white)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-4169E1?style=flat-square&logo=postgresql&logoColor=white)
-![Tests](https://img.shields.io/badge/tests-107%20passing-22C55E?style=flat-square)
+![Tauri](https://img.shields.io/badge/Tauri-2-24C8DB?style=flat-square&logo=tauri&logoColor=white)
+![Tests](https://img.shields.io/badge/tests-1036%20passing-22C55E?style=flat-square)
+![Versión](https://img.shields.io/badge/versión-1.0.0-0F766E?style=flat-square)
 
 </div>
 
@@ -40,10 +42,12 @@ de artículos.
 | | Módulo | Descripción |
 |:---:|---|---|
 | <img src="docs/assets/icons/shield.svg" width="16" /> | **Seguridad** | Autenticación con tokens, roles diferenciados, segundo factor TOTP y auditoría de cambios críticos |
-| <img src="docs/assets/icons/pill.svg" width="16" /> | **Catálogo** | 884 productos (depurado desde 3 361 al fusionar 869 grupos duplicados) con laboratorio, principio activo, código DIGEMID y carga masiva desde CSV o Excel |
+| <img src="docs/assets/icons/pill.svg" width="16" /> | **Catálogo** | 1 221 productos reales importados del sistema anterior (SYSVGES), con laboratorio, principio activo, código de barras, código DIGEMID y carga masiva desde CSV o Excel |
 | <img src="docs/assets/icons/boxes.svg" width="16" /> | **Inventario** | Control de lotes con lógica FEFO y alertas de vencimiento a 90, 60 y 30 días |
-| <img src="docs/assets/icons/scan-barcode.svg" width="16" /> | **Punto de venta** | Búsqueda indexada por nombre, principio activo o código de barras, con venta por unidad, blíster o caja |
-| <img src="docs/assets/icons/receipt.svg" width="16" /> | **Facturación** | Boletas y facturas electrónicas con envío a la SUNAT desde la misma pantalla de cobro |
+| <img src="docs/assets/icons/scan-barcode.svg" width="16" /> | **Punto de venta** | Búsqueda por nombre o principio activo, lectura de código de barras con lector USB o con la cámara, venta por unidad, blíster o caja, cobro mixto y modo sin conexión |
+| <img src="docs/assets/icons/receipt.svg" width="16" /> | **Facturación** | Boletas y facturas electrónicas firmadas y enviadas a la SUNAT (entorno beta) por un microservicio aparte, con CDR guardado |
+| <img src="docs/assets/icons/receipt.svg" width="16" /> | **Ticket térmico** | Ticket de venta y cierre de caja en 80 o 58 mm: ESC/POS directo a la ticketera desde la app de escritorio, y HTML con `window.print()` en el navegador o como respaldo si la ticketera no está |
+| <img src="docs/assets/icons/boxes.svg" width="16" /> | **Caja** | Apertura, movimientos, arqueo y cierre de turno con ticket de cierre (rango de comprobantes, IGV y cobro por medio de pago) |
 | <img src="docs/assets/icons/truck.svg" width="16" /> | **Abastecimiento** | Proveedores, órdenes de compra y conciliación con el catálogo DIGEMID |
 | <img src="docs/assets/icons/chart-line.svg" width="16" /> | **Reportes** | Tablero de indicadores en tiempo real y exportación a CSV |
 
@@ -53,18 +57,22 @@ de artículos.
 
 Arquitectura en capas con API REST sin estado. El desacople entre Frontend y
 Backend permite que la misma API atienda al navegador, a la aplicación de
-escritorio empaquetada con Tauri y al portal público del cliente.
+escritorio (Tauri 2, v1.0.0) y al portal público del cliente. La firma y el
+envío a la SUNAT viven en un microservicio propio que custodia el certificado.
 
 ```
-Presentación     Vue 3 · TypeScript · Pinia · Tailwind CSS · Tauri
+Presentación     Vue 3 · TypeScript · Pinia · Tailwind CSS
+                 App de escritorio Tauri 2 (Rust): impresión ESC/POS 80/58 mm
      │
-Aplicación       20 controladores REST · middleware de rol, CORS y auditoría
+Aplicación       38 controladores REST · 134 rutas · middleware de rol, CORS y auditoría
      │
-Dominio          Ventas · Inventario FEFO · Compras · Facturación · SunatClient
+Dominio          Ventas · Inventario FEFO · Caja · Compras · Facturación · SunatClient
+     │                                                        │
+Persistencia     Eloquent · 68 migraciones · PostgreSQL 16     │ HTTPS + token
+     │                                                        ▼
+Integración      servicio-sunat (PHP + Greenter): XML UBL 2.1, firma, envío y CDR
      │
-Persistencia     Eloquent ORM · 45 migraciones versionadas · PostgreSQL 16
-     │
-Infraestructura  HTTPS · CI/CD · health checks · respaldos · monitoreo
+Infraestructura  Vercel · Render · Neon · HTTPS · health checks · respaldos
 ```
 
 <br />
@@ -74,17 +82,20 @@ Infraestructura  HTTPS · CI/CD · health checks · respaldos · monitoreo
 ```
 botica_san_juan/
 ├── botica-san-juan-backend/     API REST en Laravel 12
-│   ├── app/Http/Controllers/    20 controladores
+│   ├── app/Http/Controllers/    38 controladores
 │   ├── app/Http/Middleware/     Rol · CORS · auditoría · cabeceras de seguridad
-│   ├── app/Services/            Integración con la SUNAT
-│   ├── database/migrations/     45 migraciones versionadas
-│   └── tests/                   150 pruebas automatizadas (última corrida registrada)
+│   ├── app/Services/            Ventas, inventario, caja, facturación, representación impresa
+│   ├── app/Console/Commands/    26 comandos (importación y comparación con SYSVGES, SUNAT…)
+│   ├── database/migrations/     68 migraciones versionadas
+│   └── tests/                   672 pruebas (71 archivos)
 ├── botica-san-juan-frontend/    SPA en Vue 3 + TypeScript
-│   └── src/
-│       ├── admin/               Panel administrativo (13 vistas)
-│       ├── auth/                Autenticación
-│       ├── client/              Portal público
-│       └── services/            Cliente HTTP con interceptores
+│   ├── src/
+│   │   ├── admin/               Panel administrativo (16 vistas)
+│   │   ├── auth/                Autenticación
+│   │   ├── client/              Portal público
+│   │   └── services/            Cliente HTTP, puente de impresión nativa
+│   └── src-tauri/               App de escritorio Tauri 2 (Rust, ESC/POS)
+├── servicio-sunat/              Microservicio de firma y envío a la SUNAT (Greenter)
 ├── infra/                       Infraestructura como código
 │   ├── backup/                  Respaldo y restauración de PostgreSQL
 │   ├── migracion/               Migración de SQLite a PostgreSQL
@@ -99,7 +110,7 @@ botica_san_juan/
 
 <img src="docs/assets/icons/rocket.svg" width="18" align="top" />  **Puesta en marcha**
 
-**Requisitos:** PHP 8.3 o superior con `pdo_pgsql`, Composer, Node 20 o superior y PostgreSQL 16.
+**Requisitos:** PHP 8.4 con `pdo_pgsql` (y `soap` para `servicio-sunat`), Composer, Node 22.12 o superior, pnpm 12.4.2 y PostgreSQL 16. Para compilar la app de escritorio: Rust estable y las herramientas de compilación de Windows.
 
 ```bash
 # 1. Base de datos
@@ -114,28 +125,33 @@ php artisan serve --port=8083
 
 # 3. Frontend
 cd ../botica-san-juan-frontend
-npm install
+pnpm install
 cp .env.example .env
-npm run dev
+pnpm dev
+
+# 4. (Opcional) App de escritorio e instalador NSIS
+pnpm tauri build --bundles nsis
 ```
 
 El sistema queda disponible en `http://localhost:5173` y la API en `http://localhost:8083/api`.
+El instalador queda en `src-tauri/target/release/bundle/nsis/Boticas San Juan POS_1.0.0_x64-setup.exe`.
 
 <br />
 
 <img src="docs/assets/icons/flask.svg" width="18" align="top" />  **Pruebas**
 
-```bash
-cd botica-san-juan-backend && php artisan test      # 150 pruebas, 458 aserciones (corrida del 21/10/2026)
-cd botica-san-juan-frontend && npm run type-check   # verificación de tipos
-```
+| Suite | Comando | Resultado al 6/12/2026 |
+|---|---|---|
+| Backend (PHPUnit, PostgreSQL) | `cd botica-san-juan-backend && php artisan test` | 672 pruebas |
+| Frontend (Vitest) | `cd botica-san-juan-frontend && pnpm vitest run` | 315 pruebas en 52 archivos |
+| Tipos | `pnpm vue-tsc --build --force` | Sin errores |
+| App de escritorio (Rust) | `cd src-tauri && cargo test` | 12 pruebas |
+| `servicio-sunat` | `cd servicio-sunat && vendor/bin/phpunit` | 37 pruebas |
 
-Las pruebas cubren autenticación, autorización por rol, gestión de productos,
-carrito y checkout, ventas de mostrador, trazabilidad de lotes, fusión de
-duplicados del catálogo, envío a la SUNAT, búsqueda de comprobantes, endpoints
-de salud y cabeceras de seguridad. La cifra de 107 es la de la última corrida
-registrada en [`E5a`](docs/evidencias/E5a-pruebas-automatizadas.txt) (6 de
-octubre de 2026, PostgreSQL 16); el código contiene hoy 119 métodos de prueba.
+Las pruebas cubren autenticación y MFA, autorización por rol, catálogo,
+ventas de mostrador con lotes FEFO, caja y cierre, facturación y envío a la
+SUNAT, ticket térmico (ESC/POS y HTML), escaneo de códigos de barras,
+importación y comparación con SYSVGES, salud y cabeceras de seguridad.
 
 <br />
 
@@ -161,7 +177,9 @@ Los mensajes de commit siguen la convención
 
 | Documento | Contenido |
 |---|---|
-| [`AUDITORIA_Y_PLAN.md`](AUDITORIA_Y_PLAN.md) | Auditoría técnica con hallazgos clasificados por severidad |
+| [`AUDITORIA_Y_PLAN.md`](AUDITORIA_Y_PLAN.md) | Auditoría técnica de agosto y estado actual de cada hallazgo |
+| [`DESPLIEGUE.md`](DESPLIEGUE.md) | Arquitectura desplegada, variables de entorno e instalador de escritorio |
+| [`FACTURACION-SUNAT.md`](docs/FACTURACION-SUNAT.md) | Facturación electrónica: estado y pasos para producción |
 | [`CAMBIOS_BLOQUE1.md`](docs/CAMBIOS_BLOQUE1.md) | Registro de cambios del bloque de fundamentos |
 | [`infra/migracion/GUIA_MIGRACION_POSTGRESQL.md`](infra/migracion/GUIA_MIGRACION_POSTGRESQL.md) | Migración de SQLite a PostgreSQL paso a paso |
 | [`GO_LIVE_CHECKLIST.md`](docs/GO_LIVE_CHECKLIST.md) | Verificación previa a producción |
@@ -175,14 +193,15 @@ Los mensajes de commit siguen la convención
 
 | Componente | Estado |
 |---|:---:|
-| V1 desplegada en producción: Vercel (front), Render (API) y Neon (PostgreSQL 16) | Operativa |
-| Catálogo depurado de 3 361 a 884 productos (869 grupos duplicados fusionados; E2a, E2b) | Operativa en producción: 884 productos en el entorno desplegado (smoke test E10) |
-| API REST con 20 controladores y 45 migraciones | Operativa |
-| Seguridad: roles, doble factor y auditoría | Operativa |
-| Panel administrativo con 13 vistas | Operativa |
-| Suite de 150 pruebas automatizadas (E5a) | Operativa |
-| Punto de venta con descuento de stock por lotes FEFO (E7) | Operativa y verificada |
-| Integración con la SUNAT | Parcial: envío asíncrono implementado; la emisión tributaria real sigue pendiente |
+| v1.0.0 desplegada: Vercel (front), Render (API y `servicio-sunat`) y Neon (PostgreSQL 16) | Operativa |
+| Catálogo real de SYSVGES: 1 221 productos, 121 proveedores, 76 309 unidades en 1 134 lotes activos | Operativa en Neon |
+| API REST con 38 controladores, 134 rutas y 68 migraciones | Operativa |
+| Seguridad: roles, doble factor, auditoría y cambio de contraseña desde Mi Perfil | Operativa |
+| Panel administrativo con 16 vistas | Operativa |
+| Punto de venta con lotes FEFO, lector de códigos y cámara | Operativa |
+| App de escritorio Tauri 2 (v1.0.0) con impresión ESC/POS 80/58 mm y respaldo HTML | Operativa; instalador NSIS |
+| Integración con la SUNAT | Beta: boletas firmadas y aceptadas por la SUNAT beta (CDR código 0). Producción pendiente del certificado digital real |
+| Corte final con SYSVGES | Pendiente: `legado:comparar-sysvfarm` listo; falta una lectura en vivo de la PC de la botica |
 
 <br />
 
