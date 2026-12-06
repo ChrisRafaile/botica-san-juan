@@ -23,8 +23,17 @@ describe('usePuntoVenta.buscarPorCodigo', () => {
 
     const hallado = await buscarPorCodigo(' 7750182000123 ')
 
-    expect(get).toHaveBeenCalledWith('/pos/productos', { params: { codigo: '7750182000123' } })
+    expect(get).toHaveBeenCalledWith('/pos/productos', {
+      params: { codigo: '7750182000123', q: '7750182000123', limit: 50 },
+    })
     expect(hallado?.id).toBe(7)
+  })
+
+  it('con un servidor antiguo descarta lo que solo coincide por nombre', async () => {
+    get.mockResolvedValue({ data: { data: [producto(4, '111'), producto(5, '7750182000123')] } })
+    const { buscarPorCodigo } = usePuntoVenta()
+
+    expect((await buscarPorCodigo('7750182000123'))?.id).toBe(5)
   })
 
   it('devuelve null si el código no está registrado', async () => {

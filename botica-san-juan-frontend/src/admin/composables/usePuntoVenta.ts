@@ -347,7 +347,12 @@ export function usePuntoVenta() {
     if (preferirLocal) return enLocal()
 
     try {
-      const { data } = await api.get<{ data: ProductoPos[] }>('/pos/productos', { params: { codigo: limpio } })
+      /* `q` va también para un servidor aún sin el parámetro `codigo`: su
+         búsqueda por texto ya compara el código exacto, y aquí solo se acepta
+         la coincidencia exacta. */
+      const { data } = await api.get<{ data: ProductoPos[] }>('/pos/productos', {
+        params: { codigo: limpio, q: limpio, limit: 50 },
+      })
       return data.data.find((p) => p.codigo_barras?.trim() === limpio) ?? null
     } catch (error: unknown) {
       if ((error as { response?: unknown })?.response !== undefined) throw error
