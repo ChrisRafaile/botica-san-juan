@@ -38,21 +38,22 @@ class DatosFiscales
     public const ANCHOS_TICKET = ['80mm', '58mm'];
 
     /**
-     * Valores oficiales del emisor. Los que no se conocen (dirección,
-     * teléfono, correo, horario) no se inventan: quedan nulos, caen al
-     * entorno y el dueño los completa desde Configuración.
+     * Valores oficiales del emisor. Los que no se conocen (teléfono, correo,
+     * horario) no se inventan: quedan nulos, caen al entorno y el dueño los
+     * completa desde Configuración. La impresora es la cola de comprobantes
+     * de la POS-80C del local.
      */
     public const OFICIALES = [
         'ruc'               => '10075148297',
         'razon_social'      => 'RAFAILE ORUE RUTHERFORD LINCOLN',
         'nombre_comercial'  => 'BOTICAS SAN JUAN',
-        'direccion'         => null,
+        'direccion'         => 'Av. Santa Rosa 103, San Juan de Lurigancho, Lima',
         'telefono'          => null,
         'correo'            => null,
         'horario'           => null,
         'igv'               => 18,
         'ancho_ticket'      => '80mm',
-        'impresora_termica' => null,
+        'impresora_termica' => 'F_ELECT METRITO',
     ];
 
     /** Campo propio → clave de `config/company.php` que lo respalda. */

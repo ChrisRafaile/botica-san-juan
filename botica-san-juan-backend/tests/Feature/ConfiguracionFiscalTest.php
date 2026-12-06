@@ -103,12 +103,28 @@ class ConfiguracionFiscalTest extends TestCase
             ->assertJsonPath('nombre_comercial', 'BOTICAS SAN JUAN')
             ->assertJsonPath('ancho_ticket', '80mm')
             ->assertJsonPath('igv', 18)
+            ->assertJsonPath('direccion', 'Av. Santa Rosa 103, San Juan de Lurigancho, Lima')
+            ->assertJsonPath('impresora_termica', 'F_ELECT METRITO')
             /* No se inventan: vienen de COMPANY_* hasta que el dueño los escriba. */
-            ->assertJsonPath('direccion', 'Jr. Del Entorno 456, Lima')
             ->assertJsonPath('telefono', '01 555 0000')
             ->assertJsonPath('correo', 'entorno@botica.test')
-            ->assertJsonPath('horario', '')
-            ->assertJsonPath('impresora_termica', '');
+            ->assertJsonPath('horario', '');
+    }
+
+    public function test_completar_direccion_e_impresora_no_pisa_lo_que_el_duenio_escribio(): void
+    {
+        $migracion = require database_path('migrations/2026_12_06_120000_completar_direccion_e_impresora_del_emisor.php');
+
+        Configuracion::guardar(DatosFiscales::CLAVE, array_merge(
+            Configuracion::leer(DatosFiscales::CLAVE),
+            ['direccion' => 'Av. Propia 1', 'impresora_termica' => null],
+        ));
+        $migracion->up();
+
+        $guardado = Configuracion::leer(DatosFiscales::CLAVE);
+        $this->assertSame('Av. Propia 1', $guardado['direccion']);
+        $this->assertSame('F_ELECT METRITO', $guardado['impresora_termica']);
+        $this->assertSame(self::RUC_REAL, $guardado['ruc']);
     }
 
     public function test_sin_sesion_no_hay_acceso(): void
@@ -277,7 +293,7 @@ class ConfiguracionFiscalTest extends TestCase
             'ruc'              => self::RUC_REAL,
             'razon_social'     => self::RAZON_REAL,
             'nombre_comercial' => 'BOTICAS SAN JUAN',
-            'direccion'        => 'Jr. Del Entorno 456, Lima',
+            'direccion'        => 'Av. Santa Rosa 103, San Juan de Lurigancho, Lima',
         ], $payload['emisor']);
     }
 
