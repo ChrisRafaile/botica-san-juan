@@ -18,7 +18,7 @@ código de `main` (v1.0.0).
 | A-04 | Clientes HTTP `.js` duplicados | **Resuelto** | No quedan `.js` en `src/services/` |
 | A-05 | Archivos de depuración en el backend | **Resuelto** | No hay `check_*.php` ni `test_*.php` en la raíz |
 | A-06 | `test_hash.php` con contraseña | **Resuelto** | Archivo eliminado |
-| M-01 | Sin pruebas | **Resuelto** | 672 pruebas de backend, 315 de Vitest, 12 de Rust y 37 de `servicio-sunat` |
+| M-01 | Sin pruebas | **Resuelto** | 672 pruebas de backend, 318 de Vitest, 12 de Rust y 37 de `servicio-sunat` |
 | M-02 | Validación inline | **Parcial** | 6 Form Requests; la mayoría de controladores sigue validando inline |
 | M-03 | Vistas monolíticas | **Abierto** | `AdminPosView` 1 893 líneas, `AdminBulkUploadView` 1 649, `AdminSupplyView` 1 363, `AdminProductsView` 1 283 |
 | M-04 | `console.log` en la API | **Resuelto** | Retirado del módulo de API |

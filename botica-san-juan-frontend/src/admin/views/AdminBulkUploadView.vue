@@ -117,6 +117,7 @@
                 <div
                   class="mt-1 flex justify-center px-6 pt-8 pb-10 border-2 border-dashed rounded-2xl transition-all duration-300 group-hover:border-botica-400 group-hover:bg-botica-50/50"
                   :class="{ 'bg-botica-50 border-botica-400 shadow-lg': isDragOver, 'border-borde-base': !isDragOver && !file, 'border-exito-500 bg-exito-50': file }"
+                  @dragenter.prevent="onDragOver"
                   @dragover.prevent="onDragOver"
                   @dragleave.prevent="onDragLeave"
                   @drop.prevent="handleDrop"

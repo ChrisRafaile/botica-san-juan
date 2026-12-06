@@ -1,0 +1,61 @@
+name: Release
+
+# Al subir a main: lee la versión de la app de escritorio y, si su tag o su
+# Release no existen todavía, los crea con notas generadas por GitHub.
+# Para publicar una versión nueva basta con subir la versión en
+# src-tauri/tauri.conf.json y package.json (deben coincidir).
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Leer la versión
+        id: version
+        shell: bash
+        run: |
+          set -euo pipefail
+          tauri=$(jq -r '.version' botica-san-juan-frontend/src-tauri/tauri.conf.json)
+          paquete=$(jq -r '.version' botica-san-juan-frontend/package.json)
+          if [ "$tauri" != "$paquete" ]; then
+            echo "::error::La versión de tauri.conf.json ($tauri) y la de package.json ($paquete) no coinciden."
+            exit 1
+          fi
+          echo "tag=v$tauri" >> "$GITHUB_OUTPUT"
+          echo "Versión: v$tauri"
+
+      - name: Crear tag y Release si faltan
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          set -euo pipefail
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "La Release $TAG ya existe; nada que hacer."
+            exit 0
+          fi
+
+          if git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null; then
+            # El tag ya existe (p. ej. creado a mano): se publica su Release
+            # sin moverlo.
+            gh release create "$TAG" --verify-tag --title "$TAG" --generate-notes --latest
+          else
+            gh release create "$TAG" --target "$GITHUB_SHA" --title "$TAG" --generate-notes --latest
+          fi
+          echo "Publicada la Release $TAG."

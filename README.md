@@ -17,7 +17,7 @@ con control de lotes, trazabilidad de vencimientos y facturación electrónica S
 ![TypeScript](https://img.shields.io/badge/TypeScript-5.9-3178C6?style=flat-square&logo=typescript&logoColor=white)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-4169E1?style=flat-square&logo=postgresql&logoColor=white)
 ![Tauri](https://img.shields.io/badge/Tauri-2-24C8DB?style=flat-square&logo=tauri&logoColor=white)
-![Tests](https://img.shields.io/badge/tests-1036%20passing-22C55E?style=flat-square)
+![Tests](https://img.shields.io/badge/tests-1039%20passing-22C55E?style=flat-square)
 ![Versión](https://img.shields.io/badge/versión-1.0.0-0F766E?style=flat-square)
 
 </div>
@@ -143,7 +143,7 @@ El instalador queda en `src-tauri/target/release/bundle/nsis/Boticas San Juan PO
 | Suite | Comando | Resultado al 6/12/2026 |
 |---|---|---|
 | Backend (PHPUnit, PostgreSQL) | `cd botica-san-juan-backend && php artisan test` | 672 pruebas |
-| Frontend (Vitest) | `cd botica-san-juan-frontend && pnpm vitest run` | 315 pruebas en 52 archivos |
+| Frontend (Vitest) | `cd botica-san-juan-frontend && pnpm vitest run` | 318 pruebas en 53 archivos |
 | Tipos | `pnpm vue-tsc --build --force` | Sin errores |
 | App de escritorio (Rust) | `cd src-tauri && cargo test` | 12 pruebas |
 | `servicio-sunat` | `cd servicio-sunat && vendor/bin/phpunit` | 37 pruebas |
@@ -166,6 +166,11 @@ flujo Git simplificado:
 | `develop` | Integración continua del desarrollo |
 | `feature/hu-XX-descripcion` | Una rama por historia de usuario |
 | `hotfix/descripcion` | Corrección urgente sobre producción |
+
+Cada push a `main` ejecuta `.github/workflows/release.yml`: lee la versión de
+`src-tauri/tauri.conf.json` y, si su tag `v<versión>` o su Release no existen,
+los crea con notas generadas. Para publicar una versión basta con subirla en
+`tauri.conf.json` y `package.json`.
 
 Los mensajes de commit siguen la convención
 [Conventional Commits](https://www.conventionalcommits.org/es/):
