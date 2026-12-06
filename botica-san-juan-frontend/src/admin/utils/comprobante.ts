@@ -6,6 +6,12 @@
  * solo para avisar antes de cobrar, no para sustituir esa comprobación.
  */
 import type { TipoComprobante } from '@/offline/tipos'
+import {
+  esEscritorio,
+  imprimirTicketTermico,
+  type LineaTicket,
+  type TicketTermico,
+} from '@/services/impresionNativa'
 
 /** Una boleta de más de este importe debe identificar al comprador. */
 export const UMBRAL_BOLETA_IDENTIFICADA = 700
@@ -112,4 +118,449 @@ export async function qrSunatDataUrl(campos: CamposQrSunat, tamano = 220): Promi
     width: tamano,
     color: { dark: '#000000', light: '#ffffff' },
   })
+}
+
+/* ------------------------------------------------------------------------
+ * Plantilla de ticket térmico (80 mm · 72.1 mm POS-80C y 58 mm · 48 mm)
+ *
+ * Consume el JSON que devuelve GET /facturacion/documentos/{id}/ticket y
+ * genera HTML autónomo listo para impresión térmica, con encabezado real de
+ * Boticas San Juan y código QR SUNAT centrado y nítido (pixelated / crisp).
+ * --------------------------------------------------------------------- */
+
+export type AnchoTicketTermico = '80mm' | '58mm'
+
+export interface EspecificacionTicket {
+  papelMm: number
+  /** Área útil de cabezal térmico (72.1 mm para POS-80C de 80 mm; 48 mm para 58 mm). */
+  imprimibleMm: number
+  qrMm: number
+  qrPx: number
+  fuentePt: number
+}
+
+export const ESPECIFICACIONES_TICKET: Record<AnchoTicketTermico, EspecificacionTicket> = {
+  '80mm': {
+    papelMm: 80,
+    imprimibleMm: 72.1,
+    qrMm: 34,
+    qrPx: 260,
+    fuentePt: 9,
+  },
+  '58mm': {
+    papelMm: 58,
+    imprimibleMm: 48,
+    qrMm: 28,
+    qrPx: 220,
+    fuentePt: 8,
+  },
+}
+
+/** Datos oficiales por defecto cuando algún campo del emisor llega vacío. */
+export const EMISOR_OFICIAL_TICKET = {
+  ruc: '10075148297',
+  razon_social: 'RAFAILE ORUE RUTHERFORD LINCOLN',
+  nombre_comercial: 'BOTICAS SAN JUAN',
+} as const
+
+export interface DatosTicketTermico {
+  emisor: {
+    ruc: string
+    razon_social: string
+    nombre_comercial: string
+    direccion?: string
+    telefono?: string
+    email?: string
+    horario?: string
+  }
+  comprobante: {
+    denominacion: string
+    serie: string
+    numero: string
+    identificador: string
+    fecha_emision: string
+    hora_emision?: string
+    medio_pago?: string
+  }
+  cliente: {
+    tipo_documento?: string
+    etiqueta_documento: string
+    numero_documento: string
+    nombre: string
+  }
+  items: {
+    descripcion: string
+    cantidad: number
+    unidad?: string
+    precio_unitario: number
+    importe: number
+  }[]
+  totales: {
+    gravada: number
+    exonerada: number
+    inafecta: number
+    igv: number
+    porcentaje_igv: number
+    total: number
+  }
+  importe_en_letras: string
+  qr: {
+    campos: CamposQrSunat
+    cadena?: string
+  }
+  leyenda?: string
+  consulta?: string
+  ancho_ticket?: AnchoTicketTermico
+  impresora_termica?: string
+}
+
+function escaparHtml(texto: unknown): string {
+  return String(texto ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;')
+}
+
+function resolverAncho(ancho?: string): AnchoTicketTermico {
+  return ancho === '58mm' ? '58mm' : '80mm'
+}
+
+/**
+ * Construye el HTML completo de impresión térmica para 80 mm (72.1 mm POS-80C)
+ * o 58 mm (48 mm) con el QR SUNAT centrado y nítido.
+ */
+export function htmlTicketTermico(
+  datos: DatosTicketTermico,
+  qrDataUrl: string,
+  opciones?: { ancho?: AnchoTicketTermico },
+): string {
+  const ancho = resolverAncho(opciones?.ancho ?? datos.ancho_ticket)
+  const spec = ESPECIFICACIONES_TICKET[ancho]
+
+  const nombreComercial = (datos.emisor.nombre_comercial || EMISOR_OFICIAL_TICKET.nombre_comercial).trim()
+  const razonSocial = (datos.emisor.razon_social || EMISOR_OFICIAL_TICKET.razon_social).trim()
+  const ruc = (datos.emisor.ruc || EMISOR_OFICIAL_TICKET.ruc).trim()
+  const direccion = (datos.emisor.direccion ?? '').trim()
+  const telefono = (datos.emisor.telefono ?? '').trim()
+  const horario = (datos.emisor.horario ?? '').trim()
+
+  const filasItems = datos.items
+    .map((item) => {
+      const unidad = item.unidad ? ` (${escaparHtml(item.unidad)})` : ''
+      return `<tr>
+        <td class="col-desc">${escaparHtml(item.descripcion)}${unidad}</td>
+        <td class="col-num">${escaparHtml(item.cantidad)}</td>
+        <td class="col-num">${importe(item.precio_unitario)}</td>
+        <td class="col-num">${importe(item.importe)}</td>
+      </tr>`
+    })
+    .join('')
+
+  const lineasTotales = [
+    datos.totales.gravada > 0
+      ? `<div class="fila-total"><span>OP. GRAVADA</span><span>S/ ${importe(datos.totales.gravada)}</span></div>`
+      : '',
+    datos.totales.exonerada > 0
+      ? `<div class="fila-total"><span>OP. EXONERADA</span><span>S/ ${importe(datos.totales.exonerada)}</span></div>`
+      : '',
+    datos.totales.inafecta > 0
+      ? `<div class="fila-total"><span>OP. INAFECTA</span><span>S/ ${importe(datos.totales.inafecta)}</span></div>`
+      : '',
+    `<div class="fila-total"><span>IGV (${escaparHtml(datos.totales.porcentaje_igv)}%)</span><span>S/ ${importe(datos.totales.igv)}</span></div>`,
+    `<div class="fila-total total-final"><span>TOTAL</span><span>S/ ${importe(datos.totales.total)}</span></div>`,
+  ]
+    .filter(Boolean)
+    .join('')
+
+  const fechaHora = [datos.comprobante.fecha_emision, datos.comprobante.hora_emision]
+    .filter(Boolean)
+    .join(' ')
+
+  return `<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <title>${escaparHtml(datos.comprobante.identificador)} · ${escaparHtml(nombreComercial)}</title>
+  <style>
+    @page {
+      size: ${spec.papelMm}mm auto;
+      margin: 0;
+    }
+    * {
+      box-sizing: border-box;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: #ffffff;
+      color: #000000;
+      font-family: "Courier New", Courier, monospace;
+      font-size: ${spec.fuentePt}pt;
+      line-height: 1.25;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+    .ticket {
+      width: ${spec.imprimibleMm}mm;
+      max-width: ${spec.imprimibleMm}mm;
+      margin: 0 auto;
+      padding: 2mm 0;
+    }
+    .centro { text-align: center; }
+    .negrita { font-weight: 700; }
+    .nombre-comercial { font-size: ${spec.fuentePt + 2}pt; font-weight: 700; text-transform: uppercase; letter-spacing: 0.4px; }
+    .razon-social { font-size: ${spec.fuentePt - 0.5}pt; font-weight: 700; text-transform: uppercase; margin-top: 1px; }
+    .ruc { font-weight: 700; margin-top: 2px; }
+    .meta { font-size: ${spec.fuentePt - 1}pt; margin-top: 1px; }
+    .separador { border-top: 1px dashed #000000; margin: 5px 0; }
+    .recuadro-doc { border-top: 1px dashed #000000; border-bottom: 1px dashed #000000; padding: 4px 0; margin: 5px 0; text-align: center; }
+    .recuadro-doc .denom { font-weight: 700; text-transform: uppercase; }
+    .recuadro-doc .serie { font-size: ${spec.fuentePt + 1}pt; font-weight: 700; margin-top: 1px; }
+    .datos-fila { display: flex; justify-content: space-between; gap: 6px; font-size: ${spec.fuentePt - 0.5}pt; }
+    table.items { width: 100%; border-collapse: collapse; margin-top: 4px; font-size: ${spec.fuentePt - 0.8}pt; }
+    table.items th { border-bottom: 1px dashed #000000; padding: 2px 0; text-align: left; font-weight: 700; }
+    table.items th.col-num, table.items td.col-num { text-align: right; white-space: nowrap; padding-left: 3px; }
+    table.items td { padding: 2px 0; vertical-align: top; }
+    table.items td.col-desc { word-break: break-word; }
+    .totales { margin-top: 4px; }
+    .fila-total { display: flex; justify-content: space-between; font-size: ${spec.fuentePt - 0.5}pt; }
+    .total-final { font-size: ${spec.fuentePt + 1}pt; font-weight: 700; margin-top: 2px; padding-top: 2px; border-top: 1px dashed #000000; }
+    .letras { margin-top: 4px; font-size: ${spec.fuentePt - 1}pt; text-transform: uppercase; }
+    .bloque-qr { text-align: center; margin: 7px 0 4px; }
+    .qr-sunat {
+      display: block;
+      margin: 0 auto;
+      width: ${spec.qrMm}mm;
+      height: ${spec.qrMm}mm;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+    }
+    .pie { text-align: center; font-size: ${spec.fuentePt - 1.2}pt; margin-top: 4px; }
+  </style>
+</head>
+<body>
+  <article class="ticket" data-ancho="${ancho}" data-imprimible-mm="${spec.imprimibleMm}">
+    <header class="centro">
+      <div class="nombre-comercial">${escaparHtml(nombreComercial)}</div>
+      <div class="razon-social">${escaparHtml(razonSocial)}</div>
+      <div class="ruc">RUC ${escaparHtml(ruc)}</div>
+      ${direccion ? `<div class="meta">${escaparHtml(direccion)}</div>` : ''}
+      ${telefono ? `<div class="meta">Tel: ${escaparHtml(telefono)}</div>` : ''}
+      ${horario ? `<div class="meta">${escaparHtml(horario)}</div>` : ''}
+    </header>
+
+    <section class="recuadro-doc">
+      <div class="denom">${escaparHtml(datos.comprobante.denominacion)}</div>
+      <div class="serie">${escaparHtml(datos.comprobante.identificador)}</div>
+    </section>
+
+    <section>
+      <div class="datos-fila"><span>Fecha:</span><span>${escaparHtml(fechaHora)}</span></div>
+      ${datos.comprobante.medio_pago ? `<div class="datos-fila"><span>Pago:</span><span>${escaparHtml(datos.comprobante.medio_pago)}</span></div>` : ''}
+      <div class="datos-fila"><span>Cliente:</span><span>${escaparHtml(datos.cliente.nombre)}</span></div>
+      <div class="datos-fila"><span>${escaparHtml(datos.cliente.etiqueta_documento)}:</span><span>${escaparHtml(datos.cliente.numero_documento)}</span></div>
+    </section>
+
+    <div class="separador"></div>
+
+    <table class="items">
+      <thead>
+        <tr>
+          <th>Descripción</th>
+          <th class="col-num">Cant</th>
+          <th class="col-num">P.U.</th>
+          <th class="col-num">Imp</th>
+        </tr>
+      </thead>
+      <tbody>${filasItems}</tbody>
+    </table>
+
+    <div class="separador"></div>
+
+    <section class="totales">
+      ${lineasTotales}
+      <div class="letras">${escaparHtml(datos.importe_en_letras)}</div>
+    </section>
+
+    <section class="bloque-qr">
+      <img class="qr-sunat" src="${escaparHtml(qrDataUrl)}" alt="Código QR SUNAT ${escaparHtml(datos.comprobante.identificador)}" />
+    </section>
+
+    <footer class="pie">
+      ${datos.leyenda ? `<div>${escaparHtml(datos.leyenda)}</div>` : ''}
+      ${datos.consulta ? `<div>${escaparHtml(datos.consulta)}</div>` : ''}
+      <div class="negrita" style="margin-top:3px;">¡Gracias por su preferencia!</div>
+    </footer>
+  </article>
+</body>
+</html>`
+}
+
+/**
+ * Genera el QR SUNAT localmente en alta nitidez y compone el HTML listo para
+ * impresión térmica en 80 mm (72.1 mm POS-80C) o 58 mm.
+ */
+export async function renderizarTicketTermico(
+  datos: DatosTicketTermico,
+  opciones?: { ancho?: AnchoTicketTermico },
+): Promise<string> {
+  const ancho = resolverAncho(opciones?.ancho ?? datos.ancho_ticket)
+  const spec = ESPECIFICACIONES_TICKET[ancho]
+  const qrUrl = await qrSunatDataUrl(datos.qr.campos, spec.qrPx)
+
+  return htmlTicketTermico(datos, qrUrl, { ancho })
+}
+
+/* -----------------------------------------------------------------------
+ * Ticket térmico en ESC/POS (app de escritorio)
+ *
+ * El mismo `DatosTicketTermico` que alimenta el HTML se traduce aquí a las
+ * líneas de texto que Rust manda a la ticketera. El corte de líneas se hace
+ * en TypeScript porque Rust no vuelve a partir el texto (ver
+ * `src-tauri/src/impresion/escpos.rs`).
+ * --------------------------------------------------------------------- */
+
+/** Caracteres por línea con la fuente A: 576 puntos / 12 y 384 / 12. */
+export const COLUMNAS_TICKET: Record<AnchoTicketTermico, number> = {
+  '80mm': 48,
+  '58mm': 32,
+}
+
+/** Parte un texto en líneas de `columnas` sin cortar palabras que quepan. */
+export function partirTexto(texto: string, columnas: number): string[] {
+  const palabras = String(texto ?? '').replace(/\s+/g, ' ').trim().split(' ').filter(Boolean)
+  const lineas: string[] = []
+  let actual = ''
+
+  for (let palabra of palabras) {
+    while (palabra.length > columnas) {
+      if (actual) {
+        lineas.push(actual)
+        actual = ''
+      }
+      lineas.push(palabra.slice(0, columnas))
+      palabra = palabra.slice(columnas)
+    }
+    if (!palabra) continue
+    if (!actual) actual = palabra
+    else if (actual.length + 1 + palabra.length <= columnas) actual += ` ${palabra}`
+    else {
+      lineas.push(actual)
+      actual = palabra
+    }
+  }
+  if (actual) lineas.push(actual)
+  return lineas.length ? lineas : ['']
+}
+
+/**
+ * Etiqueta a la izquierda y valor pegado a la derecha. Si no caben juntos, la
+ * etiqueta ocupa sus propias líneas y el valor va solo, alineado a la derecha.
+ */
+export function filaDosColumnas(izquierda: string, derecha: string, columnas: number): string[] {
+  const izq = izquierda.trim()
+  const der = derecha.trim()
+  if (izq.length + 1 + der.length <= columnas) {
+    return [izq + ' '.repeat(columnas - izq.length - der.length) + der]
+  }
+  return [...partirTexto(izq, columnas), der.padStart(columnas).slice(-columnas)]
+}
+
+/** Traduce los datos del ticket al contrato `TicketTermico` de Rust. */
+export function ticketTermicoNativo(
+  datos: DatosTicketTermico,
+  opciones?: { ancho?: AnchoTicketTermico },
+): TicketTermico {
+  const ancho = resolverAncho(opciones?.ancho ?? datos.ancho_ticket)
+  const columnas = COLUMNAS_TICKET[ancho]
+  const separador: LineaTicket = { texto: '-'.repeat(columnas) }
+
+  const texto = (valor: string, extra: Omit<LineaTicket, 'texto'> = {}): LineaTicket[] =>
+    partirTexto(valor, columnas).map((t) => ({ texto: t, ...extra }))
+  const fila = (izq: string, der: string, extra: Omit<LineaTicket, 'texto'> = {}): LineaTicket[] =>
+    filaDosColumnas(izq, der, columnas).map((t) => ({ texto: t, ...extra }))
+
+  const centro = { alineacion: 'centro' as const }
+  const nombreComercial = (datos.emisor.nombre_comercial || EMISOR_OFICIAL_TICKET.nombre_comercial).trim()
+  const razonSocial = (datos.emisor.razon_social || EMISOR_OFICIAL_TICKET.razon_social).trim()
+  const ruc = (datos.emisor.ruc || EMISOR_OFICIAL_TICKET.ruc).trim()
+
+  const lineas: LineaTicket[] = [
+    // A doble ancho caben la mitad de columnas.
+    ...partirTexto(nombreComercial.toUpperCase(), Math.floor(columnas / 2))
+      .map((t) => ({ texto: t, ...centro, negrita: true, doble: true })),
+    ...texto(razonSocial.toUpperCase(), { ...centro, negrita: true }),
+    ...texto(`RUC ${ruc}`, { ...centro, negrita: true }),
+  ]
+  const direccion = (datos.emisor.direccion ?? '').trim()
+  const telefono = (datos.emisor.telefono ?? '').trim()
+  const horario = (datos.emisor.horario ?? '').trim()
+  if (direccion) lineas.push(...texto(direccion, centro))
+  if (telefono) lineas.push(...texto(`Tel: ${telefono}`, centro))
+  if (horario) lineas.push(...texto(horario, centro))
+
+  lineas.push(
+    separador,
+    ...texto(datos.comprobante.denominacion.toUpperCase(), { ...centro, negrita: true }),
+    ...texto(datos.comprobante.identificador, { ...centro, negrita: true }),
+    separador,
+  )
+
+  const fechaHora = [datos.comprobante.fecha_emision, datos.comprobante.hora_emision].filter(Boolean).join(' ')
+  lineas.push(...fila('Fecha:', fechaHora))
+  if (datos.comprobante.medio_pago) lineas.push(...fila('Pago:', datos.comprobante.medio_pago))
+  lineas.push(...texto(`Cliente: ${datos.cliente.nombre}`))
+  lineas.push(...fila(`${datos.cliente.etiqueta_documento}:`, datos.cliente.numero_documento))
+  lineas.push(separador)
+
+  for (const item of datos.items) {
+    const unidad = item.unidad ? ` (${item.unidad})` : ''
+    lineas.push(...texto(`${item.descripcion}${unidad}`))
+    lineas.push(...fila(`  ${item.cantidad} x ${importe(item.precio_unitario)}`, importe(item.importe)))
+  }
+  lineas.push(separador)
+
+  if (datos.totales.gravada > 0) lineas.push(...fila('OP. GRAVADA', `S/ ${importe(datos.totales.gravada)}`))
+  if (datos.totales.exonerada > 0) lineas.push(...fila('OP. EXONERADA', `S/ ${importe(datos.totales.exonerada)}`))
+  if (datos.totales.inafecta > 0) lineas.push(...fila('OP. INAFECTA', `S/ ${importe(datos.totales.inafecta)}`))
+  lineas.push(...fila(`IGV (${datos.totales.porcentaje_igv}%)`, `S/ ${importe(datos.totales.igv)}`))
+  lineas.push(...fila('TOTAL', `S/ ${importe(datos.totales.total)}`, { negrita: true }))
+  if (datos.importe_en_letras) lineas.push(...texto(datos.importe_en_letras.toUpperCase()))
+
+  const pie: LineaTicket[] = []
+  if (datos.leyenda) pie.push(...texto(datos.leyenda, centro))
+  if (datos.consulta) pie.push(...texto(datos.consulta, centro))
+  pie.push(...texto('¡Gracias por su preferencia!', { ...centro, negrita: true }))
+
+  const qr = datos.qr.cadena?.trim() || cadenaQrSunat(datos.qr.campos)
+
+  return { ancho, columnas, lineas, qr, pie, cortar: true }
+}
+
+/**
+ * Imprime un comprobante en la ticketera por el mejor camino disponible.
+ *
+ * - En la app de escritorio (Tauri) arma el ESC/POS y lo manda en RAW a la
+ *   cola elegida: la de `opciones.impresora`, si no la configurada en
+ *   Configuración (`impresora_termica`), y si no la predeterminada de Windows.
+ * - En el navegador compone el HTML térmico con su QR y abre el diálogo de
+ *   impresión solo con el ticket (`window.print()` en un iframe aislado).
+ *
+ * Los errores de la ticketera se propagan: un ticket que no sale tiene que
+ * notarse en el mostrador.
+ */
+export async function imprimirComprobanteTermico(
+  datos: DatosTicketTermico,
+  opciones?: { ancho?: AnchoTicketTermico; impresora?: string | null },
+): Promise<'nativo' | 'navegador'> {
+  const ancho = resolverAncho(opciones?.ancho ?? datos.ancho_ticket)
+  const impresora = opciones?.impresora?.trim() || datos.impresora_termica?.trim() || null
+  const ticket = ticketTermicoNativo(datos, { ancho })
+
+  // El HTML (con el QR rasterizado) solo sirve en el navegador.
+  const html = esEscritorio() ? undefined : await renderizarTicketTermico(datos, { ancho })
+
+  return imprimirTicketTermico(ticket, { impresora, html })
 }

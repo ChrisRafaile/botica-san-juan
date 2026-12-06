@@ -1,0 +1,11 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Permisos de la ventana del POS: lo básico de Tauri y la impresión en la ticketera. Nada de sistema de archivos, shell ni red nativa.",
+  "windows": ["main"],
+  "permissions": [
+    "core:default",
+    "allow-listar-impresoras",
+    "allow-imprimir-ticket-termico"
+  ]
+}

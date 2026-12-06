@@ -31,13 +31,23 @@ final class EnvioSunat
 {
     private ?See $see = null;
 
+    /** RUC con el que se armó `$see`: si cambia, se arma otro. */
+    private ?string $rucDelSee = null;
+
     public function __construct(private readonly Config $config)
     {
     }
 
-    private function see(): See
+    /**
+     * El cliente de Greenter con las credenciales del RUC del documento.
+     *
+     * El usuario del sobre es RUC + usuario SOL, y el RUC sale del propio
+     * comprobante (ver `Emisor`), no de otra variable: así el RUC del XML y
+     * el del usuario que lo envía no pueden ser distintos.
+     */
+    private function see(string $ruc): See
     {
-        if ($this->see !== null) {
+        if ($this->see !== null && $this->rucDelSee === $ruc) {
             return $this->see;
         }
 
@@ -51,18 +61,28 @@ final class EnvioSunat
                 : SunatEndpoints::FE_BETA
         );
         $see->setClaveSOL(
-            $this->config->obligatorio('COMPANY_RUC'),
+            $ruc,
             $this->config->obligatorio('SUNAT_SOL_USUARIO'),
             $this->config->obligatorio('SUNAT_SOL_CLAVE'),
         );
 
+        $this->rucDelSee = $ruc;
+
         return $this->see = $see;
+    }
+
+    /** RUC del emisor del documento; COMPANY_RUC si el documento no lo trae. */
+    private function rucDe(DocumentInterface $documento): string
+    {
+        $ruc = method_exists($documento, 'getCompany') ? (string) $documento->getCompany()?->getRuc() : '';
+
+        return $ruc !== '' ? $ruc : $this->config->obligatorio('COMPANY_RUC');
     }
 
     /** Firma y devuelve el XML UBL firmado, SIN enviarlo. Para pruebas offline. */
     public function firmar(DocumentInterface $documento): string
     {
-        $xml = $this->see()->getXmlSigned($documento);
+        $xml = $this->see($this->rucDe($documento))->getXmlSigned($documento);
 
         if ($xml === null || $xml === '') {
             throw new RuntimeException('Greenter no devolvió XML firmado.');
@@ -80,7 +100,7 @@ final class EnvioSunat
     public function enviar(DocumentInterface $documento): array
     {
         try {
-            $resultado = $this->see()->send($documento);
+            $resultado = $this->see($this->rucDe($documento))->send($documento);
         } catch (Throwable $e) {
             // No se pudo completar el viaje: pendiente, se reintenta.
             return $this->respuesta(false, 'pendiente', '', 'No se pudo enviar a la SUNAT: '.$e->getMessage(), $this->xmlFirmado());

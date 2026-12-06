@@ -268,6 +268,17 @@ class FacturacionController extends Controller
         ]);
     }
 
+    /**
+     * Datos del ticket térmico (80 o 58 mm): emisor, comprobante, cliente,
+     * ítems, totales, importe en letras, medio de pago, campos del QR, ancho
+     * y cola de impresión. El panel arma con ellos la vista previa y la caja
+     * los imprime; las cifras son las mismas que las del PDF.
+     */
+    public function datosTicket(ComprobanteElectronico $comprobante)
+    {
+        return response()->json($this->representacion->ticket($comprobante));
+    }
+
     public function descargarPdf(ComprobanteElectronico $comprobante)
     {
         return $this->representacion->pdf($comprobante)

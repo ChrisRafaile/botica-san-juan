@@ -4,6 +4,7 @@ namespace App\Services\Sunat;
 
 use App\Models\ComprobanteElectronico;
 use App\Models\Producto;
+use App\Services\DatosFiscales;
 use App\Services\DesgloseFiscalService;
 
 /**
@@ -30,14 +31,23 @@ use App\Services\DesgloseFiscalService;
  * Se usa `pedido_detalle.tipo_afectacion_igv`, la foto tomada el día de la
  * venta, no la del producto hoy: una boleta ya emitida debe seguir declarando
  * lo que declaró aunque mañana cambie la lista de exonerados.
+ *
+ * EL EMISOR VIAJA EN CADA ENVIO
+ *
+ * El RUC y la razón social salen de los datos fiscales (Configuración), los
+ * mismos que imprimen el PDF, el QR y el ticket. El firmante los usa para el
+ * XML y comprueba que el RUC coincida con el de su usuario SOL: así el RUC
+ * declarado y el impreso no pueden separarse sin que el envío se detenga.
  */
 class PayloadComprobante
 {
     /** Catálogo 06: «DOC.TRIB.NO.DOM.SIN.RUC», el de clientes varios. */
     public const SIN_DOCUMENTO = '0';
 
-    public function __construct(private readonly DesgloseFiscalService $desglose)
-    {
+    public function __construct(
+        private readonly DesgloseFiscalService $desglose,
+        private readonly DatosFiscales $fiscales,
+    ) {
     }
 
     /** @return array<string, mixed> */
@@ -68,7 +78,15 @@ class PayloadComprobante
             ];
         }
 
+        $emisor = $this->fiscales->todos();
+
         return [
+            'emisor' => [
+                'ruc' => $emisor['ruc'],
+                'razon_social' => $emisor['razon_social'],
+                'nombre_comercial' => $emisor['nombre_comercial'],
+                'direccion' => $emisor['direccion'],
+            ],
             'tipo_comprobante' => $comprobante->tipo_comprobante,
             'serie' => $comprobante->serie,
             'numero' => $comprobante->numero,

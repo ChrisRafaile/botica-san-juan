@@ -24,6 +24,7 @@ use App\Http\Controllers\ReporteInventarioController;
 use App\Http\Controllers\PagoController;
 use App\Http\Controllers\PedidoController;
 use App\Http\Controllers\ConteoController;
+use App\Http\Controllers\ConfiguracionFiscalController;
 use App\Http\Controllers\MediosPagoQrController;
 use App\Http\Controllers\PosController;
 use App\Http\Controllers\SincronizacionController;
@@ -456,6 +457,10 @@ Route::middleware(['auth:sanctum', 'throttle:api'])->group(function () {
         ->can('view', 'comprobante');
     Route::get('facturacion/documentos/{comprobante}/qr', [FacturacionController::class, 'datosQr'])
         ->can('view', 'comprobante');
+    /* Lo que necesita el ticket térmico (emisor, ítems, totales, QR, ancho e
+       impresora), con la misma regla de propiedad que el PDF. */
+    Route::get('facturacion/documentos/{comprobante}/ticket', [FacturacionController::class, 'datosTicket'])
+        ->can('view', 'comprobante');
     /* La constancia de recepcion se entrega integra y con la misma regla de
        propiedad que el XML y el PDF: es un documento del titular, no un dato
        publico del sistema. */
@@ -632,6 +637,9 @@ Route::middleware(['auth:sanctum', 'admin', 'throttle:api'])->prefix('pos')->gro
 Route::middleware(['auth:sanctum', 'admin', 'throttle:api'])->prefix('configuracion')->group(function () {
     Route::get('/medios-qr', [MediosPagoQrController::class, 'index']);
     Route::post('/medios-qr/{medio}', [MediosPagoQrController::class, 'update'])->whereIn('medio', MediosPagoQrController::MEDIOS);
+    /* Datos fiscales del emisor y del ticket térmico. Ver DatosFiscales. */
+    Route::get('/fiscal', [ConfiguracionFiscalController::class, 'show']);
+    Route::put('/fiscal', [ConfiguracionFiscalController::class, 'update']);
 });
 
 Route::middleware(['auth:sanctum', 'admin', 'throttle:api', 'audit.critical'])->prefix('pos')->group(function () {

@@ -13,6 +13,7 @@ use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use RuntimeException;
+use Tests\Concerns\DatosFiscalesDesdeConfiguracion;
 use Tests\TestCase;
 
 /**
@@ -24,6 +25,7 @@ use Tests\TestCase;
  */
 class RespaldoSunatTest extends TestCase
 {
+    use DatosFiscalesDesdeConfiguracion;
     use RefreshDatabase;
 
     private ?Usuario $cliente = null;
@@ -43,6 +45,8 @@ class RespaldoSunatTest extends TestCase
             'services.sunat.base_url' => 'https://firmante.test',
             'services.sunat.token' => 'token-prueba',
         ]);
+        /* El CDR de la fixture es del emisor de homologación 20000000001. */
+        $this->usarDatosFiscalesDeConfiguracion();
     }
 
     private function cdrBase64(): string
