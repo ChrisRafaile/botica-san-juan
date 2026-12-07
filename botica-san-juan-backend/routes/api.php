@@ -407,6 +407,8 @@ Route::middleware(['auth:sanctum', 'throttle:api'])->group(function () {
     // a mano cada noche y se envia por correo.
     Route::get('reportes/registro-ventas', [ReporteContableController::class, 'index'])->middleware('admin');
     Route::get('reportes/registro-ventas/csv', [ReporteContableController::class, 'csv'])->middleware('admin');
+    Route::get('reportes/registro-ventas/xlsx', [ReporteContableController::class, 'xlsx'])->middleware('admin');
+    Route::get('reportes/registro-ventas/paquete', [ReporteContableController::class, 'paquete'])->middleware('admin');
     Route::get('reportes/gerencial', [ReporteController::class, 'gerencial'])->middleware('admin');
 
     // Inventario por producto cruzado con lotes: estado (vigente, por vencer,

@@ -69,6 +69,7 @@ class ImportarSysvfarm extends Command
         {--aplicar : Escribe en la base. Sin esta opción solo simula}
         {--crear-productos : Crea los artículos no emparejados que tienen stock o compras recientes}
         {--actualizar-precios : Copia el precio de venta de SYSVGES a los productos emparejados}
+        {--actualizar-codigos : Reemplaza el código de barras de los productos ya mapeados por el de SYSVGES cuando difieren y nadie más lo usa}
         {--cargar-stock : Deja el stock de cada producto como en SYSVGES, en lotes reconstruidos}
         {--usuario= : ID del usuario responsable de los movimientos de stock}
         {--meses=12 : Antigüedad máxima de la última compra para crear un producto sin stock}';
@@ -220,6 +221,19 @@ class ImportarSysvfarm extends Command
         $barrasPlaneadas = [];
         $plan = [];
 
+        /* Dueño de cada producto: el artículo de SYSVGES que ya le corresponde.
+           Un artículo sin mapeo no puede caer, por nombre o por código de
+           barras, sobre un producto que ya es de otro artículo: con
+           --cargar-stock el último en procesarse dejaría el stock del producto
+           como el suyo (el 2026-12-07 dos fichas viejas sin stock de COMPLEJO B
+           habrían puesto en 0 las 300 unidades del producto 3570). */
+        $duenos = [];
+        foreach ($this->mapeo['articulo'] ?? [] as $legado => $destino) {
+            if (isset($existentes[$destino])) {
+                $duenos[$destino] ??= (int) $legado;
+            }
+        }
+
         foreach ($articulos as $a) {
             $numArt = (int) $a['num_art'];
             $stockLegado = self::numero($a['stock']) ?? 0.0;
@@ -250,6 +264,17 @@ class ImportarSysvfarm extends Command
             /* 1. Correspondencia guardada en una ejecución anterior. */
             $mapeado = $this->mapeo['articulo'][$numArt] ?? null;
             if ($mapeado !== null && isset($existentes[$mapeado])) {
+                $actual = trim((string) $existentes[$mapeado]->codigo_barras);
+                if ($codbar !== '' && $actual !== '' && $actual !== $codbar) {
+                    $otros = array_diff($porBarras[$codbar] ?? [], [$mapeado]);
+                    if ($otros === [] && ! isset($barrasPlaneadas[$codbar])) {
+                        $paso['codigo_barras_nuevo'] = $codbar;
+                        $barrasPlaneadas[$codbar] = true;
+                        $paso['detalle'] .= "código de barras {$actual} → {$codbar}. ";
+                    } else {
+                        $paso['detalle'] .= "código de barras distinto ({$codbar}), pero ya lo usa el producto ".implode(', ', $otros).'. ';
+                    }
+                }
                 $plan[] = $this->conLotes($paso + ['resultado' => 'emparejado'], 'mapeo', $mapeado, $compras, $a);
 
                 continue;
@@ -258,6 +283,12 @@ class ImportarSysvfarm extends Command
             /* 2. Código de barras: identifica el envase, no admite dudas si es único. */
             $porCodigo = $codbar !== '' ? ($porBarras[$codbar] ?? []) : [];
             if (count($porCodigo) === 1) {
+                if ($colision = $this->colision($duenos, $porCodigo[0], $numArt, 'código de barras')) {
+                    $plan[] = array_replace($paso, ['resultado' => 'colision', 'id_destino' => $porCodigo[0], 'detalle' => $paso['detalle'].$colision]);
+
+                    continue;
+                }
+                $duenos[$porCodigo[0]] = $numArt;
                 $plan[] = $this->conLotes($paso + ['resultado' => 'emparejado'], 'codigo_barras', $porCodigo[0], $compras, $a);
 
                 continue;
@@ -266,6 +297,12 @@ class ImportarSysvfarm extends Command
             /* 3. Nombre exacto normalizado, con o sin concentración. */
             $candidatos = array_values($porNombre[self::normalizar($paso['nomart'])] ?? []);
             if (count($porCodigo) === 0 && count($candidatos) === 1) {
+                if ($colision = $this->colision($duenos, $candidatos[0], $numArt, 'nombre')) {
+                    $plan[] = array_replace($paso, ['resultado' => 'colision', 'id_destino' => $candidatos[0], 'detalle' => $paso['detalle'].$colision]);
+
+                    continue;
+                }
+                $duenos[$candidatos[0]] = $numArt;
                 $plan[] = $this->conLotes($paso + ['resultado' => 'emparejado'], 'nombre', $candidatos[0], $compras, $a);
 
                 continue;
@@ -282,12 +319,12 @@ class ImportarSysvfarm extends Command
             /* 4. No existe aquí: ¿vale la pena crearlo? */
             $reciente = $ultimaCompra !== null && $ultimaCompra >= $limiteCompra;
             if ($stock <= 0 && ! $reciente) {
-                $plan[] = $paso + ['resultado' => 'fuera_de_alcance', 'detalle' => $paso['detalle'].'sin stock ni compras recientes'];
+                $plan[] = array_replace($paso, ['resultado' => 'fuera_de_alcance', 'detalle' => $paso['detalle'].'sin stock ni compras recientes']);
 
                 continue;
             }
             if ($paso['precio'] <= 0) {
-                $plan[] = $paso + ['resultado' => 'no_creable', 'detalle' => $paso['detalle'].'sin precio de venta en SYSVGES'];
+                $plan[] = array_replace($paso, ['resultado' => 'no_creable', 'detalle' => $paso['detalle'].'sin precio de venta en SYSVGES']);
 
                 continue;
             }
@@ -295,7 +332,7 @@ class ImportarSysvfarm extends Command
             $nuevo = $this->datosProductoNuevo($a);
             $clave = self::claveIdentidad($nuevo['nombre'], $nuevo['concentracion'], $nuevo['presentacion'], $nuevo['laboratorio'], $nuevo['tipo'], null);
             if (isset($claves[$clave])) {
-                $plan[] = $paso + ['resultado' => 'no_creable', 'detalle' => $paso['detalle'].'otro producto tiene el mismo nombre, laboratorio y presentación'];
+                $plan[] = array_replace($paso, ['resultado' => 'no_creable', 'detalle' => $paso['detalle'].'otro producto tiene el mismo nombre, laboratorio y presentación']);
 
                 continue;
             }
@@ -310,6 +347,22 @@ class ImportarSysvfarm extends Command
         }
 
         return $plan;
+    }
+
+    /**
+     * Motivo por el que un artículo sin mapeo no puede quedarse con el
+     * producto, o null si el producto está libre.
+     *
+     * @param  array<int, int>  $duenos  producto_id => num_art que ya lo tiene
+     */
+    private function colision(array $duenos, int $productoId, int $numArt, string $via): ?string
+    {
+        $dueno = $duenos[$productoId] ?? null;
+        if ($dueno === null || $dueno === $numArt) {
+            return null;
+        }
+
+        return "coincide por {$via} con el producto {$productoId}, que ya es del artículo SYSVGES {$dueno}: no se empareja ni se toca su stock";
     }
 
     /**
@@ -488,6 +541,7 @@ class ImportarSysvfarm extends Command
     {
         $crear = (bool) $this->option('crear-productos');
         $precios = (bool) $this->option('actualizar-precios');
+        $codigos = (bool) $this->option('actualizar-codigos');
         $creados = 0;
 
         foreach ($plan as &$p) {
@@ -498,12 +552,17 @@ class ImportarSysvfarm extends Command
                     $creados++;
                 });
             } elseif ($p['resultado'] === 'emparejado') {
-                DB::transaction(function () use ($p, $precios) {
+                DB::transaction(function () use ($p, $precios, $codigos) {
                     $producto = Producto::query()->lockForUpdate()->find($p['id_destino']);
                     $codbar = trim($p['articulo']['codbar'] ?? '');
                     if ($codbar !== '' && ! $producto->codigo_barras
                         && ! Producto::where('codigo_barras', $codbar)->exists()) {
                         $producto->codigo_barras = $codbar;
+                    }
+                    $nuevoCodigo = $p['codigo_barras_nuevo'] ?? null;
+                    if ($codigos && $nuevoCodigo !== null
+                        && ! Producto::where('codigo_barras', $nuevoCodigo)->where('id', '!=', $producto->id)->exists()) {
+                        $producto->codigo_barras = $nuevoCodigo;
                     }
                     if (! $producto->principio_activo && trim($p['articulo']['principio_activo'] ?? '') !== '') {
                         $producto->principio_activo = trim($p['articulo']['principio_activo']);
@@ -675,7 +734,22 @@ class ImportarSysvfarm extends Command
             ['De ellas en lotes ya vencidos', $conLotes->filter(fn ($l) => $l['vence'] !== null && $l['vence'] < $hoy)->sum('cantidad')],
         ]);
 
-        $sinEmparejar = collect($productos)->whereIn('resultado', ['ambiguo', 'no_creable'])->where('stock', '>', 0)->sum('stock');
+        $codigos = collect($productos)->filter(fn ($p) => isset($p['codigo_barras_nuevo']));
+        if ($codigos->isNotEmpty()) {
+            $this->table(['Código de barras a reemplazar (--actualizar-codigos)', 'Producto', 'Actual', 'SYSVGES'],
+                $codigos->map(fn ($p) => [$p['num_art'].' '.$p['nomart'], $p['id_destino'],
+                    Producto::query()->whereKey($p['id_destino'])->value('codigo_barras'), $p['codigo_barras_nuevo']])->values()->all());
+        }
+
+        $colisiones = collect($productos)->where('resultado', 'colision');
+        if ($colisiones->isNotEmpty()) {
+            $this->warn($colisiones->count().' artículos de SYSVGES coinciden con productos que ya tienen otro artículo asignado; no se emparejan (detalle en productos.csv):');
+            foreach ($colisiones as $c) {
+                $this->line("  {$c['num_art']} {$c['nomart']} (stock {$c['stock']}) → producto {$c['id_destino']}");
+            }
+        }
+
+        $sinEmparejar = collect($productos)->whereIn('resultado', ['ambiguo', 'no_creable', 'colision'])->where('stock', '>', 0)->sum('stock');
         if ($sinEmparejar > 0) {
             $this->warn("{$sinEmparejar} unidades con stock en SYSVGES no tienen producto destino (ambiguos o no creables): revisa productos.csv.");
         }

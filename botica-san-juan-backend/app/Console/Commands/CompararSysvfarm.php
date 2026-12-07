@@ -44,7 +44,6 @@ class CompararSysvfarm extends Command
         $porBarras = Producto::query()->whereNotNull('codigo_barras')->pluck('id', 'codigo_barras');
 
         $filas = [];
-        $cuenta = fn (string $tipo) => count(array_filter($filas, fn ($f) => $f[0] === $tipo));
 
         foreach ($articulos as $a) {
             $numArt = (int) $a['num_art'];
@@ -97,6 +96,12 @@ class CompararSysvfarm extends Command
             fputcsv($f, $fila, ',', '"', '');
         }
         fclose($f);
+
+        /* Se cuenta al final, sobre las filas ya armadas. Una arrow function
+           definida antes del bucle copiaba `$filas` vacío y la tabla salía
+           siempre en cero aunque comparacion.csv tuviera miles de filas. */
+        $conteo = array_count_values(array_column($filas, 0));
+        $cuenta = fn (string $tipo): int => $conteo[$tipo] ?? 0;
 
         $this->info('Artículos en SYSVGES: '.count($articulos).' · emparejados: '.count($mapeo));
         $this->table(['Diferencia', 'Filas'], array_map(fn ($t) => [$t, $cuenta($t)],

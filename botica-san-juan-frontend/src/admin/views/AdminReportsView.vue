@@ -151,6 +151,8 @@
       </div>
     </div>
 
+    <RegistroVentasContable />
+
     <div class="overflow-hidden rounded-2xl bg-superficie-elevada shadow-lg ring-1 ring-borde-sutil/80">
       <div
         v-if="loading"
@@ -215,6 +217,7 @@
 import { onMounted, ref, watch } from 'vue'
 import api from '@/services/api'
 import { useAdminToast } from '../composables/useAdminToast'
+import RegistroVentasContable from '../components/RegistroVentasContable.vue'
 import { Download, RefreshCw } from 'lucide-vue-next'
 
 interface ReportRow {

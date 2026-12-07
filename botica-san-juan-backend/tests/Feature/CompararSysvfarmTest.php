@@ -38,4 +38,37 @@ class CompararSysvfarmTest extends TestCase
         $this->assertNull($p->fresh()->codigo_barras);
         $this->assertEquals(1.50, (float) $p->fresh()->precio);
     }
+
+    public function test_la_tabla_resumen_cuenta_las_filas_reales_de_comparacion_csv(): void
+    {
+        $base = ['concentracion' => '500 mg', 'laboratorio' => 'Lab', 'presentacion' => 'Caja',
+            'tipo' => 'medicamento', 'categoria' => 'General', 'precio' => 2.00, 'stock' => 5];
+        foreach ([1 => 'UNO', 2 => 'DOS'] as $numArt => $nombre) {
+            $p = Producto::create(['nombre' => $nombre] + $base);
+            Lote::create(['producto_id' => $p->id, 'codigo_lote' => "L{$numArt}", 'cantidad_inicial' => 5, 'cantidad_actual' => 5,
+                'fecha_vencimiento' => now()->addYear()->toDateString(), 'estado' => 'activo']);
+            DB::table('legado_sysvfarm_mapeo')->insert(['entidad' => 'articulo', 'id_legado' => $numArt, 'id_destino' => $p->id,
+                'metodo' => 'creado', 'created_at' => now(), 'updated_at' => now()]);
+        }
+
+        $dir = storage_path('framework/testing/comparar-'.uniqid());
+        mkdir($dir, 0777, true);
+        file_put_contents("{$dir}/articulos.csv", "\"num_art\",\"nomart\",\"codbar\",\"prevta\",\"activo\",\"stock\"\n"
+            ."\"1\",\"UNO\",\"\",\"2.00\",\"1\",\"9\"\n"
+            ."\"2\",\"DOS\",\"\",\"2.00\",\"1\",\"1\"\n"
+            ."\"50\",\"NUEVO A\",\"\",\"3.00\",\"1\",\"2\"\n"
+            ."\"51\",\"NUEVO B\",\"\",\"3.00\",\"1\",\"0\"\n"
+            ."\"52\",\"NUEVO C\",\"\",\"3.00\",\"1\",\"4\"\n");
+
+        $this->artisan('legado:comparar-sysvfarm', ['carpeta' => $dir])
+            ->expectsTable(['Diferencia', 'Filas'], [
+                ['nuevo_en_legado', 3],
+                ['stock_distinto', 2],
+                ['falta_codigo_barras', 0],
+                ['codigo_distinto', 0],
+                ['precio_distinto', 0],
+                ['producto_borrado', 0],
+            ])
+            ->assertSuccessful();
+    }
 }

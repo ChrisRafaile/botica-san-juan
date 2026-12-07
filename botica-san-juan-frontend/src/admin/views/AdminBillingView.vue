@@ -319,6 +319,8 @@
       :comprobante-id="qrComprobanteId"
       @close="qrComprobanteId = null"
     />
+
+    <RegistroVentasContable v-if="!isSunatView" />
   </div>
 </template>
 
@@ -327,6 +329,7 @@ import { computed, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { BadgeDollarSign, FileDown, FilePlus2, FileText, Loader2, QrCode, RefreshCw, Send } from 'lucide-vue-next'
 import QrComprobante from '../components/QrComprobante.vue'
+import RegistroVentasContable from '../components/RegistroVentasContable.vue'
 import axios from 'axios'
 import api from '@/services/api'
 import { useAdminToast } from '../composables/useAdminToast'

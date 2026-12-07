@@ -2,108 +2,118 @@
 
 namespace App\Http\Controllers;
 
-use App\Services\ReporteContableService;
+use App\Services\Contabilidad\PaqueteContable;
+use App\Services\Contabilidad\RegistroVentasService;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
- * Registro de ventas para el contador.
+ * Registro de ventas y paquete contable para el contador.
  *
- * Reemplaza el Excel que hoy se llena a mano cada noche.
+ * Todas las rutas aceptan el mismo periodo: `mes=AAAA-MM`, o `desde` y
+ * `hasta`. Sin parámetros se toma el mes anterior completo, que es cuando el
+ * contador lo pide. `incluir_notas_venta=1` agrega las ventas de mostrador
+ * sin comprobante electrónico.
  */
 class ReporteContableController extends Controller
 {
-    public function __construct(private readonly ReporteContableService $reportes)
-    {
+    public function __construct(
+        private readonly RegistroVentasService $registro,
+        private readonly PaqueteContable $paquete,
+    ) {
     }
 
-    /**
-     * GET /api/reportes/registro-ventas?desde=&hasta=
-     *
-     * Devuelve las filas y un resumen para mostrarlas en pantalla antes de
-     * descargar. Que el dueño pueda revisar el mes antes de enviarlo evita el
-     * viaje de ida y vuelta con el contador.
-     */
+    /** GET /api/reportes/registro-ventas */
     public function index(Request $peticion): JsonResponse
     {
-        [$desde, $hasta] = $this->periodo($peticion);
-
-        $resultado = $this->reportes->generar(
-            $desde,
-            $hasta,
-            $peticion->boolean('columnas_heredadas'),
-        );
+        [$desde, $hasta, $notas] = $this->periodo($peticion);
+        $resultado = $this->registro->generar($desde, $hasta, $notas);
 
         return response()->json([
-            'periodo' => [
-                'desde' => $desde->toDateString(),
-                'hasta' => $hasta->toDateString(),
-            ],
+            'periodo' => ['desde' => $desde->toDateString(), 'hasta' => $hasta->toDateString()],
+            'columnas' => RegistroVentasService::COLUMNAS,
             'resumen' => $resultado['resumen'],
-            'avisos'  => $resultado['avisos'],
-            'data'    => $resultado['filas'],
+            'avisos' => $resultado['avisos'],
+            'data' => $resultado['filas'],
         ]);
     }
 
-    /**
-     * GET /api/reportes/registro-ventas/csv?desde=&hasta=
-     *
-     * Se envía como flujo y no se arma en memoria: un año de ventas de la
-     * botica son unos doce mil comprobantes, y construir esa cadena entera
-     * antes de empezar a responder gasta memoria sin necesidad.
-     */
+    /** GET /api/reportes/registro-ventas/csv */
     public function csv(Request $peticion): StreamedResponse
     {
-        [$desde, $hasta] = $this->periodo($peticion);
-
-        $resultado = $this->reportes->generar(
-            $desde,
-            $hasta,
-            $peticion->boolean('columnas_heredadas'),
-        );
-
-        $nombre = sprintf(
-            'registro-ventas-%s-al-%s.csv',
-            $desde->format('Y-m-d'),
-            $hasta->format('Y-m-d'),
-        );
+        [$desde, $hasta, $notas] = $this->periodo($peticion);
+        $filas = $this->registro->generar($desde, $hasta, $notas)['filas'];
 
         return response()->streamDownload(
-            function () use ($resultado) {
-                echo $this->reportes->aCsv($resultado['filas']);
+            function () use ($filas) {
+                echo $this->registro->aCsv($filas);
             },
-            $nombre,
+            $this->nombre('registro-ventas', $desde, $hasta, 'csv'),
             ['Content-Type' => 'text/csv; charset=UTF-8'],
         );
     }
 
-    /**
-     * Resuelve el periodo pedido.
-     *
-     * Sin parámetros se toma el mes anterior completo, que es cuando de verdad
-     * se usa este reporte: el contador lo pide a principios de mes por el mes
-     * que acaba de cerrar.
-     */
+    /** GET /api/reportes/registro-ventas/xlsx */
+    public function xlsx(Request $peticion): StreamedResponse
+    {
+        [$desde, $hasta, $notas] = $this->periodo($peticion);
+        $contenido = $this->registro->aXlsx($this->registro->generar($desde, $hasta, $notas)['filas'], 'Registro de ventas');
+
+        return response()->streamDownload(
+            function () use ($contenido) {
+                echo $contenido;
+            },
+            $this->nombre('registro-ventas', $desde, $hasta, 'xlsx'),
+            ['Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'],
+        );
+    }
+
+    /** GET /api/reportes/registro-ventas/paquete: Excel + XML firmados + CDR en un ZIP. */
+    public function paquete(Request $peticion): BinaryFileResponse
+    {
+        [$desde, $hasta, $notas] = $this->periodo($peticion);
+        $paquete = $this->paquete->generar($desde, $hasta, $notas);
+
+        return response()->download($paquete['ruta'], $paquete['nombre'], [
+            'Content-Type' => 'application/zip',
+            'X-Paquete-Xml' => (string) $paquete['xml'],
+            'X-Paquete-Cdr' => (string) $paquete['cdr'],
+        ])->deleteFileAfterSend();
+    }
+
+    /** @return array{0: Carbon, 1: Carbon, 2: bool} */
     private function periodo(Request $peticion): array
     {
         $datos = $peticion->validate([
-            'desde' => ['nullable', 'date'],
+            'mes' => ['nullable', 'date_format:Y-m'],
+            'desde' => ['nullable', 'date', 'required_with:hasta'],
             'hasta' => ['nullable', 'date', 'after_or_equal:desde'],
+            'incluir_notas_venta' => ['nullable', 'boolean'],
         ]);
+        $notas = $peticion->boolean('incluir_notas_venta');
 
+        if (! empty($datos['mes'])) {
+            $inicio = Carbon::createFromFormat('Y-m-d', $datos['mes'].'-01')->startOfDay();
+
+            return [$inicio, $inicio->copy()->endOfMonth(), $notas];
+        }
         if (empty($datos['desde'])) {
             $mesAnterior = Carbon::now()->subMonthNoOverflow();
 
-            return [$mesAnterior->copy()->startOfMonth(), $mesAnterior->copy()->endOfMonth()];
+            return [$mesAnterior->copy()->startOfMonth(), $mesAnterior->copy()->endOfMonth(), $notas];
         }
 
         $desde = Carbon::parse($datos['desde']);
-        $hasta = isset($datos['hasta'])
-            ? Carbon::parse($datos['hasta'])
-            : $desde->copy()->endOfMonth();
+        $hasta = isset($datos['hasta']) ? Carbon::parse($datos['hasta']) : $desde->copy()->endOfMonth();
 
-        return [$desde, $hasta];
+        return [$desde, $hasta, $notas];
+    }
+
+    private function nombre(string $base, Carbon $desde, Carbon $hasta, string $extension): string
+    {
+        return sprintf('%s-%s-al-%s.%s', $base, $desde->format('Y-m-d'), $hasta->format('Y-m-d'), $extension);
     }
 }

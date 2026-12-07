@@ -157,4 +157,68 @@ class ImportarSysvfarmTest extends TestCase
         $informe = file_get_contents(glob("{$this->carpeta}/informe-*/productos.csv")[0]);
         $this->assertStringContainsString('ambiguo', $informe);
     }
+    /** Producto ya importado: su artículo SYSVGES está en el mapeo y tiene 300 unidades. */
+    private function complejoBMapeado(): Producto
+    {
+        $p = Producto::create([
+            'nombre' => 'COMPLEJO B X300 CAP PORTUGAL', 'concentracion' => '', 'presentacion' => 'Unidad',
+            'laboratorio' => 'PORTUGAL', 'tipo' => 'UNIDAD', 'stock' => 300, 'precio' => 0.10,
+            'codigo_barras' => '7700000000300',
+        ]);
+        Lote::create(['producto_id' => $p->id, 'codigo_lote' => '2047656', 'cantidad_inicial' => 300,
+            'cantidad_actual' => 300, 'fecha_vencimiento' => '2029-04-30', 'estado' => 'activo']);
+        DB::table('legado_sysvfarm_mapeo')->insert(['entidad' => 'articulo', 'id_legado' => 4216, 'id_destino' => $p->id,
+            'metodo' => 'creado', 'created_at' => now(), 'updated_at' => now()]);
+
+        return $p;
+    }
+
+    public function test_un_articulo_sin_mapeo_no_se_empareja_con_un_producto_que_ya_es_de_otro_articulo(): void
+    {
+        $producto = $this->complejoBMapeado();
+        $cabecera = ['num_art', 'nomart', 'codbar', 'laboratorio', 'principio_activo', 'codmed', 'unidad', 'prevta', 'stkmin', 'activo', 'stock'];
+        $this->csv('articulos', $cabecera, [
+            /* Fichas viejas de SYSVGES con el mismo nombre (y una con el mismo código), sin stock. */
+            [4119, 'COMPLEJO B X300 CAP PORTUGAL', '', 'PORTUGAL', '', '01', 'UND', 0.1, 0, 1, '0'],
+            [4216, 'COMPLEJO B X300 CAP PORTUGAL', '7700000000300', 'PORTUGAL', '', '01', 'UND', 0.1, 0, 1, '300'],
+            [9692, 'COMPLEJO B X300 CAP PORTUGAL', '7700000000300', 'PORTUGAL', '', '01', 'UND', 0.1, 0, 1, '0'],
+        ]);
+        $this->csv('compras_lotes', ['num_com', 'coddoc', 'nrodoc', 'feccom', 'num_prov', 'total_compra', 'item', 'num_art', 'canart', 'codmed', 'preart', 'nrolote', 'fecven'], [
+            [3564, '12', '001-00000099', '2026-10-21', 1, 15.00, 1, 4216, '300.0000', '01', '0.050', '2047656', '2029-04-30'],
+        ]);
+
+        $this->artisan('legado:importar-sysvfarm', ['carpeta' => $this->carpeta])
+            ->expectsOutputToContain('2 artículos de SYSVGES coinciden con productos que ya tienen otro artículo asignado')
+            ->assertSuccessful();
+
+        $this->artisan('legado:importar-sysvfarm', ['carpeta' => $this->carpeta, '--aplicar' => true, '--cargar-stock' => true])
+            ->assertSuccessful();
+
+        $this->assertSame(300, $producto->fresh()->stock);
+        $this->assertSame(300, (int) Lote::where('producto_id', $producto->id)->sum('cantidad_actual'));
+        $this->assertSame([4216], DB::table('legado_sysvfarm_mapeo')->where('entidad', 'articulo')->pluck('id_legado')->map(fn ($v) => (int) $v)->all());
+        $informe = file_get_contents(collect(glob("{$this->carpeta}/informe-*/productos.csv"))->sort()->last());
+        $this->assertSame(2, substr_count($informe, ',colision,'));
+        $this->assertStringContainsString('que ya es del artículo SYSVGES 4216', $informe);
+    }
+
+    public function test_actualizar_codigos_reemplaza_el_codigo_de_un_producto_mapeado_solo_con_la_opcion(): void
+    {
+        $producto = $this->complejoBMapeado();
+        $this->csv('articulos', ['num_art', 'nomart', 'codbar', 'laboratorio', 'principio_activo', 'codmed', 'unidad', 'prevta', 'stkmin', 'activo', 'stock'], [
+            [4216, 'COMPLEJO B X300 CAP PORTUGAL', '7709658360179', 'PORTUGAL', '', '01', 'UND', 0.1, 0, 1, '300'],
+        ]);
+
+        $this->artisan('legado:importar-sysvfarm', ['carpeta' => $this->carpeta, '--aplicar' => true])->assertSuccessful();
+        $this->assertSame('7700000000300', $producto->fresh()->codigo_barras);
+
+        $this->artisan('legado:importar-sysvfarm', ['carpeta' => $this->carpeta])
+            ->expectsOutputToContain('Código de barras a reemplazar')
+            ->assertSuccessful();
+        $this->assertSame('7700000000300', $producto->fresh()->codigo_barras);
+
+        $this->artisan('legado:importar-sysvfarm', ['carpeta' => $this->carpeta, '--aplicar' => true, '--actualizar-codigos' => true])
+            ->assertSuccessful();
+        $this->assertSame('7709658360179', $producto->fresh()->codigo_barras);
+    }
 }
