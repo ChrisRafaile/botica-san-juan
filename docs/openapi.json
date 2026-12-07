@@ -2,7 +2,7 @@
     "openapi": "3.1.0",
     "info": {
         "title": "API Botica San Juan",
-        "version": "0.9.0",
+        "version": "0.10.0",
         "description": "Servicios del sistema de gesti\u00f3n de la Botica San Juan: cat\u00e1logo, inventario, punto de venta, pedidos del portal, sincronizaci\u00f3n de ventas en contingencia y facturaci\u00f3n electr\u00f3nica. Las rutas protegidas esperan un token Bearer emitido por /api/login."
     },
     "servers": [
@@ -304,11 +304,166 @@
                                         },
                                         "rol": {
                                             "type": "string"
+                                        },
+                                        "chips": {
+                                            "anyOf": [
+                                                {
+                                                    "type": "array",
+                                                    "prefixItems": [
+                                                        {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "etiqueta": {
+                                                                    "type": "string",
+                                                                    "const": "Env\u00edos SUNAT"
+                                                                },
+                                                                "consulta": {
+                                                                    "type": "string",
+                                                                    "const": "\u00bfC\u00f3mo est\u00e1n los env\u00edos a SUNAT?"
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "etiqueta",
+                                                                "consulta"
+                                                            ]
+                                                        },
+                                                        {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "etiqueta": {
+                                                                    "type": "string",
+                                                                    "const": "Stock bajo"
+                                                                },
+                                                                "consulta": {
+                                                                    "type": "string",
+                                                                    "const": "\u00bfQu\u00e9 productos est\u00e1n agotados o bajo stock m\u00ednimo?"
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "etiqueta",
+                                                                "consulta"
+                                                            ]
+                                                        },
+                                                        {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "etiqueta": {
+                                                                    "type": "string",
+                                                                    "const": "Por vencer"
+                                                                },
+                                                                "consulta": {
+                                                                    "type": "string",
+                                                                    "const": "\u00bfQu\u00e9 lotes vencen en los pr\u00f3ximos 30 d\u00edas?"
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "etiqueta",
+                                                                "consulta"
+                                                            ]
+                                                        },
+                                                        {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "etiqueta": {
+                                                                    "type": "string",
+                                                                    "const": "Ventas de hoy"
+                                                                },
+                                                                "consulta": {
+                                                                    "type": "string",
+                                                                    "const": "Resumen de ventas de hoy por medio de pago"
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "etiqueta",
+                                                                "consulta"
+                                                            ]
+                                                        },
+                                                        {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "etiqueta": {
+                                                                    "type": "string",
+                                                                    "const": "M\u00e1s vendidos"
+                                                                },
+                                                                "consulta": {
+                                                                    "type": "string",
+                                                                    "const": "Top productos m\u00e1s vendidos en 7 d\u00edas"
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "etiqueta",
+                                                                "consulta"
+                                                            ]
+                                                        },
+                                                        {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "etiqueta": {
+                                                                    "type": "string",
+                                                                    "const": "Cerrar caja"
+                                                                },
+                                                                "consulta": {
+                                                                    "type": "string",
+                                                                    "const": "\u00bfC\u00f3mo hago el cierre de caja?"
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "etiqueta",
+                                                                "consulta"
+                                                            ]
+                                                        }
+                                                    ],
+                                                    "minItems": 6,
+                                                    "maxItems": 6
+                                                },
+                                                {
+                                                    "type": "array",
+                                                    "prefixItems": [
+                                                        {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "etiqueta": {
+                                                                    "type": "string",
+                                                                    "const": "Buscar un medicamento"
+                                                                },
+                                                                "consulta": {
+                                                                    "type": "string",
+                                                                    "const": "\u00bfTienen paracetamol 500 mg disponible?"
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "etiqueta",
+                                                                "consulta"
+                                                            ]
+                                                        },
+                                                        {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "etiqueta": {
+                                                                    "type": "string",
+                                                                    "const": "Mis pedidos"
+                                                                },
+                                                                "consulta": {
+                                                                    "type": "string",
+                                                                    "const": "\u00bfC\u00f3mo veo el estado de mi pedido?"
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "etiqueta",
+                                                                "consulta"
+                                                            ]
+                                                        }
+                                                    ],
+                                                    "minItems": 2,
+                                                    "maxItems": 2
+                                                }
+                                            ]
                                         }
                                     },
                                     "required": [
                                         "habilitado",
-                                        "rol"
+                                        "rol",
+                                        "chips"
                                     ]
                                 }
                             }
@@ -377,14 +532,47 @@
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "type": "object",
-                                    "properties": {
-                                        "respuesta": {
-                                            "type": "string"
+                                    "anyOf": [
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "respuesta": {
+                                                    "type": "string"
+                                                }
+                                            },
+                                            "required": [
+                                                "respuesta"
+                                            ]
+                                        },
+                                        {
+                                            "type": [
+                                                "object",
+                                                "null"
+                                            ],
+                                            "properties": {
+                                                "respuesta": {
+                                                    "type": "string"
+                                                },
+                                                "bloques": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "additionalProperties": {}
+                                                    }
+                                                },
+                                                "sugerencias": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "string"
+                                                    }
+                                                }
+                                            },
+                                            "required": [
+                                                "respuesta",
+                                                "bloques",
+                                                "sugerencias"
+                                            ]
                                         }
-                                    },
-                                    "required": [
-                                        "respuesta"
                                     ]
                                 }
                             }
@@ -1190,6 +1378,12 @@
                                                             "string",
                                                             "null"
                                                         ]
+                                                    },
+                                                    "anulada_en": {
+                                                        "type": [
+                                                            "string",
+                                                            "null"
+                                                        ]
                                                     }
                                                 },
                                                 "required": [
@@ -1207,7 +1401,8 @@
                                                     "observacion_apertura",
                                                     "observacion_cierre",
                                                     "abierta_en",
-                                                    "cerrada_en"
+                                                    "cerrada_en",
+                                                    "anulada_en"
                                                 ]
                                             }
                                         }
@@ -1649,6 +1844,45 @@
                 }
             }
         },
+        "/caja/{sesion}/cierre": {
+            "get": {
+                "operationId": "caja.cierre",
+                "summary": "Datos del ticket t\u00e9rmico de cierre (abierta o cerrada) con el emisor,\nel ancho y la cola configurados para imprimirlo",
+                "tags": [
+                    "Caja"
+                ],
+                "parameters": [
+                    {
+                        "name": "sesion",
+                        "in": "path",
+                        "required": true,
+                        "description": "The sesion ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {}
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
         "/caja/{sesion}/cerrar": {
             "post": {
                 "operationId": "caja.cerrar",
@@ -1867,6 +2101,296 @@
                     },
                     "422": {
                         "$ref": "#/components/responses/ValidationException"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/caja/{sesion}/monto-inicial": {
+            "patch": {
+                "operationId": "caja.editarMontoInicial",
+                "description": "Corrige el fondo de una caja abierta (solo administraci\u00f3n, como todo el\ngrupo de caja). 422 si la sesi\u00f3n ya no est\u00e1 abierta.",
+                "summary": "PATCH /api/caja/{sesion}/monto-inicial",
+                "tags": [
+                    "Caja"
+                ],
+                "parameters": [
+                    {
+                        "name": "sesion",
+                        "in": "path",
+                        "required": true,
+                        "description": "The sesion ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "monto_inicial": {
+                                        "type": "number",
+                                        "minimum": 0,
+                                        "maximum": 999999.99
+                                    },
+                                    "motivo": {
+                                        "type": "string",
+                                        "minLength": 5,
+                                        "maxLength": 255
+                                    }
+                                },
+                                "required": [
+                                    "monto_inicial",
+                                    "motivo"
+                                ]
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "sesion": {
+                                            "type": "object",
+                                            "properties": {
+                                                "id": {
+                                                    "type": "integer"
+                                                },
+                                                "usuario_id": {
+                                                    "type": "integer"
+                                                },
+                                                "cajero": {
+                                                    "type": "string"
+                                                },
+                                                "estado": {
+                                                    "type": "string"
+                                                },
+                                                "monto_inicial": {
+                                                    "type": "number"
+                                                },
+                                                "ventas_efectivo": {
+                                                    "type": "number"
+                                                },
+                                                "total_ingresos": {
+                                                    "type": "number"
+                                                },
+                                                "total_egresos": {
+                                                    "type": "number"
+                                                },
+                                                "monto_esperado": {
+                                                    "type": [
+                                                        "number",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "monto_contado": {
+                                                    "type": [
+                                                        "number",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "diferencia": {
+                                                    "type": [
+                                                        "number",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "observacion_apertura": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "observacion_cierre": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "abierta_en": {
+                                                    "type": "string"
+                                                },
+                                                "cerrada_en": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "movimientos": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "id": {
+                                                                "type": "integer"
+                                                            },
+                                                            "tipo": {
+                                                                "type": "string"
+                                                            },
+                                                            "monto": {
+                                                                "type": "number"
+                                                            },
+                                                            "motivo": {
+                                                                "type": "string"
+                                                            },
+                                                            "referencia": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "pedido_id": {
+                                                                "type": [
+                                                                    "integer",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "created_at": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "id",
+                                                            "tipo",
+                                                            "monto",
+                                                            "motivo",
+                                                            "referencia",
+                                                            "pedido_id",
+                                                            "created_at"
+                                                        ]
+                                                    }
+                                                }
+                                            },
+                                            "required": [
+                                                "id",
+                                                "usuario_id",
+                                                "cajero",
+                                                "estado",
+                                                "monto_inicial",
+                                                "ventas_efectivo",
+                                                "total_ingresos",
+                                                "total_egresos",
+                                                "monto_esperado",
+                                                "monto_contado",
+                                                "diferencia",
+                                                "observacion_apertura",
+                                                "observacion_cierre",
+                                                "abierta_en",
+                                                "cerrada_en",
+                                                "movimientos"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "sesion"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/caja/{sesion}": {
+            "delete": {
+                "operationId": "caja.anular",
+                "description": "Anula una apertura err\u00f3nea sin ventas ni movimientos. No borra la fila.",
+                "summary": "DELETE /api/caja/{sesion}",
+                "tags": [
+                    "Caja"
+                ],
+                "parameters": [
+                    {
+                        "name": "sesion",
+                        "in": "path",
+                        "required": true,
+                        "description": "The sesion ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "ok": {
+                                            "type": "boolean"
+                                        }
+                                    },
+                                    "required": [
+                                        "ok"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "errors": {
+                                            "type": "object",
+                                            "properties": {
+                                                "sesion": {
+                                                    "type": "array",
+                                                    "prefixItems": [
+                                                        {
+                                                            "type": "string"
+                                                        }
+                                                    ],
+                                                    "minItems": 1,
+                                                    "maxItems": 1
+                                                }
+                                            },
+                                            "required": [
+                                                "sesion"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "message",
+                                        "errors"
+                                    ]
+                                }
+                            }
+                        }
                     },
                     "404": {
                         "$ref": "#/components/responses/ModelNotFoundException"
@@ -3052,7 +3576,7 @@
                 "security": []
             },
             "put": {
-                "operationId": "categoria.update_113",
+                "operationId": "categoria.update_124",
                 "tags": [
                     "Categoria"
                 ],
@@ -3095,7 +3619,7 @@
                 }
             },
             "patch": {
-                "operationId": "categoria.update_114",
+                "operationId": "categoria.update_125",
                 "tags": [
                     "Categoria"
                 ],
@@ -3644,7 +4168,7 @@
                 }
             },
             "put": {
-                "operationId": "compra.update_125",
+                "operationId": "compra.update_136",
                 "tags": [
                     "Compra"
                 ],
@@ -3724,7 +4248,7 @@
                 }
             },
             "patch": {
-                "operationId": "compra.update_126",
+                "operationId": "compra.update_137",
                 "tags": [
                     "Compra"
                 ],
@@ -4049,6 +4573,10 @@
                                                     "items": {
                                                         "type": "object",
                                                         "properties": {
+                                                            "codigo": {
+                                                                "type": "string",
+                                                                "description": "El c\u00f3digo de barras si lo tiene; si no, el interno."
+                                                            },
                                                             "descripcion": {
                                                                 "type": "string"
                                                             },
@@ -4069,6 +4597,7 @@
                                                             }
                                                         },
                                                         "required": [
+                                                            "codigo",
                                                             "descripcion",
                                                             "unidad_venta",
                                                             "cantidad",
@@ -4136,6 +4665,216 @@
                     },
                     "404": {
                         "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/configuracion/fiscal": {
+            "get": {
+                "operationId": "configuracionFiscal.show",
+                "tags": [
+                    "ConfiguracionFiscal"
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "ruc": {
+                                            "type": "string"
+                                        },
+                                        "razon_social": {
+                                            "type": "string"
+                                        },
+                                        "nombre_comercial": {
+                                            "type": "string"
+                                        },
+                                        "direccion": {
+                                            "type": "string"
+                                        },
+                                        "telefono": {
+                                            "type": "string"
+                                        },
+                                        "correo": {
+                                            "type": "string"
+                                        },
+                                        "horario": {
+                                            "type": "string"
+                                        },
+                                        "igv": {
+                                            "type": "number"
+                                        },
+                                        "ancho_ticket": {
+                                            "type": "string"
+                                        },
+                                        "impresora_termica": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "required": [
+                                        "ruc",
+                                        "razon_social",
+                                        "nombre_comercial",
+                                        "direccion",
+                                        "telefono",
+                                        "correo",
+                                        "horario",
+                                        "igv",
+                                        "ancho_ticket",
+                                        "impresora_termica"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            },
+            "put": {
+                "operationId": "configuracionFiscal.update",
+                "tags": [
+                    "ConfiguracionFiscal"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "ruc": {
+                                        "type": "string",
+                                        "description": "Los tres que identifican al emisor ante la SUNAT no se pueden\nvaciar: un comprobante sin RUC ni raz\u00f3n social no es v\u00e1lido."
+                                    },
+                                    "razon_social": {
+                                        "type": "string",
+                                        "maxLength": 150
+                                    },
+                                    "nombre_comercial": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "maxLength": 120
+                                    },
+                                    "direccion": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "maxLength": 200
+                                    },
+                                    "telefono": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "maxLength": 40
+                                    },
+                                    "correo": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "format": "email",
+                                        "maxLength": 120
+                                    },
+                                    "horario": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "maxLength": 120
+                                    },
+                                    "igv": {
+                                        "type": "number",
+                                        "minimum": 0,
+                                        "maximum": 100
+                                    },
+                                    "ancho_ticket": {
+                                        "type": "string",
+                                        "enum": [
+                                            "80mm",
+                                            "58mm"
+                                        ]
+                                    },
+                                    "impresora_termica": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "description": "Nombre de la cola de impresi\u00f3n de Windows tal cual (p. ej.\n\u00abTICKET METRITO\u00bb): texto libre, lo resuelve el equipo de caja.",
+                                        "maxLength": 120
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "ruc": {
+                                            "type": "string"
+                                        },
+                                        "razon_social": {
+                                            "type": "string"
+                                        },
+                                        "nombre_comercial": {
+                                            "type": "string"
+                                        },
+                                        "direccion": {
+                                            "type": "string"
+                                        },
+                                        "telefono": {
+                                            "type": "string"
+                                        },
+                                        "correo": {
+                                            "type": "string"
+                                        },
+                                        "horario": {
+                                            "type": "string"
+                                        },
+                                        "igv": {
+                                            "type": "number"
+                                        },
+                                        "ancho_ticket": {
+                                            "type": "string"
+                                        },
+                                        "impresora_termica": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "required": [
+                                        "ruc",
+                                        "razon_social",
+                                        "nombre_comercial",
+                                        "direccion",
+                                        "telefono",
+                                        "correo",
+                                        "horario",
+                                        "igv",
+                                        "ancho_ticket",
+                                        "impresora_termica"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
                     },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
@@ -5534,7 +6273,7 @@
                 "security": []
             },
             "put": {
-                "operationId": "digemidCatalogo.update_130",
+                "operationId": "digemidCatalogo.update_141",
                 "tags": [
                     "DigemidCatalogo"
                 ],
@@ -5620,7 +6359,7 @@
                 }
             },
             "patch": {
-                "operationId": "digemidCatalogo.update_131",
+                "operationId": "digemidCatalogo.update_142",
                 "tags": [
                     "DigemidCatalogo"
                 ],
@@ -6286,12 +7025,26 @@
                         "content": {
                             "application/xml; charset=UTF-8": {
                                 "schema": {
-                                    "type": "string"
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ]
                                 }
                             }
                         },
                         "headers": {
                             "Content-Disposition": {
+                                "schema": {
+                                    "type": "string"
+                                }
+                            },
+                            "X-Documento-Firmado": {
+                                "schema": {
+                                    "type": "string",
+                                    "const": "si"
+                                }
+                            },
+                            "X-Documento-Sha256": {
                                 "schema": {
                                     "type": "string"
                                 }
@@ -6313,8 +7066,6 @@
         "/facturacion/documentos/{comprobante}/pdf": {
             "get": {
                 "operationId": "facturacion.descargarPdf",
-                "description": "El controlador solo entrega: qu\u00e9 se imprime y c\u00f3mo cuadra lo decide\n`RepresentacionImpresa`, para que la misma composici\u00f3n sirva el d\u00eda que\nel PDF se adjunte a un correo o se guarde junto al XML.",
-                "summary": "Representaci\u00f3n impresa del comprobante",
                 "tags": [
                     "Facturacion"
                 ],
@@ -6336,6 +7087,466 @@
                             "application/json": {
                                 "schema": {
                                     "type": "object"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/facturacion/documentos/{comprobante}/qr": {
+            "get": {
+                "operationId": "facturacion.datosQr",
+                "summary": "Campos del QR de la representaci\u00f3n impresa, para que el panel lo dibuje\nen el navegador sin pedir una imagen a ning\u00fan servicio externo",
+                "tags": [
+                    "Facturacion"
+                ],
+                "parameters": [
+                    {
+                        "name": "comprobante",
+                        "in": "path",
+                        "required": true,
+                        "description": "The comprobante ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "campos": {
+                                            "type": "object",
+                                            "properties": {
+                                                "ruc": {
+                                                    "type": "string"
+                                                },
+                                                "tipo": {
+                                                    "type": "string"
+                                                },
+                                                "serie": {
+                                                    "type": "string"
+                                                },
+                                                "correlativo": {
+                                                    "type": "string"
+                                                },
+                                                "igv": {
+                                                    "type": "string"
+                                                },
+                                                "total": {
+                                                    "type": "string"
+                                                },
+                                                "fecha": {
+                                                    "type": "string"
+                                                },
+                                                "tipo_doc_cliente": {
+                                                    "type": "string"
+                                                },
+                                                "num_doc_cliente": {
+                                                    "type": "string"
+                                                },
+                                                "hash": {
+                                                    "type": "string"
+                                                }
+                                            },
+                                            "required": [
+                                                "ruc",
+                                                "tipo",
+                                                "serie",
+                                                "correlativo",
+                                                "igv",
+                                                "total",
+                                                "fecha",
+                                                "tipo_doc_cliente",
+                                                "num_doc_cliente",
+                                                "hash"
+                                            ]
+                                        },
+                                        "cadena": {
+                                            "type": "string"
+                                        },
+                                        "numero": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "required": [
+                                        "campos",
+                                        "cadena",
+                                        "numero"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/facturacion/documentos/{comprobante}/ticket": {
+            "get": {
+                "operationId": "facturacion.datosTicket",
+                "summary": "Datos del ticket t\u00e9rmico (80 o 58 mm): emisor, comprobante, cliente,\n\u00edtems, totales, importe en letras, medio de pago, campos del QR, ancho\ny cola de impresi\u00f3n. El panel arma con ellos la vista previa y la caja\nlos imprime; las cifras son las mismas que las del PDF",
+                "tags": [
+                    "Facturacion"
+                ],
+                "parameters": [
+                    {
+                        "name": "comprobante",
+                        "in": "path",
+                        "required": true,
+                        "description": "The comprobante ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "emisor": {
+                                            "type": "object",
+                                            "properties": {
+                                                "ruc": {
+                                                    "type": "string"
+                                                },
+                                                "razon_social": {
+                                                    "type": "string"
+                                                },
+                                                "nombre_comercial": {
+                                                    "type": "string"
+                                                },
+                                                "direccion": {
+                                                    "type": "string"
+                                                },
+                                                "telefono": {
+                                                    "type": "string"
+                                                },
+                                                "email": {
+                                                    "type": "string"
+                                                },
+                                                "horario": {
+                                                    "type": "string"
+                                                },
+                                                "lema": {
+                                                    "type": "string",
+                                                    "const": "Venta de Productos Farmac\u00e9uticos y de Tocador de Calidad y Garant\u00eda"
+                                                }
+                                            },
+                                            "required": [
+                                                "ruc",
+                                                "razon_social",
+                                                "nombre_comercial",
+                                                "direccion",
+                                                "telefono",
+                                                "email",
+                                                "horario",
+                                                "lema"
+                                            ]
+                                        },
+                                        "comprobante": {
+                                            "type": "object",
+                                            "properties": {
+                                                "tipo": {
+                                                    "type": "string"
+                                                },
+                                                "codigo_tipo": {
+                                                    "type": "string"
+                                                },
+                                                "denominacion": {
+                                                    "type": "string",
+                                                    "enum": [
+                                                        "FACTURA ELECTR\u00d3NICA",
+                                                        "BOLETA DE VENTA ELECTR\u00d3NICA"
+                                                    ]
+                                                },
+                                                "serie": {
+                                                    "type": "string"
+                                                },
+                                                "numero": {
+                                                    "type": "string"
+                                                },
+                                                "identificador": {
+                                                    "type": "string"
+                                                },
+                                                "fecha_emision": {
+                                                    "type": "string"
+                                                },
+                                                "hora_emision": {
+                                                    "type": "string"
+                                                },
+                                                "moneda": {
+                                                    "type": "string"
+                                                },
+                                                "moneda_nombre": {
+                                                    "type": "string"
+                                                },
+                                                "simbolo": {
+                                                    "type": "string"
+                                                },
+                                                "medio_pago": {
+                                                    "type": "string"
+                                                },
+                                                "hash": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                }
+                                            },
+                                            "required": [
+                                                "tipo",
+                                                "codigo_tipo",
+                                                "denominacion",
+                                                "serie",
+                                                "numero",
+                                                "identificador",
+                                                "fecha_emision",
+                                                "hora_emision",
+                                                "moneda",
+                                                "moneda_nombre",
+                                                "simbolo",
+                                                "medio_pago",
+                                                "hash"
+                                            ]
+                                        },
+                                        "cliente": {
+                                            "type": "object",
+                                            "properties": {
+                                                "tipo_documento": {
+                                                    "type": "string"
+                                                },
+                                                "etiqueta_documento": {
+                                                    "type": "string"
+                                                },
+                                                "numero_documento": {
+                                                    "type": "string",
+                                                    "const": "-"
+                                                },
+                                                "nombre": {
+                                                    "type": "string"
+                                                },
+                                                "direccion": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                }
+                                            },
+                                            "required": [
+                                                "tipo_documento",
+                                                "etiqueta_documento",
+                                                "numero_documento",
+                                                "nombre",
+                                                "direccion"
+                                            ]
+                                        },
+                                        "items": {
+                                            "type": "array",
+                                            "items": {}
+                                        },
+                                        "totales": {
+                                            "type": "object",
+                                            "properties": {
+                                                "gravada": {
+                                                    "type": "number"
+                                                },
+                                                "exonerada": {
+                                                    "type": "number"
+                                                },
+                                                "inafecta": {
+                                                    "type": "number"
+                                                },
+                                                "igv": {
+                                                    "type": "number"
+                                                },
+                                                "tasa_igv": {
+                                                    "type": "number"
+                                                },
+                                                "porcentaje_igv": {
+                                                    "type": "number"
+                                                },
+                                                "total": {
+                                                    "type": "number"
+                                                }
+                                            },
+                                            "required": [
+                                                "gravada",
+                                                "exonerada",
+                                                "inafecta",
+                                                "igv",
+                                                "tasa_igv",
+                                                "porcentaje_igv",
+                                                "total"
+                                            ]
+                                        },
+                                        "importe_en_letras": {
+                                            "type": "string"
+                                        },
+                                        "qr": {
+                                            "type": "object",
+                                            "properties": {
+                                                "campos": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "ruc": {
+                                                            "type": "string"
+                                                        },
+                                                        "tipo": {
+                                                            "type": "string"
+                                                        },
+                                                        "serie": {
+                                                            "type": "string"
+                                                        },
+                                                        "correlativo": {
+                                                            "type": "string"
+                                                        },
+                                                        "igv": {
+                                                            "type": "string"
+                                                        },
+                                                        "total": {
+                                                            "type": "string"
+                                                        },
+                                                        "fecha": {
+                                                            "type": "string"
+                                                        },
+                                                        "tipo_doc_cliente": {
+                                                            "type": "string"
+                                                        },
+                                                        "num_doc_cliente": {
+                                                            "type": "string",
+                                                            "const": "-"
+                                                        },
+                                                        "hash": {
+                                                            "type": "string"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "ruc",
+                                                        "tipo",
+                                                        "serie",
+                                                        "correlativo",
+                                                        "igv",
+                                                        "total",
+                                                        "fecha",
+                                                        "tipo_doc_cliente",
+                                                        "num_doc_cliente",
+                                                        "hash"
+                                                    ]
+                                                },
+                                                "cadena": {
+                                                    "type": "string"
+                                                }
+                                            },
+                                            "required": [
+                                                "campos",
+                                                "cadena"
+                                            ]
+                                        },
+                                        "leyenda": {
+                                            "type": "string",
+                                            "enum": [
+                                                "Representaci\u00f3n impresa de la FACTURA ELECTR\u00d3NICA.",
+                                                "Representaci\u00f3n impresa de la BOLETA DE VENTA ELECTR\u00d3NICA."
+                                            ]
+                                        },
+                                        "cajero": {
+                                            "type": [
+                                                "string",
+                                                "null"
+                                            ]
+                                        },
+                                        "pagos": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "medio": {
+                                                        "type": "string"
+                                                    },
+                                                    "etiqueta": {
+                                                        "type": "string"
+                                                    },
+                                                    "monto": {
+                                                        "type": "number"
+                                                    },
+                                                    "recibido": {
+                                                        "type": [
+                                                            "number",
+                                                            "null"
+                                                        ]
+                                                    },
+                                                    "vuelto": {
+                                                        "type": [
+                                                            "number",
+                                                            "null"
+                                                        ]
+                                                    }
+                                                },
+                                                "required": [
+                                                    "medio",
+                                                    "etiqueta",
+                                                    "monto",
+                                                    "recibido",
+                                                    "vuelto"
+                                                ]
+                                            }
+                                        },
+                                        "consulta": {
+                                            "type": "string",
+                                            "const": "Consulte su comprobante en www.sunat.gob.pe"
+                                        },
+                                        "ancho_ticket": {
+                                            "type": "string"
+                                        },
+                                        "impresora_termica": {
+                                            "type": [
+                                                "string",
+                                                "null"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "emisor",
+                                        "comprobante",
+                                        "cliente",
+                                        "items",
+                                        "totales",
+                                        "importe_en_letras",
+                                        "qr",
+                                        "leyenda",
+                                        "cajero",
+                                        "pagos",
+                                        "consulta",
+                                        "ancho_ticket",
+                                        "impresora_termica"
+                                    ]
                                 }
                             }
                         }
@@ -6443,6 +7654,8 @@
         "/facturacion/documentos/{id}/enviar-sunat": {
             "post": {
                 "operationId": "facturacion.enviarSunat",
+                "description": "Idempotente: un comprobante ya aceptado u observado no se reenv\u00eda, y\nun segundo clic mientras el primero sigue en vuelo recibe 409 en vez de\ndisparar otro env\u00edo. La regla vive en EnvioComprobante.",
+                "summary": "Env\u00eda el comprobante y espera la respuesta",
                 "tags": [
                     "Facturacion"
                 ],
@@ -6484,14 +7697,210 @@
                         "content": {
                             "application/json": {
                                 "schema": {
+                                    "anyOf": [
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "message": {
+                                                    "type": "string",
+                                                    "enum": [
+                                                        "Documento aceptado por SUNAT.",
+                                                        "SUNAT no respondio; el envio queda pendiente de reintento.",
+                                                        "Documento rechazado por SUNAT."
+                                                    ]
+                                                },
+                                                "documento": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "id": {
+                                                            "type": "integer"
+                                                        },
+                                                        "orderId": {
+                                                            "type": "integer"
+                                                        },
+                                                        "number": {
+                                                            "type": "string"
+                                                        },
+                                                        "type": {
+                                                            "type": "string"
+                                                        },
+                                                        "customerName": {
+                                                            "type": "string"
+                                                        },
+                                                        "customerDoc": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "total": {
+                                                            "type": "number"
+                                                        },
+                                                        "sunatStatus": {
+                                                            "type": "string"
+                                                        },
+                                                        "sunatCode": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "sunatTicket": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "sunatMessage": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "commissionAmount": {
+                                                            "type": "number"
+                                                        },
+                                                        "commissionStatus": {
+                                                            "type": "string"
+                                                        },
+                                                        "issuedAt": {
+                                                            "type": "string"
+                                                        },
+                                                        "sentAt": {
+                                                            "type": "string"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "id",
+                                                        "orderId",
+                                                        "number",
+                                                        "type",
+                                                        "customerName",
+                                                        "customerDoc",
+                                                        "total",
+                                                        "sunatStatus",
+                                                        "sunatCode",
+                                                        "sunatTicket",
+                                                        "sunatMessage",
+                                                        "commissionAmount",
+                                                        "commissionStatus",
+                                                        "issuedAt",
+                                                        "sentAt"
+                                                    ]
+                                                }
+                                            },
+                                            "required": [
+                                                "message",
+                                                "documento"
+                                            ]
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "message": {
+                                                    "type": "string",
+                                                    "const": "El comprobante ya fue aceptado por SUNAT; no se reenvia."
+                                                },
+                                                "documento": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "id": {
+                                                            "type": "integer"
+                                                        },
+                                                        "orderId": {
+                                                            "type": "integer"
+                                                        },
+                                                        "number": {
+                                                            "type": "string"
+                                                        },
+                                                        "type": {
+                                                            "type": "string"
+                                                        },
+                                                        "customerName": {
+                                                            "type": "string"
+                                                        },
+                                                        "customerDoc": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "total": {
+                                                            "type": "number"
+                                                        },
+                                                        "sunatStatus": {
+                                                            "type": "string"
+                                                        },
+                                                        "sunatCode": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "sunatTicket": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "sunatMessage": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "commissionAmount": {
+                                                            "type": "number"
+                                                        },
+                                                        "commissionStatus": {
+                                                            "type": "string"
+                                                        },
+                                                        "issuedAt": {
+                                                            "type": "string"
+                                                        },
+                                                        "sentAt": {
+                                                            "type": "string"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "id",
+                                                        "orderId",
+                                                        "number",
+                                                        "type",
+                                                        "customerName",
+                                                        "customerDoc",
+                                                        "total",
+                                                        "sunatStatus",
+                                                        "sunatCode",
+                                                        "sunatTicket",
+                                                        "sunatMessage",
+                                                        "commissionAmount",
+                                                        "commissionStatus",
+                                                        "issuedAt",
+                                                        "sentAt"
+                                                    ]
+                                                }
+                                            },
+                                            "required": [
+                                                "message",
+                                                "documento"
+                                            ]
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
                                     "type": "object",
                                     "properties": {
                                         "message": {
                                             "type": "string",
-                                            "enum": [
-                                                "Documento aceptado por SUNAT.",
-                                                "Documento rechazado por SUNAT."
-                                            ]
+                                            "const": "El comprobante ya se esta enviando a SUNAT. Espera el resultado antes de reintentar."
                                         },
                                         "documento": {
                                             "type": "object",
@@ -7437,6 +8846,358 @@
                     }
                 },
                 "security": []
+            }
+        },
+        "/configuracion/medios-qr": {
+            "get": {
+                "operationId": "mediosPagoQr.index",
+                "tags": [
+                    "MediosPagoQr"
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "additionalProperties": {
+                                        "type": "object",
+                                        "properties": {
+                                            "imagen": {
+                                                "type": [
+                                                    "string",
+                                                    "null"
+                                                ]
+                                            },
+                                            "numero": {
+                                                "type": [
+                                                    "string",
+                                                    "null"
+                                                ]
+                                            },
+                                            "titular": {
+                                                "type": [
+                                                    "string",
+                                                    "null"
+                                                ]
+                                            }
+                                        },
+                                        "required": [
+                                            "imagen",
+                                            "numero",
+                                            "titular"
+                                        ]
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/configuracion/medios-qr/{medio}": {
+            "post": {
+                "operationId": "mediosPagoQr.update",
+                "tags": [
+                    "MediosPagoQr"
+                ],
+                "parameters": [
+                    {
+                        "name": "medio",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "multipart/form-data": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "numero": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "pattern": "^9\\d{8}$"
+                                    },
+                                    "titular": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "maxLength": 80
+                                    },
+                                    "imagen": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "format": "binary",
+                                        "contentMediaType": "application/octet-stream",
+                                        "description": "Maximum file size: 2048 kilobytes."
+                                    },
+                                    "quitar_imagen": {
+                                        "type": [
+                                            "boolean",
+                                            "null"
+                                        ]
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/notificaciones": {
+            "get": {
+                "operationId": "notificacion.index",
+                "description": "\u26a0\ufe0f Cannot generate request documentation: Cannot evaluate validation rules (1 evaluators failed):\n  [NodeRulesEvaluator] Cannot access private constant App\\Http\\Controllers\\NotificacionController::LIMITE_MAXIMO (at C:\\tareas universitarios\\TAREAS U\\Tareas Univ\\Ciclo 5\\Taller de programacion Web\\botica_san_juan\\botica-san-juan-backend\\vendor\\dedoc\\scramble\\src\\Support\\OperationExtensions\\RulesEvaluator\\ConstFetchEvaluator.php:42)",
+                "summary": "GET /api/notificaciones?limite=20",
+                "tags": [
+                    "Notificacion"
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "id": {
+                                                        "type": "integer"
+                                                    },
+                                                    "tipo": {
+                                                        "type": "string"
+                                                    },
+                                                    "titulo": {
+                                                        "type": "string"
+                                                    },
+                                                    "mensaje": {
+                                                        "type": "string"
+                                                    },
+                                                    "enlace": {
+                                                        "type": [
+                                                            "string",
+                                                            "null"
+                                                        ]
+                                                    },
+                                                    "nivel": {
+                                                        "type": "string"
+                                                    },
+                                                    "leida": {
+                                                        "type": "boolean"
+                                                    },
+                                                    "creada_en": {
+                                                        "type": [
+                                                            "string",
+                                                            "null"
+                                                        ]
+                                                    }
+                                                },
+                                                "required": [
+                                                    "id",
+                                                    "tipo",
+                                                    "titulo",
+                                                    "mensaje",
+                                                    "enlace",
+                                                    "nivel",
+                                                    "leida",
+                                                    "creada_en"
+                                                ]
+                                            }
+                                        },
+                                        "no_leidas": {
+                                            "type": "integer",
+                                            "minimum": 0
+                                        }
+                                    },
+                                    "required": [
+                                        "data",
+                                        "no_leidas"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/notificaciones/no-leidas": {
+            "get": {
+                "operationId": "notificacion.noLeidas",
+                "description": "Ligera a prop\u00f3sito: la campanita la consulta cada cierto tiempo.",
+                "summary": "GET /api/notificaciones/no-leidas",
+                "tags": [
+                    "Notificacion"
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "no_leidas": {
+                                            "type": "integer",
+                                            "minimum": 0
+                                        }
+                                    },
+                                    "required": [
+                                        "no_leidas"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/notificaciones/{id}/leida": {
+            "patch": {
+                "operationId": "notificacion.marcarLeida",
+                "summary": "PATCH /api/notificaciones/{id}/leida",
+                "tags": [
+                    "Notificacion"
+                ],
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "ok": {
+                                            "type": "boolean"
+                                        },
+                                        "no_leidas": {
+                                            "type": "integer",
+                                            "minimum": 0
+                                        }
+                                    },
+                                    "required": [
+                                        "ok",
+                                        "no_leidas"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "const": "Notificaci\u00f3n no encontrada."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/notificaciones/leer-todas": {
+            "post": {
+                "operationId": "notificacion.leerTodas",
+                "summary": "POST /api/notificaciones/leer-todas",
+                "tags": [
+                    "Notificacion"
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "ok": {
+                                            "type": "boolean"
+                                        },
+                                        "no_leidas": {
+                                            "type": "integer"
+                                        }
+                                    },
+                                    "required": [
+                                        "ok",
+                                        "no_leidas"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
             }
         },
         "/pedidos/{pedidoId}/pago": {
@@ -9849,6 +11610,18 @@
                                 "null"
                             ]
                         }
+                    },
+                    {
+                        "name": "codigo",
+                        "in": "query",
+                        "description": "Lectura de un lector de c\u00f3digo de barras o de la c\u00e1mara: solo\nvale la coincidencia exacta. Mezclarla con la b\u00fasqueda por\nnombre har\u00eda que \u00ab7750...\u00bb agregara al carrito el primer\nproducto cuyo nombre contenga esos d\u00edgitos.",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "maxLength": 64
+                        }
                     }
                 ],
                 "responses": {
@@ -10574,6 +12347,18 @@
                                             "null"
                                         ]
                                     },
+                                    "tipo_comprobante": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "description": "Lo elige el vendedor en el modal de cobro. Sin \u00e9l decide el\ndocumento del cliente (RUC \u2192 factura, resto \u2192 boleta).",
+                                        "enum": [
+                                            "boleta",
+                                            "factura",
+                                            null
+                                        ]
+                                    },
                                     "pagos": {
                                         "type": [
                                             "array",
@@ -10857,6 +12642,54 @@
                                                 "incidencias"
                                             ]
                                         },
+                                        "comprobante": {
+                                            "type": [
+                                                "object",
+                                                "null"
+                                            ],
+                                            "properties": {
+                                                "id": {
+                                                    "type": "integer"
+                                                },
+                                                "tipo": {
+                                                    "type": "string"
+                                                },
+                                                "serie": {
+                                                    "type": "string"
+                                                },
+                                                "numero": {
+                                                    "type": "string"
+                                                },
+                                                "estado_sunat": {
+                                                    "type": "string"
+                                                },
+                                                "codigo_sunat": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "mensaje_sunat": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "total": {
+                                                    "type": "number"
+                                                }
+                                            },
+                                            "required": [
+                                                "id",
+                                                "tipo",
+                                                "serie",
+                                                "numero",
+                                                "estado_sunat",
+                                                "codigo_sunat",
+                                                "mensaje_sunat",
+                                                "total"
+                                            ]
+                                        },
                                         "caja_vinculada": {
                                             "type": "boolean"
                                         },
@@ -10868,6 +12701,7 @@
                                     "required": [
                                         "message",
                                         "data",
+                                        "comprobante",
                                         "caja_vinculada",
                                         "caja_aviso"
                                     ]
@@ -11224,12 +13058,61 @@
                                                 "items",
                                                 "incidencias"
                                             ]
+                                        },
+                                        "comprobante": {
+                                            "type": [
+                                                "object",
+                                                "null"
+                                            ],
+                                            "properties": {
+                                                "id": {
+                                                    "type": "integer"
+                                                },
+                                                "tipo": {
+                                                    "type": "string"
+                                                },
+                                                "serie": {
+                                                    "type": "string"
+                                                },
+                                                "numero": {
+                                                    "type": "string"
+                                                },
+                                                "estado_sunat": {
+                                                    "type": "string"
+                                                },
+                                                "codigo_sunat": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "mensaje_sunat": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "total": {
+                                                    "type": "number"
+                                                }
+                                            },
+                                            "required": [
+                                                "id",
+                                                "tipo",
+                                                "serie",
+                                                "numero",
+                                                "estado_sunat",
+                                                "codigo_sunat",
+                                                "mensaje_sunat",
+                                                "total"
+                                            ]
                                         }
                                     },
                                     "required": [
                                         "message",
                                         "duplicada",
-                                        "data"
+                                        "data",
+                                        "comprobante"
                                     ]
                                 }
                             }
@@ -11501,6 +13384,39 @@
                 }
             }
         },
+        "/pos/precalentar-sunat": {
+            "get": {
+                "operationId": "pos.precalentarSunat",
+                "description": "GET /api/pos/precalentar-sunat\n\nSiempre 200: es un aviso silencioso de la caja, no algo que el vendedor\ntenga que atender. `despierto` dice si el firmante ya contestaba.",
+                "summary": "Despierta al firmante SUNAT antes del primer cobro",
+                "tags": [
+                    "Pos"
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "despierto": {
+                                            "type": "boolean"
+                                        }
+                                    },
+                                    "required": [
+                                        "despierto"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
         "/pos/lotes/{lote}/ajustar": {
             "post": {
                 "operationId": "pos.ajustarLote",
@@ -11666,6 +13582,64 @@
                                     "required": [
                                         "data",
                                         "umbrales_sospechosos"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/productos/sugerencia-codigo/{codigo}": {
+            "get": {
+                "operationId": "producto.sugerenciaCodigo",
+                "summary": "Sugerencia de nombre y marca para un c\u00f3digo de barras nuevo, tomada de\nbases p\u00fablicas (Open Food/Beauty/Products Facts, UPCitemdb). El panel la\npide sin bloquear el formulario y deja todo editable antes de guardar",
+                "tags": [
+                    "Producto"
+                ],
+                "parameters": [
+                    {
+                        "name": "codigo",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "encontrado": {
+                                            "type": "boolean"
+                                        },
+                                        "codigo": {
+                                            "type": "string"
+                                        },
+                                        "nombre": {
+                                            "type": "string"
+                                        },
+                                        "marca": {
+                                            "type": [
+                                                "string",
+                                                "null"
+                                            ]
+                                        },
+                                        "fuente": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "required": [
+                                        "encontrado",
+                                        "codigo"
                                     ]
                                 }
                             }
@@ -12096,7 +14070,7 @@
                 "security": []
             },
             "put": {
-                "operationId": "producto.update_108",
+                "operationId": "producto.update_119",
                 "summary": "Update the specified resource in storage",
                 "tags": [
                     "Producto"
@@ -12298,7 +14272,7 @@
                 }
             },
             "patch": {
-                "operationId": "producto.update_109",
+                "operationId": "producto.update_120",
                 "summary": "Update the specified resource in storage",
                 "tags": [
                     "Producto"
@@ -12948,7 +14922,7 @@
                 }
             },
             "put": {
-                "operationId": "proveedor.update_121",
+                "operationId": "proveedor.update_132",
                 "tags": [
                     "Proveedor"
                 ],
@@ -13048,7 +15022,7 @@
                 }
             },
             "patch": {
-                "operationId": "proveedor.update_122",
+                "operationId": "proveedor.update_133",
                 "tags": [
                     "Proveedor"
                 ],
@@ -14004,20 +15978,9 @@
         "/reportes/registro-ventas": {
             "get": {
                 "operationId": "reporteContable.index",
-                "description": "Devuelve las filas y un resumen para mostrarlas en pantalla antes de\ndescargar. Que el due\u00f1o pueda revisar el mes antes de enviarlo evita el\nviaje de ida y vuelta con el contador.",
-                "summary": "GET /api/reportes/registro-ventas?desde=&hasta=",
+                "summary": "GET /api/reportes/registro-ventas",
                 "tags": [
                     "ReporteContable"
-                ],
-                "parameters": [
-                    {
-                        "name": "columnas_heredadas",
-                        "in": "query",
-                        "schema": {
-                            "type": "boolean",
-                            "default": false
-                        }
-                    }
                 ],
                 "responses": {
                     "200": {
@@ -14042,6 +16005,78 @@
                                                 "hasta"
                                             ]
                                         },
+                                        "columnas": {
+                                            "type": "object",
+                                            "properties": {
+                                                "fecha_emision": {
+                                                    "type": "string",
+                                                    "const": "Fecha emisi\u00f3n"
+                                                },
+                                                "tipo_comprobante": {
+                                                    "type": "string",
+                                                    "const": "Tipo comprobante"
+                                                },
+                                                "serie": {
+                                                    "type": "string",
+                                                    "const": "Serie"
+                                                },
+                                                "numero": {
+                                                    "type": "string",
+                                                    "const": "N\u00famero"
+                                                },
+                                                "tipo_documento_cliente": {
+                                                    "type": "string",
+                                                    "const": "Tipo doc. cliente"
+                                                },
+                                                "numero_documento_cliente": {
+                                                    "type": "string",
+                                                    "const": "N\u00b0 doc. cliente"
+                                                },
+                                                "cliente": {
+                                                    "type": "string",
+                                                    "const": "Raz\u00f3n social / Nombre"
+                                                },
+                                                "base_gravada": {
+                                                    "type": "string",
+                                                    "const": "Base imponible gravada"
+                                                },
+                                                "exonerado": {
+                                                    "type": "string",
+                                                    "const": "Exonerado"
+                                                },
+                                                "inafecto": {
+                                                    "type": "string",
+                                                    "const": "Inafecto"
+                                                },
+                                                "igv": {
+                                                    "type": "string",
+                                                    "const": "IGV"
+                                                },
+                                                "total": {
+                                                    "type": "string",
+                                                    "const": "Total"
+                                                },
+                                                "estado_sunat": {
+                                                    "type": "string",
+                                                    "const": "Estado SUNAT"
+                                                }
+                                            },
+                                            "required": [
+                                                "fecha_emision",
+                                                "tipo_comprobante",
+                                                "serie",
+                                                "numero",
+                                                "tipo_documento_cliente",
+                                                "numero_documento_cliente",
+                                                "cliente",
+                                                "base_gravada",
+                                                "exonerado",
+                                                "inafecto",
+                                                "igv",
+                                                "total",
+                                                "estado_sunat"
+                                            ]
+                                        },
                                         "resumen": {
                                             "type": "object",
                                             "properties": {
@@ -14052,16 +16087,19 @@
                                                 "base_gravada": {
                                                     "type": "number"
                                                 },
-                                                "igv": {
+                                                "exonerado": {
                                                     "type": "number"
                                                 },
-                                                "exonerado": {
+                                                "inafecto": {
+                                                    "type": "number"
+                                                },
+                                                "igv": {
                                                     "type": "number"
                                                 },
                                                 "total": {
                                                     "type": "number"
                                                 },
-                                                "por_documento": {
+                                                "por_tipo": {
                                                     "type": "array",
                                                     "items": {
                                                         "type": "object",
@@ -14080,18 +16118,22 @@
                                                         ]
                                                     }
                                                 },
-                                                "por_medio_pago": {
-                                                    "type": "string"
+                                                "por_estado": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "integer"
+                                                    }
                                                 }
                                             },
                                             "required": [
                                                 "comprobantes",
                                                 "base_gravada",
-                                                "igv",
                                                 "exonerado",
+                                                "inafecto",
+                                                "igv",
                                                 "total",
-                                                "por_documento",
-                                                "por_medio_pago"
+                                                "por_tipo",
+                                                "por_estado"
                                             ]
                                         },
                                         "avisos": {
@@ -14103,110 +16145,13 @@
                                         "data": {
                                             "type": "array",
                                             "items": {
-                                                "type": "object",
-                                                "properties": {
-                                                    "fecvta": {
-                                                        "type": [
-                                                            "string",
-                                                            "null"
-                                                        ]
-                                                    },
-                                                    "codcon": {
-                                                        "type": "string"
-                                                    },
-                                                    "nrodoc": {
-                                                        "type": "string"
-                                                    },
-                                                    "ruccli": {
-                                                        "type": [
-                                                            "string",
-                                                            "null"
-                                                        ]
-                                                    },
-                                                    "razcli": {
-                                                        "type": [
-                                                            "string",
-                                                            "null"
-                                                        ]
-                                                    },
-                                                    "nograva": {
-                                                        "type": "number"
-                                                    },
-                                                    "sincred": {
-                                                        "type": "number"
-                                                    },
-                                                    "coddoc": {
-                                                        "type": "string"
-                                                    },
-                                                    "obsvta": {
-                                                        "type": "string",
-                                                        "const": "NORMAL"
-                                                    },
-                                                    "desdoc": {
-                                                        "type": "string"
-                                                    },
-                                                    "abrdoc": {
-                                                        "type": "string"
-                                                    },
-                                                    "igv": {
-                                                        "type": "number"
-                                                    },
-                                                    "total": {
-                                                        "type": "number"
-                                                    },
-                                                    "codcli": {
-                                                        "type": "string"
-                                                    },
-                                                    "tipven": {
-                                                        "type": "string",
-                                                        "enum": [
-                                                            "Efectivo",
-                                                            "Tarjeta",
-                                                            "Yape",
-                                                            "Plin",
-                                                            "Transferencia",
-                                                            "Mixto"
-                                                        ]
-                                                    },
-                                                    "grava": {
-                                                        "type": "number"
-                                                    },
-                                                    "basiev": {
-                                                        "type": "number"
-                                                    },
-                                                    "iev": {
-                                                        "type": "number"
-                                                    },
-                                                    "sincred2": {
-                                                        "type": "number"
-                                                    }
-                                                },
-                                                "required": [
-                                                    "fecvta",
-                                                    "codcon",
-                                                    "nrodoc",
-                                                    "ruccli",
-                                                    "razcli",
-                                                    "nograva",
-                                                    "sincred",
-                                                    "coddoc",
-                                                    "obsvta",
-                                                    "desdoc",
-                                                    "abrdoc",
-                                                    "igv",
-                                                    "total",
-                                                    "codcli",
-                                                    "tipven",
-                                                    "grava",
-                                                    "basiev",
-                                                    "iev",
-                                                    "sincred2"
-                                                ]
+                                                "type": "string"
                                             }
                                         }
                                     },
                                     "required": [
                                         "periodo",
+                                        "columnas",
                                         "resumen",
                                         "avisos",
                                         "data"
@@ -14224,20 +16169,315 @@
         "/reportes/registro-ventas/csv": {
             "get": {
                 "operationId": "reporteContable.csv",
-                "description": "Se env\u00eda como flujo y no se arma en memoria: un a\u00f1o de ventas de la\nbotica son unos doce mil comprobantes, y construir esa cadena entera\nantes de empezar a responder gasta memoria sin necesidad.",
-                "summary": "GET /api/reportes/registro-ventas/csv?desde=&hasta=",
+                "summary": "GET /api/reportes/registro-ventas/csv",
                 "tags": [
                     "ReporteContable"
                 ],
-                "parameters": [
-                    {
-                        "name": "columnas_heredadas",
-                        "in": "query",
-                        "schema": {
-                            "type": "boolean",
-                            "default": false
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "text/csv; charset=UTF-8": {
+                                "schema": {
+                                    "type": "string",
+                                    "format": "binary"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "Transfer-Encoding": {
+                                "required": true,
+                                "schema": {
+                                    "type": "string",
+                                    "enum": [
+                                        "chunked"
+                                    ]
+                                }
+                            }
                         }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
                     }
+                }
+            }
+        },
+        "/reportes/registro-ventas/xlsx": {
+            "get": {
+                "operationId": "reporteContable.xlsx",
+                "summary": "GET /api/reportes/registro-ventas/xlsx",
+                "tags": [
+                    "ReporteContable"
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
+                                "schema": {
+                                    "type": "string",
+                                    "format": "binary"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "Transfer-Encoding": {
+                                "required": true,
+                                "schema": {
+                                    "type": "string",
+                                    "enum": [
+                                        "chunked"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/reportes/registro-ventas/paquete": {
+            "get": {
+                "operationId": "reporteContable.paquete",
+                "summary": "GET /api/reportes/registro-ventas/paquete: Excel + XML firmados + CDR en un ZIP",
+                "tags": [
+                    "ReporteContable"
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/zip": {
+                                "schema": {
+                                    "type": "string",
+                                    "format": "binary"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "Content-Disposition": {
+                                "required": true,
+                                "schema": {
+                                    "type": "string"
+                                },
+                                "example": "attachment"
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/reportes/inventario": {
+            "get": {
+                "operationId": "reporteInventario.index",
+                "description": "\u26a0\ufe0f Cannot generate request documentation: Cannot evaluate validation rules (1 evaluators failed):\n  [NodeRulesEvaluator] Cannot access private constant App\\Http\\Controllers\\ReporteInventarioController::MAX_POR_PAGINA (at C:\\tareas universitarios\\TAREAS U\\Tareas Univ\\Ciclo 5\\Taller de programacion Web\\botica_san_juan\\botica-san-juan-backend\\vendor\\dedoc\\scramble\\src\\Support\\OperationExtensions\\RulesEvaluator\\ConstFetchEvaluator.php:42)",
+                "summary": "GET /api/reportes/inventario?q=&estado=todos&page=1&per_page=25",
+                "tags": [
+                    "ReporteInventario"
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "id": {
+                                                        "type": "integer"
+                                                    },
+                                                    "nombre": {
+                                                        "type": "string"
+                                                    },
+                                                    "concentracion": {
+                                                        "type": "string"
+                                                    },
+                                                    "presentacion": {
+                                                        "type": "string"
+                                                    },
+                                                    "laboratorio": {
+                                                        "type": "string"
+                                                    },
+                                                    "categoria": {
+                                                        "type": "string"
+                                                    },
+                                                    "codigo_barras": {
+                                                        "type": "string"
+                                                    },
+                                                    "codigo_digemid": {
+                                                        "type": "string"
+                                                    },
+                                                    "stock": {
+                                                        "type": "integer"
+                                                    },
+                                                    "stock_minimo": {
+                                                        "type": "integer"
+                                                    },
+                                                    "estado": {
+                                                        "type": "string"
+                                                    },
+                                                    "proximo_vencimiento": {
+                                                        "type": [
+                                                            "string",
+                                                            "null"
+                                                        ]
+                                                    },
+                                                    "cantidad_por_vencer": {
+                                                        "type": "integer"
+                                                    },
+                                                    "cantidad_vencida": {
+                                                        "type": "integer"
+                                                    },
+                                                    "valor_costo": {
+                                                        "type": "number"
+                                                    }
+                                                },
+                                                "required": [
+                                                    "id",
+                                                    "nombre",
+                                                    "concentracion",
+                                                    "presentacion",
+                                                    "laboratorio",
+                                                    "categoria",
+                                                    "codigo_barras",
+                                                    "codigo_digemid",
+                                                    "stock",
+                                                    "stock_minimo",
+                                                    "estado",
+                                                    "proximo_vencimiento",
+                                                    "cantidad_por_vencer",
+                                                    "cantidad_vencida",
+                                                    "valor_costo"
+                                                ]
+                                            }
+                                        },
+                                        "current_page": {
+                                            "type": "integer"
+                                        },
+                                        "last_page": {
+                                            "type": "integer"
+                                        },
+                                        "per_page": {
+                                            "type": "integer"
+                                        },
+                                        "total": {
+                                            "type": "integer"
+                                        },
+                                        "from": {
+                                            "type": [
+                                                "integer",
+                                                "null"
+                                            ]
+                                        },
+                                        "to": {
+                                            "type": [
+                                                "integer",
+                                                "null"
+                                            ]
+                                        },
+                                        "conteos": {
+                                            "type": "object",
+                                            "properties": {
+                                                "todos": {
+                                                    "type": "integer"
+                                                },
+                                                "vigente": {
+                                                    "type": "integer"
+                                                },
+                                                "por_vencer": {
+                                                    "type": "integer"
+                                                },
+                                                "vencido": {
+                                                    "type": "integer"
+                                                },
+                                                "agotado": {
+                                                    "type": "integer"
+                                                }
+                                            },
+                                            "required": [
+                                                "todos",
+                                                "vigente",
+                                                "por_vencer",
+                                                "vencido",
+                                                "agotado"
+                                            ]
+                                        },
+                                        "filtros": {
+                                            "type": "object",
+                                            "properties": {
+                                                "q": {
+                                                    "type": "string"
+                                                },
+                                                "estado": {
+                                                    "anyOf": [
+                                                        {
+                                                            "type": "string"
+                                                        },
+                                                        {
+                                                            "type": "string",
+                                                            "enum": [
+                                                                "todos"
+                                                            ]
+                                                        }
+                                                    ]
+                                                }
+                                            },
+                                            "required": [
+                                                "q",
+                                                "estado"
+                                            ]
+                                        },
+                                        "umbral_dias_por_vencer": {
+                                            "type": "integer",
+                                            "const": 90
+                                        },
+                                        "fecha_corte": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "required": [
+                                        "data",
+                                        "current_page",
+                                        "last_page",
+                                        "per_page",
+                                        "total",
+                                        "from",
+                                        "to",
+                                        "conteos",
+                                        "filtros",
+                                        "umbral_dias_por_vencer",
+                                        "fecha_corte"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/reportes/inventario/exportar": {
+            "get": {
+                "operationId": "reporteInventario.exportar",
+                "description": "Todas las filas que cumplen los filtros, no s\u00f3lo la p\u00e1gina visible: el\nCSV es justamente para trabajar fuera de la pantalla. Se transmite con\ncursor para no cargar el cat\u00e1logo en memoria.\n\nPunto y coma y BOM UTF-8, igual que el registro de ventas: el destino es\nExcel en espa\u00f1ol, que con coma mete toda la fila en una celda y sin BOM\nrompe las tildes.",
+                "summary": "GET /api/reportes/inventario/exportar?q=&estado=",
+                "tags": [
+                    "ReporteInventario"
                 ],
                 "responses": {
                     "200": {
@@ -14315,6 +16555,17 @@
                                                         "null"
                                                     ],
                                                     "maxLength": 500
+                                                },
+                                                "tipo_comprobante": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ],
+                                                    "enum": [
+                                                        "boleta",
+                                                        "factura",
+                                                        null
+                                                    ]
                                                 },
                                                 "cliente": {
                                                     "type": [
@@ -14766,7 +17017,7 @@
                 "security": []
             },
             "put": {
-                "operationId": "subcategoria.update_117",
+                "operationId": "subcategoria.update_128",
                 "tags": [
                     "Subcategoria"
                 ],
@@ -14809,7 +17060,7 @@
                 }
             },
             "patch": {
-                "operationId": "subcategoria.update_118",
+                "operationId": "subcategoria.update_129",
                 "tags": [
                     "Subcategoria"
                 ],
@@ -16528,6 +18779,19 @@
                             "string",
                             "null"
                         ]
+                    },
+                    "xml_firmado_sha256": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "envio_en_curso_desde": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date-time"
                     }
                 },
                 "required": [
@@ -16557,7 +18821,9 @@
                     "cdr_recibido_en",
                     "cdr_hash",
                     "anulado_en",
-                    "motivo_anulacion"
+                    "motivo_anulacion",
+                    "xml_firmado_sha256",
+                    "envio_en_curso_desde"
                 ],
                 "title": "ComprobanteElectronico"
             },

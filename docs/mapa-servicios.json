@@ -1,11 +1,11 @@
 {
     "sistema": "API Botica San Juan",
-    "version": "0.9.0",
-    "generado": "2026-11-25T00:30:24+00:00",
+    "version": "0.10.0",
+    "generado": "2026-12-07T18:12:24+00:00",
     "resumen": {
-        "dominios": 36,
-        "operaciones": 160,
-        "operaciones_con_token": 129,
+        "dominios": 40,
+        "operaciones": 179,
+        "operaciones_con_token": 148,
         "operaciones_publicas": 31
     },
     "dominios": {
@@ -77,9 +77,27 @@
                 "acceso": "token Bearer"
             },
             {
+                "operacion": "Datos del ticket térmico de cierre (abierta o cerrada) con el emisor,\nel ancho y la cola configurados para imprimirlo",
+                "metodo": "GET",
+                "ruta": "/api/caja/{sesion}/cierre",
+                "acceso": "token Bearer"
+            },
+            {
                 "operacion": "caja.cerrar",
                 "metodo": "POST",
                 "ruta": "/api/caja/{sesion}/cerrar",
+                "acceso": "token Bearer"
+            },
+            {
+                "operacion": "PATCH /api/caja/{sesion}/monto-inicial",
+                "metodo": "PATCH",
+                "ruta": "/api/caja/{sesion}/monto-inicial",
+                "acceso": "token Bearer"
+            },
+            {
+                "operacion": "DELETE /api/caja/{sesion}",
+                "metodo": "DELETE",
+                "ruta": "/api/caja/{sesion}",
                 "acceso": "token Bearer"
             }
         ],
@@ -169,13 +187,13 @@
                 "acceso": "publico"
             },
             {
-                "operacion": "categoria.update_113",
+                "operacion": "categoria.update_124",
                 "metodo": "PUT",
                 "ruta": "/api/categorias/{id}",
                 "acceso": "token Bearer"
             },
             {
-                "operacion": "categoria.update_114",
+                "operacion": "categoria.update_125",
                 "metodo": "PATCH",
                 "ruta": "/api/categorias/{id}",
                 "acceso": "token Bearer"
@@ -227,13 +245,13 @@
                 "acceso": "token Bearer"
             },
             {
-                "operacion": "compra.update_125",
+                "operacion": "compra.update_136",
                 "metodo": "PUT",
                 "ruta": "/api/compras/{id}",
                 "acceso": "token Bearer"
             },
             {
-                "operacion": "compra.update_126",
+                "operacion": "compra.update_137",
                 "metodo": "PATCH",
                 "ruta": "/api/compras/{id}",
                 "acceso": "token Bearer"
@@ -256,6 +274,20 @@
                 "operacion": "Devuelve un comprobante con el detalle necesario para imprimirlo",
                 "metodo": "GET",
                 "ruta": "/api/comprobantes/{comprobante}",
+                "acceso": "token Bearer"
+            }
+        ],
+        "ConfiguracionFiscal": [
+            {
+                "operacion": "configuracionFiscal.show",
+                "metodo": "GET",
+                "ruta": "/api/configuracion/fiscal",
+                "acceso": "token Bearer"
+            },
+            {
+                "operacion": "configuracionFiscal.update",
+                "metodo": "PUT",
+                "ruta": "/api/configuracion/fiscal",
                 "acceso": "token Bearer"
             }
         ],
@@ -375,13 +407,13 @@
                 "acceso": "publico"
             },
             {
-                "operacion": "digemidCatalogo.update_130",
+                "operacion": "digemidCatalogo.update_141",
                 "metodo": "PUT",
                 "ruta": "/api/digemid-catalogo/{id}",
                 "acceso": "token Bearer"
             },
             {
-                "operacion": "digemidCatalogo.update_131",
+                "operacion": "digemidCatalogo.update_142",
                 "metodo": "PATCH",
                 "ruta": "/api/digemid-catalogo/{id}",
                 "acceso": "token Bearer"
@@ -427,9 +459,21 @@
                 "acceso": "token Bearer"
             },
             {
-                "operacion": "Representación impresa del comprobante",
+                "operacion": "facturacion.descargarPdf",
                 "metodo": "GET",
                 "ruta": "/api/facturacion/documentos/{comprobante}/pdf",
+                "acceso": "token Bearer"
+            },
+            {
+                "operacion": "Campos del QR de la representación impresa, para que el panel lo dibuje\nen el navegador sin pedir una imagen a ningún servicio externo",
+                "metodo": "GET",
+                "ruta": "/api/facturacion/documentos/{comprobante}/qr",
+                "acceso": "token Bearer"
+            },
+            {
+                "operacion": "Datos del ticket térmico (80 o 58 mm): emisor, comprobante, cliente,\nítems, totales, importe en letras, medio de pago, campos del QR, ancho\ny cola de impresión. El panel arma con ellos la vista previa y la caja\nlos imprime; las cifras son las mismas que las del PDF",
+                "metodo": "GET",
+                "ruta": "/api/facturacion/documentos/{comprobante}/ticket",
                 "acceso": "token Bearer"
             },
             {
@@ -445,7 +489,7 @@
                 "acceso": "token Bearer"
             },
             {
-                "operacion": "facturacion.enviarSunat",
+                "operacion": "Envía el comprobante y espera la respuesta",
                 "metodo": "POST",
                 "ruta": "/api/facturacion/documentos/{id}/enviar-sunat",
                 "acceso": "token Bearer"
@@ -497,6 +541,46 @@
                 "metodo": "POST",
                 "ruta": "/api/interacciones/evaluar",
                 "acceso": "publico"
+            }
+        ],
+        "MediosPagoQr": [
+            {
+                "operacion": "mediosPagoQr.index",
+                "metodo": "GET",
+                "ruta": "/api/configuracion/medios-qr",
+                "acceso": "token Bearer"
+            },
+            {
+                "operacion": "mediosPagoQr.update",
+                "metodo": "POST",
+                "ruta": "/api/configuracion/medios-qr/{medio}",
+                "acceso": "token Bearer"
+            }
+        ],
+        "Notificacion": [
+            {
+                "operacion": "GET /api/notificaciones?limite=20",
+                "metodo": "GET",
+                "ruta": "/api/notificaciones",
+                "acceso": "token Bearer"
+            },
+            {
+                "operacion": "GET /api/notificaciones/no-leidas",
+                "metodo": "GET",
+                "ruta": "/api/notificaciones/no-leidas",
+                "acceso": "token Bearer"
+            },
+            {
+                "operacion": "PATCH /api/notificaciones/{id}/leida",
+                "metodo": "PATCH",
+                "ruta": "/api/notificaciones/{id}/leida",
+                "acceso": "token Bearer"
+            },
+            {
+                "operacion": "POST /api/notificaciones/leer-todas",
+                "metodo": "POST",
+                "ruta": "/api/notificaciones/leer-todas",
+                "acceso": "token Bearer"
             }
         ],
         "Pago": [
@@ -707,6 +791,12 @@
                 "acceso": "token Bearer"
             },
             {
+                "operacion": "Despierta al firmante SUNAT antes del primer cobro",
+                "metodo": "GET",
+                "ruta": "/api/pos/precalentar-sunat",
+                "acceso": "token Bearer"
+            },
+            {
                 "operacion": "Corrección de stock desde el mostrador",
                 "metodo": "POST",
                 "ruta": "/api/pos/lotes/{lote}/ajustar",
@@ -718,6 +808,12 @@
                 "operacion": "Resumen de productos por estado de stock sobre todo el catálogo",
                 "metodo": "GET",
                 "ruta": "/api/productos/resumen",
+                "acceso": "token Bearer"
+            },
+            {
+                "operacion": "Sugerencia de nombre y marca para un código de barras nuevo, tomada de\nbases públicas (Open Food/Beauty/Products Facts, UPCitemdb). El panel la\npide sin bloquear el formulario y deja todo editable antes de guardar",
+                "metodo": "GET",
+                "ruta": "/api/productos/sugerencia-codigo/{codigo}",
                 "acceso": "token Bearer"
             },
             {
@@ -789,13 +885,13 @@
                 "acceso": "token Bearer"
             },
             {
-                "operacion": "proveedor.update_121",
+                "operacion": "proveedor.update_132",
                 "metodo": "PUT",
                 "ruta": "/api/proveedores/{id}",
                 "acceso": "token Bearer"
             },
             {
-                "operacion": "proveedor.update_122",
+                "operacion": "proveedor.update_133",
                 "metodo": "PATCH",
                 "ruta": "/api/proveedores/{id}",
                 "acceso": "token Bearer"
@@ -861,15 +957,41 @@
         ],
         "ReporteContable": [
             {
-                "operacion": "GET /api/reportes/registro-ventas?desde=&hasta=",
+                "operacion": "GET /api/reportes/registro-ventas",
                 "metodo": "GET",
                 "ruta": "/api/reportes/registro-ventas",
                 "acceso": "token Bearer"
             },
             {
-                "operacion": "GET /api/reportes/registro-ventas/csv?desde=&hasta=",
+                "operacion": "GET /api/reportes/registro-ventas/csv",
                 "metodo": "GET",
                 "ruta": "/api/reportes/registro-ventas/csv",
+                "acceso": "token Bearer"
+            },
+            {
+                "operacion": "GET /api/reportes/registro-ventas/xlsx",
+                "metodo": "GET",
+                "ruta": "/api/reportes/registro-ventas/xlsx",
+                "acceso": "token Bearer"
+            },
+            {
+                "operacion": "GET /api/reportes/registro-ventas/paquete: Excel + XML firmados + CDR en un ZIP",
+                "metodo": "GET",
+                "ruta": "/api/reportes/registro-ventas/paquete",
+                "acceso": "token Bearer"
+            }
+        ],
+        "ReporteInventario": [
+            {
+                "operacion": "GET /api/reportes/inventario?q=&estado=todos&page=1&per_page=25",
+                "metodo": "GET",
+                "ruta": "/api/reportes/inventario",
+                "acceso": "token Bearer"
+            },
+            {
+                "operacion": "GET /api/reportes/inventario/exportar?q=&estado=",
+                "metodo": "GET",
+                "ruta": "/api/reportes/inventario/exportar",
                 "acceso": "token Bearer"
             }
         ],
@@ -901,13 +1023,13 @@
                 "acceso": "publico"
             },
             {
-                "operacion": "subcategoria.update_117",
+                "operacion": "subcategoria.update_128",
                 "metodo": "PUT",
                 "ruta": "/api/subcategorias/{id}",
                 "acceso": "token Bearer"
             },
             {
-                "operacion": "subcategoria.update_118",
+                "operacion": "subcategoria.update_129",
                 "metodo": "PATCH",
                 "ruta": "/api/subcategorias/{id}",
                 "acceso": "token Bearer"
