@@ -182,7 +182,7 @@ Los mensajes de commit siguen la convención
 
 | Documento | Contenido |
 |---|---|
-| [`MANUAL_USUARIO.md`](MANUAL_USUARIO.md) | Manual para el dueño y el personal de mostrador: caja, ventas, inventario, SUNAT y reportes para el contador |
+| [`MANUAL_USUARIO.md`](MANUAL_USUARIO.md) | Manual para el dueño y el personal de mostrador: caja, ventas, inventario, SUNAT y reportes para el contador. Versión para abrir e imprimir: [`docs/MANUAL_USUARIO.html`](docs/MANUAL_USUARIO.html) y [PDF](docs/Manual_Usuario_Botica_San_Juan.pdf) (se regeneran con `python scripts/generar-manual.py`) |
 | [`AUDITORIA_Y_PLAN.md`](AUDITORIA_Y_PLAN.md) | Auditoría técnica de agosto y estado actual de cada hallazgo |
 | [`DESPLIEGUE.md`](DESPLIEGUE.md) | Arquitectura desplegada, variables de entorno e instalador de escritorio |
 | [`FACTURACION-SUNAT.md`](docs/FACTURACION-SUNAT.md) | Facturación electrónica: estado y pasos para producción |

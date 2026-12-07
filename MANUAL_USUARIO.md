@@ -36,7 +36,7 @@ web al instante, y un producto editado en la web ya está en la caja.
 | | App de escritorio | Web en la nube |
 |---|---|---|
 | Dónde | PC de caja de la botica | Cualquier laptop, tablet o celular |
-| Cómo se abre | Icono **Boticas San Juan POS** en el escritorio | `https://botica-san-juan.vercel.app` |
+| Cómo se abre | Icono **Boticas San Juan POS** en el Escritorio o en el Menú Inicio | `https://botica-san-juan.vercel.app` en el navegador |
 | Impresión | Directa a la ticketera POS-80C, sin ventanas, con corte de papel | Por la ventana de impresión del navegador |
 | Lector de códigos | Pistola USB y cámara | Cámara del equipo (y pistola USB si se conecta) |
 
@@ -65,13 +65,34 @@ Es la forma normal de trabajar en el mostrador:
 
 ## 2. Entrar, moverse y salir
 
+### Abrir la app de escritorio (PC de caja)
+
+El programa se llama **Boticas San Juan POS**.
+
+1. En el Escritorio de Windows, haga doble clic en el icono
+   **Boticas San Juan POS**.
+2. Si no lo ve, pulse la tecla **Windows**, escriba `Boticas San Juan POS` y
+   pulse **Enter**. También está en **Inicio → Todas las aplicaciones**.
+3. Se abre la ventana de la botica con la tienda. Siga con **Entrar**.
+
+### Abrir la web (cualquier equipo)
+
+1. Abra Chrome, Edge o el navegador del celular.
+2. Escriba la dirección `https://botica-san-juan.vercel.app`.
+3. Para ir directo a la pantalla de ingreso use
+   `https://botica-san-juan.vercel.app/login`.
+
 ### Entrar
 
-1. Abra la app de escritorio o la web.
-2. Pulse **Iniciar sesión** y escriba su correo y su contraseña.
+1. Pulse **Iniciar Sesión**, arriba a la derecha de la tienda.
+2. Escriba su correo y su contraseña y pulse **Iniciar sesión**.
 3. Si su cuenta tiene doble factor, escriba el código que le llega.
-4. El personal entra al **Panel administrativo**. Los clientes entran a su
-   **Portal**, donde ven sus pedidos y comprobantes.
+4. El personal entra solo al **Panel administrativo** y ve primero el
+   **Tablero** (`/admin/home`). Los clientes entran a su **Portal**
+   (`/client/home`), donde ven sus pedidos y comprobantes.
+5. Si ya inició sesión y está en la tienda, pulse su nombre arriba a la
+   derecha y elija **Panel administrativo**, o escriba
+   `https://botica-san-juan.vercel.app/admin`.
 
 ### Moverse por el panel
 
@@ -169,19 +190,56 @@ Para cada producto, el sistema toma primero el lote que **vence antes** (FEFO).
 Si ese lote está por vencer, aparece un aviso con los días que le quedan. No
 hace falta elegir el lote a mano.
 
-Pulse **F1** para ver los atajos de teclado: permiten atender sin soltar el
-teclado.
+### Atajos de teclado
+
+Pulse **F1** en el Punto de venta para ver u ocultar esta lista en pantalla.
+
+**Mientras arma la venta**
+
+| Tecla | Qué hace |
+|---|---|
+| **F1** | Muestra u oculta la lista de atajos |
+| **F2** | Lleva el cursor al buscador |
+| **↑ ↓** | Se mueve por los resultados de la búsqueda |
+| **Enter** | Agrega al carrito el producto marcado |
+| **1 2 3** | Agrega el producto marcado en la presentación 1, 2 o 3 (unidad, blíster o caja, según el producto) |
+| **F4** | Abre el cobro |
+| **F8** | Abre o cierra los datos del cliente |
+| **Supr** | Quita del carrito la línea seleccionada |
+| **Esc** | Cierra el panel abierto o limpia la búsqueda |
+
+**En la pantalla de cobro**
+
+| Tecla | Qué hace |
+|---|---|
+| **1** | Efectivo |
+| **2** | Tarjeta |
+| **3** | Yape |
+| **4** | Plin |
+| **5** | Transferencia |
+| **Enter** | Confirma el cobro |
+| **Esc** | Cancela y vuelve al buscador |
+
+**Con el ticket de contingencia en pantalla (venta sin internet)**
+
+| Tecla | Qué hace |
+|---|---|
+| **F2** | Imprime el ticket |
+| **Enter** o **Esc** | Cierra el ticket |
+
+Después de agregar un producto, el cursor vuelve solo al buscador: escriba,
+Enter, escriba, Enter, sin tocar el mouse.
 
 ### Cobrar
 
 1. Revise el carrito y las cantidades.
-2. Pulse **Cobrar**.
+2. Pulse **Cobrar** (o **F4**).
 3. Elija el **Comprobante**:
    - **Boleta** (código 03): es la opción por defecto.
    - **Factura** (código 01): solo con un RUC de 11 dígitos y la razón social
      del cliente.
-4. Elija el **Medio de pago**: **Efectivo**, **Yape**, **Plin** o **Tarjeta**.
-   En la pantalla de cobro, las teclas 1 a 5 eligen el medio de pago.
+4. Elija el **Medio de pago**: **Efectivo**, **Tarjeta**, **Yape**, **Plin**
+   o **Transferencia**. Las teclas 1 a 5 los eligen en ese orden.
 5. En efectivo, escriba lo **Recibido** para ver el vuelto. Déjelo vacío si
    el cliente paga con el importe exacto.
 6. Si el cliente paga con dos medios, use **El cliente divide el pago**.

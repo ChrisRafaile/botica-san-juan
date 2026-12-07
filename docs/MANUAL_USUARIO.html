@@ -1,0 +1,554 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Manual de usuario · Botica San Juan</title>
+<style>
+:root { --marca: #0f766e; --texto: #1f2937; --suave: #6b7280; --borde: #cbd5e1; --fondo: #f8fafc; }
+* { box-sizing: border-box; }
+html { font-size: 17px; }
+body { margin: 0; background: var(--fondo); color: var(--texto);
+       font-family: "Segoe UI", Calibri, Arial, sans-serif; line-height: 1.6; }
+main { max-width: 860px; margin: 0 auto; padding: 2.5rem 2rem 4rem; background: #fff;
+       box-shadow: 0 0 0 1px #e2e8f0; min-height: 100vh; }
+h1 { color: var(--marca); font-size: 2rem; margin: 0 0 .25rem; }
+h2 { color: var(--marca); font-size: 1.45rem; margin: 2.5rem 0 .75rem; padding-bottom: .3rem;
+     border-bottom: 3px solid var(--marca); }
+h3 { font-size: 1.15rem; margin: 1.75rem 0 .5rem; }
+p, li { font-size: 1rem; }
+a { color: var(--marca); }
+code { background: #f1f5f9; border: 1px solid #e2e8f0; border-radius: 4px; padding: 0 .3em;
+       font-family: Consolas, "Courier New", monospace; font-size: .92em; }
+strong { color: #111827; }
+blockquote { margin: 1.25rem 0; padding: .75rem 1rem; background: #fef3c7; border-left: 5px solid #d97706;
+             border-radius: 4px; }
+blockquote p { margin: .25rem 0; }
+table { width: 100%; border-collapse: collapse; margin: 1rem 0 1.5rem; font-size: .95rem; }
+th, td { border: 1px solid var(--borde); padding: .45rem .65rem; text-align: left; vertical-align: top; }
+th { background: #e6f4f1; }
+tr:nth-child(even) td { background: #f8fafc; }
+hr { border: 0; border-top: 1px solid #e2e8f0; margin: 2rem 0; }
+.barra { position: sticky; top: 0; z-index: 10; display: flex; justify-content: space-between; align-items: center;
+         gap: 1rem; padding: .6rem 1rem; background: var(--marca); color: #fff; }
+.barra span { font-weight: 600; }
+.barra button { font: inherit; font-weight: 600; cursor: pointer; border: 0; border-radius: 6px;
+                padding: .45rem 1rem; background: #fff; color: var(--marca); }
+@page { size: A4; margin: 16mm 14mm; }
+@media print {
+  html { font-size: 11.5pt; }
+  body { background: #fff; }
+  .barra { display: none; }
+  main { max-width: none; padding: 0; box-shadow: none; }
+  h2 { break-before: page; }
+  h2:first-of-type { break-before: auto; }
+  h2, h3 { break-after: avoid; }
+  table, blockquote, pre { break-inside: avoid; }
+  a { color: inherit; text-decoration: none; }
+}
+</style>
+</head>
+<body>
+<div class="barra"><span>Manual de usuario · Botica San Juan</span>
+<button type="button" onclick="window.print()">Imprimir o guardar en PDF</button></div>
+<main>
+<h1 id="manual-de-usuario--botica-san-juan">Manual de usuario · Botica San Juan</h1>
+<p>Versión 1.0.4 · diciembre de 2026</p>
+<p>Este manual es para el dueño y para el personal de mostrador. Está ordenado
+por tareas: busque lo que va a hacer y siga los pasos en orden.</p>
+<blockquote>
+<p><strong>Importante mientras dure la etapa de prueba.</strong> La facturación está en
+<strong>modo beta</strong> de la SUNAT. Las boletas y facturas que se emiten ahora sirven
+para probar, pero <strong>no tienen validez tributaria</strong>. El sistema pasará a
+producción cuando llegue el certificado digital definitivo; hasta entonces,
+la boleta oficial sigue saliendo del sistema anterior (SYSVGES).</p>
+</blockquote>
+<hr>
+<h2 id="contenido">Contenido</h2>
+<ol>
+<li><a href="#1-app-de-escritorio-y-web-en-la-nube">App de escritorio y web en la nube</a></li>
+<li><a href="#2-entrar-moverse-y-salir">Entrar, moverse y salir</a></li>
+<li><a href="#3-control-de-caja">Control de caja</a></li>
+<li><a href="#4-punto-de-venta">Punto de venta</a></li>
+<li><a href="#5-productos-inventario-y-escáner">Productos, inventario y escáner</a></li>
+<li><a href="#6-notificaciones-y-asistente">Notificaciones y Asistente</a></li>
+<li><a href="#7-facturación-sunat-y-reportes-para-el-contador">Facturación SUNAT y reportes para el contador</a></li>
+<li><a href="#8-problemas-frecuentes">Problemas frecuentes</a></li>
+</ol>
+<hr>
+<h2 id="1-app-de-escritorio-y-web-en-la-nube">1. App de escritorio y web en la nube</h2>
+<p>El sistema se puede usar de dos formas: la <strong>app de escritorio</strong> instalada en
+la PC de caja y la <strong>web</strong> que se abre en el navegador. Las dos trabajan sobre
+<strong>los mismos datos y al mismo tiempo</strong>: una venta hecha en la app aparece en la
+web al instante, y un producto editado en la web ya está en la caja.</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>App de escritorio</th>
+<th>Web en la nube</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Dónde</td>
+<td>PC de caja de la botica</td>
+<td>Cualquier laptop, tablet o celular</td>
+</tr>
+<tr>
+<td>Cómo se abre</td>
+<td>Icono <strong>Boticas San Juan POS</strong> en el Escritorio o en el Menú Inicio</td>
+<td><code>https://botica-san-juan.vercel.app</code> en el navegador</td>
+</tr>
+<tr>
+<td>Impresión</td>
+<td>Directa a la ticketera POS-80C, sin ventanas, con corte de papel</td>
+<td>Por la ventana de impresión del navegador</td>
+</tr>
+<tr>
+<td>Lector de códigos</td>
+<td>Pistola USB y cámara</td>
+<td>Cámara del equipo (y pistola USB si se conecta)</td>
+</tr>
+</tbody>
+</table>
+<h3 id="cuándo-usar-la-app-de-escritorio">Cuándo usar la app de escritorio</h3>
+<p>Es la forma normal de trabajar en el mostrador:</p>
+<ul>
+<li>Vender todo el día en la PC de caja.</li>
+<li>Leer códigos de barras con la pistola USB: el producto entra al carrito sin
+  tocar el mouse.</li>
+<li>Imprimir el ticket directo en la ticketera <strong>POS-80C</strong> (cola de Windows
+  <strong>F_ELECT METRITO</strong>): sale rápido, con el QR nítido y cortado.</li>
+</ul>
+<h3 id="cuándo-usar-la-web">Cuándo usar la web</h3>
+<ul>
+<li><strong>La PC de caja no está disponible:</strong> se apagó a la hora de almuerzo, falló
+  el disco o Windows, o está en mantenimiento. Abra la web en una laptop o
+  celular, entre con su usuario y siga vendiendo. Todo queda en la misma base.</li>
+<li><strong>Supervisión del dueño:</strong> ver ventas, caja, stock y alertas desde casa.</li>
+<li><strong>Fotos de productos:</strong> tomar la foto con el celular desde la ficha del
+  producto.</li>
+<li><strong>Reportes para el contador:</strong> descargar el Excel o el paquete del mes desde
+  cualquier lugar.</li>
+</ul>
+<hr>
+<h2 id="2-entrar-moverse-y-salir">2. Entrar, moverse y salir</h2>
+<h3 id="abrir-la-app-de-escritorio-pc-de-caja">Abrir la app de escritorio (PC de caja)</h3>
+<p>El programa se llama <strong>Boticas San Juan POS</strong>.</p>
+<ol>
+<li>En el Escritorio de Windows, haga doble clic en el icono
+   <strong>Boticas San Juan POS</strong>.</li>
+<li>Si no lo ve, pulse la tecla <strong>Windows</strong>, escriba <code>Boticas San Juan POS</code> y
+   pulse <strong>Enter</strong>. También está en <strong>Inicio → Todas las aplicaciones</strong>.</li>
+<li>Se abre la ventana de la botica con la tienda. Siga con <strong>Entrar</strong>.</li>
+</ol>
+<h3 id="abrir-la-web-cualquier-equipo">Abrir la web (cualquier equipo)</h3>
+<ol>
+<li>Abra Chrome, Edge o el navegador del celular.</li>
+<li>Escriba la dirección <code>https://botica-san-juan.vercel.app</code>.</li>
+<li>Para ir directo a la pantalla de ingreso use
+   <code>https://botica-san-juan.vercel.app/login</code>.</li>
+</ol>
+<h3 id="entrar">Entrar</h3>
+<ol>
+<li>Pulse <strong>Iniciar Sesión</strong>, arriba a la derecha de la tienda.</li>
+<li>Escriba su correo y su contraseña y pulse <strong>Iniciar sesión</strong>.</li>
+<li>Si su cuenta tiene doble factor, escriba el código que le llega.</li>
+<li>El personal entra solo al <strong>Panel administrativo</strong> y ve primero el
+   <strong>Tablero</strong> (<code>/admin/home</code>). Los clientes entran a su <strong>Portal</strong>
+   (<code>/client/home</code>), donde ven sus pedidos y comprobantes.</li>
+<li>Si ya inició sesión y está en la tienda, pulse su nombre arriba a la
+   derecha y elija <strong>Panel administrativo</strong>, o escriba
+   <code>https://botica-san-juan.vercel.app/admin</code>.</li>
+</ol>
+<h3 id="moverse-por-el-panel">Moverse por el panel</h3>
+<p>El menú de la izquierda tiene tres grupos:</p>
+<ul>
+<li><strong>Operación:</strong> Punto de venta, Control de caja, Tablero, Indicadores,
+  Productos, Inventario y Facturación.</li>
+<li><strong>Gestión:</strong> Clientes, Abastecimiento (proveedores, órdenes de compra y
+  catálogo DIGEMID) y Reportes.</li>
+<li><strong>Sistema:</strong> Bitácora y Configuración.</li>
+</ul>
+<p>Arriba a la derecha están la <strong>campanita</strong> de notificaciones, el indicador
+<strong>En línea / Sin conexión</strong> y su nombre.</p>
+<h3 id="salir">Salir</h3>
+<ol>
+<li>Pulse su nombre arriba a la derecha.</li>
+<li>Elija <strong>Cerrar sesión</strong>.</li>
+</ol>
+<p>Cierre sesión siempre que deje la caja a otra persona: cada venta y cada
+movimiento de caja queda registrado con el usuario que lo hizo.</p>
+<hr>
+<h2 id="3-control-de-caja">3. Control de caja</h2>
+<p>Menú <strong>Control de caja</strong>. Sin un turno abierto, el Punto de venta no cobra en
+efectivo.</p>
+<h3 id="abrir-el-turno">Abrir el turno</h3>
+<ol>
+<li>Cuente el sencillo que deja en la gaveta.</li>
+<li>Escriba ese importe en <strong>Monto inicial (S/)</strong>.</li>
+<li>Si quiere, anote algo en <strong>Observación de apertura</strong>.</li>
+<li>Pulse <strong>Abrir caja</strong>.</li>
+</ol>
+<h3 id="registrar-ingresos-y-egresos-manuales">Registrar ingresos y egresos manuales</h3>
+<p>Para dinero que entra o sale de la gaveta sin ser una venta (por ejemplo, pago
+a un proveedor o cambio que trae el dueño):</p>
+<ol>
+<li>En <strong>Registrar movimiento manual</strong>, elija <strong>Ingreso</strong> o <strong>Egreso</strong>.</li>
+<li>Escriba el <strong>Monto (S/)</strong> y el <strong>Motivo</strong> (obligatorio).</li>
+<li>Pulse <strong>Registrar movimiento</strong>.</li>
+</ol>
+<h3 id="corregir-el-monto-inicial">Corregir el monto inicial</h3>
+<p>Si se equivocó al escribir el monto de apertura:</p>
+<ol>
+<li>Pulse <strong>Corregir monto inicial</strong>.</li>
+<li>Escriba el <strong>Nuevo monto inicial (S/)</strong>.</li>
+<li>Explique el error en <strong>Motivo (obligatorio)</strong>.</li>
+<li>Pulse <strong>Guardar</strong>. El cambio queda registrado con su usuario y el motivo.</li>
+</ol>
+<h3 id="anular-una-apertura-vacía">Anular una apertura vacía</h3>
+<p>Si abrió la caja por error y todavía no hay ventas ni movimientos:</p>
+<ol>
+<li>Pulse <strong>Anular apertura</strong>.</li>
+<li>Escriba el motivo y confirme.</li>
+</ol>
+<p>Si el turno ya tiene ventas, no se puede anular: ciérrelo normalmente.</p>
+<h3 id="cerrar-el-turno-arqueo">Cerrar el turno (arqueo)</h3>
+<ol>
+<li>Cuente todo el efectivo de la gaveta.</li>
+<li>En <strong>Arqueo y cierre de turno</strong>, escriba el importe en <strong>Efectivo contado
+   en gaveta (S/)</strong>.</li>
+<li>El sistema muestra lo <strong>Esperado</strong> (monto inicial + ventas en efectivo +
+   ingresos − egresos) y la <strong>Diferencia</strong>.</li>
+<li>Si hay diferencia, explíquela en <strong>Observación de cierre</strong>.</li>
+<li>Pulse <strong>Cerrar caja</strong>.</li>
+<li>Pulse <strong>Imprimir cierre térmico</strong> para sacar el resumen en la ticketera.</li>
+</ol>
+<p>Durante el día puede imprimir un <strong>cierre térmico parcial</strong> sin cerrar el turno.
+Los turnos anteriores están en <strong>Historial</strong>.</p>
+<hr>
+<h2 id="4-punto-de-venta">4. Punto de venta</h2>
+<p>Menú <strong>Punto de venta</strong>.</p>
+<h3 id="buscar-productos">Buscar productos</h3>
+<p>Use la forma que le sea más rápida:</p>
+<ul>
+<li><strong>Pistola USB:</strong> apunte al código de barras. El producto entra solo al
+  carrito.</li>
+<li><strong>Cámara:</strong> pulse <strong>Escanear con cámara</strong> y acerque el código.</li>
+<li><strong>Por nombre o principio activo:</strong> escriba en el buscador, por ejemplo
+  <code>paracetamol</code> o <code>amoxicilina 500</code>.</li>
+</ul>
+<p>Para cada producto, el sistema toma primero el lote que <strong>vence antes</strong> (FEFO).
+Si ese lote está por vencer, aparece un aviso con los días que le quedan. No
+hace falta elegir el lote a mano.</p>
+<h3 id="atajos-de-teclado">Atajos de teclado</h3>
+<p>Pulse <strong>F1</strong> en el Punto de venta para ver u ocultar esta lista en pantalla.</p>
+<p><strong>Mientras arma la venta</strong></p>
+<table>
+<thead>
+<tr>
+<th>Tecla</th>
+<th>Qué hace</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>F1</strong></td>
+<td>Muestra u oculta la lista de atajos</td>
+</tr>
+<tr>
+<td><strong>F2</strong></td>
+<td>Lleva el cursor al buscador</td>
+</tr>
+<tr>
+<td><strong>↑ ↓</strong></td>
+<td>Se mueve por los resultados de la búsqueda</td>
+</tr>
+<tr>
+<td><strong>Enter</strong></td>
+<td>Agrega al carrito el producto marcado</td>
+</tr>
+<tr>
+<td><strong>1 2 3</strong></td>
+<td>Agrega el producto marcado en la presentación 1, 2 o 3 (unidad, blíster o caja, según el producto)</td>
+</tr>
+<tr>
+<td><strong>F4</strong></td>
+<td>Abre el cobro</td>
+</tr>
+<tr>
+<td><strong>F8</strong></td>
+<td>Abre o cierra los datos del cliente</td>
+</tr>
+<tr>
+<td><strong>Supr</strong></td>
+<td>Quita del carrito la línea seleccionada</td>
+</tr>
+<tr>
+<td><strong>Esc</strong></td>
+<td>Cierra el panel abierto o limpia la búsqueda</td>
+</tr>
+</tbody>
+</table>
+<p><strong>En la pantalla de cobro</strong></p>
+<table>
+<thead>
+<tr>
+<th>Tecla</th>
+<th>Qué hace</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>1</strong></td>
+<td>Efectivo</td>
+</tr>
+<tr>
+<td><strong>2</strong></td>
+<td>Tarjeta</td>
+</tr>
+<tr>
+<td><strong>3</strong></td>
+<td>Yape</td>
+</tr>
+<tr>
+<td><strong>4</strong></td>
+<td>Plin</td>
+</tr>
+<tr>
+<td><strong>5</strong></td>
+<td>Transferencia</td>
+</tr>
+<tr>
+<td><strong>Enter</strong></td>
+<td>Confirma el cobro</td>
+</tr>
+<tr>
+<td><strong>Esc</strong></td>
+<td>Cancela y vuelve al buscador</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Con el ticket de contingencia en pantalla (venta sin internet)</strong></p>
+<table>
+<thead>
+<tr>
+<th>Tecla</th>
+<th>Qué hace</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>F2</strong></td>
+<td>Imprime el ticket</td>
+</tr>
+<tr>
+<td><strong>Enter</strong> o <strong>Esc</strong></td>
+<td>Cierra el ticket</td>
+</tr>
+</tbody>
+</table>
+<p>Después de agregar un producto, el cursor vuelve solo al buscador: escriba,
+Enter, escriba, Enter, sin tocar el mouse.</p>
+<h3 id="cobrar">Cobrar</h3>
+<ol>
+<li>Revise el carrito y las cantidades.</li>
+<li>Pulse <strong>Cobrar</strong> (o <strong>F4</strong>).</li>
+<li>Elija el <strong>Comprobante</strong>:
+   - <strong>Boleta</strong> (código 03): es la opción por defecto.
+   - <strong>Factura</strong> (código 01): solo con un RUC de 11 dígitos y la razón social
+     del cliente.</li>
+<li>Elija el <strong>Medio de pago</strong>: <strong>Efectivo</strong>, <strong>Tarjeta</strong>, <strong>Yape</strong>, <strong>Plin</strong>
+   o <strong>Transferencia</strong>. Las teclas 1 a 5 los eligen en ese orden.</li>
+<li>En efectivo, escriba lo <strong>Recibido</strong> para ver el vuelto. Déjelo vacío si
+   el cliente paga con el importe exacto.</li>
+<li>Si el cliente paga con dos medios, use <strong>El cliente divide el pago</strong>.</li>
+<li>Confirme con <strong>Enter</strong>. <strong>Esc</strong> cancela.</li>
+</ol>
+<h3 id="impresión-del-ticket">Impresión del ticket</h3>
+<ul>
+<li><strong>En la app de escritorio</strong>, el ticket sale solo en la POS-80C.</li>
+<li><strong>En la web</strong>, se abre la ventana de impresión del navegador.</li>
+<li><strong>Si la ticketera está apagada o sin papel</strong>, la venta <strong>no se pierde</strong>: ya
+  quedó guardada. Encienda la impresora y pulse <strong>Imprimir ticket</strong> en el
+  aviso de la última venta. Para una venta anterior, entre a <strong>Facturación →
+  Comprobantes</strong> y pulse <strong>Descargar PDF</strong>: el PDF se imprime en cualquier
+  impresora.</li>
+</ul>
+<h3 id="venta-sin-internet">Venta sin internet</h3>
+<p>Si se cae el internet, el Punto de venta sigue vendiendo con el catálogo
+guardado en la caja. Verá el aviso <strong>Stock sin verificar</strong>.</p>
+<ul>
+<li>Al cliente se le imprime una <strong>Nota de venta interna</strong> con el mensaje
+  «La boleta se emitirá cuando vuelva la red».</li>
+<li>Cuando vuelve la conexión, la venta se sube sola y se emite la boleta.</li>
+</ul>
+<p>El Punto de venta no emite la nota de venta como un tipo de comprobante aparte:
+solo existe para estas ventas sin internet.</p>
+<h3 id="si-no-hay-stock-suficiente">Si no hay stock suficiente</h3>
+<p>El sistema avisa <strong>No hay stock para todo</strong>. Puede <strong>Cobrar lo disponible</strong>:
+la venta se registra solo por lo que el cliente se lleva.</p>
+<hr>
+<h2 id="5-productos-inventario-y-escáner">5. Productos, inventario y escáner</h2>
+<h3 id="crear-o-editar-un-producto">Crear o editar un producto</h3>
+<ol>
+<li>Menú <strong>Productos → Nuevo producto</strong>, o en <strong>Catálogo</strong> pulse el producto
+   que quiere editar.</li>
+<li>Complete nombre, presentación, laboratorio, categoría, precio y stock
+   mínimo.</li>
+<li><strong>Código de barras:</strong> escríbalo, léalo con la pistola o pulse <strong>Escanear
+   código del producto</strong>. Si el código es conocido, el sistema sugiere el
+   nombre y la marca.</li>
+<li>Pulse <strong>Guardar</strong>.</li>
+</ol>
+<h3 id="fotos-de-productos">Fotos de productos</h3>
+<ol>
+<li>En la ficha del producto, arrastre una imagen al recuadro de la foto o
+   pulse <strong>Capturar foto del producto</strong> para usar la cámara (el celular sirve
+   muy bien para esto).</li>
+<li>El sistema la convierte sola a <strong>WebP de 600 × 600</strong> sobre fondo blanco.</li>
+<li>Si la foto tiene un fondo que estorba, pulse <strong>Quitar fondo</strong>. Si no le
+   gusta el resultado, pulse <strong>Restaurar fondo</strong>.</li>
+</ol>
+<h3 id="stock-mínimo-y-vencimientos">Stock mínimo y vencimientos</h3>
+<ul>
+<li>Menú <strong>Inventario → Alertas</strong>: productos por debajo de su stock mínimo y
+  lotes por vencer.</li>
+<li>Los lotes se agrupan en <strong>vencidos</strong>, <strong>vencen en 30 días o menos</strong>,
+  <strong>en 60 o menos</strong> y <strong>en 90 o menos</strong>. Para un plazo más corto, pregúntele al
+  Asistente, por ejemplo: «¿Qué lotes vencen en 15 días?».</li>
+<li><strong>Reportes → Inventario</strong> muestra el mismo detalle con filtros y una
+  descarga en CSV.</li>
+<li><strong>Inventario → Conteo por ciclos</strong> sirve para contar físicamente una parte
+  del almacén y ajustar diferencias.</li>
+</ul>
+<p>Revise las alertas una vez al día, de preferencia al abrir.</p>
+<hr>
+<h2 id="6-notificaciones-y-asistente">6. Notificaciones y Asistente</h2>
+<h3 id="la-campanita">La campanita</h3>
+<p>La campanita de arriba muestra un número cuando hay avisos sin leer:</p>
+<ul>
+<li>pedidos web nuevos y recetas por revisar,</li>
+<li>comprobantes que la SUNAT rechazó o que siguen pendientes,</li>
+<li>productos con stock bajo o lotes por vencer,</li>
+<li>avisos de caja.</li>
+</ul>
+<p>Pulse la campanita y luego cada aviso para ir a la pantalla que corresponde.
+<strong>Marcar todas como leídas</strong> las limpia.</p>
+<h3 id="el-asistente-de-botica">El Asistente de Botica</h3>
+<p>Es el botón de ayuda que aparece en el panel. Responde preguntas en lenguaje
+normal. Por ejemplo:</p>
+<ul>
+<li>«¿Tienen paracetamol 500 mg disponible?»</li>
+<li>«¿Qué productos están agotados o bajo stock mínimo?»</li>
+<li>«¿Qué lotes vencen en los próximos 30 días?» (también en 15 o 60 días)</li>
+<li>«¿Cómo están los envíos a SUNAT?»</li>
+<li>«¿Cómo hago el cierre de caja?» o «¿Cómo edito el monto inicial?»</li>
+<li>«¿Paracetamol requiere receta médica?»</li>
+<li>«¿Hay interacción entre ibuprofeno y omeprazol?»</li>
+</ul>
+<p>Sus respuestas son una ayuda. En dudas de salud manda el criterio del químico
+farmacéutico.</p>
+<hr>
+<h2 id="7-facturación-sunat-y-reportes-para-el-contador">7. Facturación SUNAT y reportes para el contador</h2>
+<h3 id="revisar-el-estado-de-los-comprobantes">Revisar el estado de los comprobantes</h3>
+<p>Menú <strong>Facturación → Comprobantes</strong> (o <strong>Envíos SUNAT</strong>). Cada comprobante
+tiene un estado:</p>
+<table>
+<thead>
+<tr>
+<th>Estado</th>
+<th>Qué significa</th>
+<th>Qué hacer</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Aceptada</strong></td>
+<td>La SUNAT lo recibió y lo aprobó</td>
+<td>Nada</td>
+</tr>
+<tr>
+<td><strong>Pendiente</strong></td>
+<td>Todavía no se envió o se cortó el internet</td>
+<td>Pulsar <strong>Enviar a SUNAT</strong></td>
+</tr>
+<tr>
+<td><strong>Rechazada</strong></td>
+<td>La SUNAT encontró un error</td>
+<td>Revisar el mensaje y avisar al encargado</td>
+</tr>
+</tbody>
+</table>
+<p>Si hubo un corte de internet:</p>
+<ol>
+<li>Filtre por <strong>Pendientes</strong>.</li>
+<li>Pulse <strong>Enviar a SUNAT</strong> en cada comprobante. Volver a enviarlo es seguro:
+   el sistema no lo duplica.</li>
+<li>Pulse <strong>Actualizar documentos</strong> y confirme que pasaron a <strong>Aceptada</strong>.</li>
+</ol>
+<p>En cada comprobante puede descargar su <strong>PDF</strong> y su <strong>XML</strong>, y ver su
+<strong>código QR</strong>. Las constancias de la SUNAT (<strong>CDR</strong>) se descargan todas juntas
+en el paquete contable del mes (siguiente apartado).</p>
+<h3 id="registro-de-ventas-y-paquete-para-el-contador">Registro de ventas y paquete para el contador</h3>
+<p>Está en <strong>Reportes</strong> y también al final de <strong>Facturación → Comprobantes</strong>,
+en el bloque <strong>Registro de ventas para el contador</strong>.</p>
+<ol>
+<li>En <strong>Periodo</strong>, elija <strong>Mes</strong> (por ejemplo, noviembre de 2026) o <strong>Rango de
+   fechas</strong>.</li>
+<li>Si quiere ver las ventas sin comprobante electrónico, marque <strong>Incluir
+   notas de venta</strong>.</li>
+<li>Pulse <strong>Revisar</strong> para ver los totales y los avisos antes de descargar.</li>
+<li>Descargue lo que necesite:
+   - <strong>Excel (.xlsx):</strong> el registro de ventas.
+   - <strong>CSV:</strong> el mismo registro, para otros programas.
+   - <strong>Descargar paquete contable (ZIP):</strong> el Excel, el CSV, todos los XML
+     firmados y las constancias CDR del periodo, más un archivo <strong>LEEME.txt</strong>
+     que dice si falta algún archivo y por qué.</li>
+</ol>
+<p>El registro trae, por cada comprobante: fecha, tipo (01 factura, 03 boleta,
+07 nota de crédito, 08 nota de débito), serie, número, tipo y número de
+documento del cliente (DNI o RUC), razón social, base gravada, exonerado,
+inafecto, IGV, total y estado SUNAT.</p>
+<p>Antes de mandar el paquete al contador, lea los avisos de <strong>Revisar</strong>: dicen
+si hay comprobantes pendientes o rechazados, facturas sin RUC o boletas de
+S/ 700 o más sin documento del cliente.</p>
+<hr>
+<h2 id="8-problemas-frecuentes">8. Problemas frecuentes</h2>
+<h3 id="la-ticketera-no-imprime">La ticketera no imprime</h3>
+<ol>
+<li>Revise que la POS-80C esté encendida, con papel y con la tapa bien cerrada.</li>
+<li>Revise el cable USB.</li>
+<li>En <strong>Configuración → Impresora térmica y ticket</strong>, confirme que la <strong>Cola de
+   impresora térmica</strong> diga <strong>F_ELECT METRITO</strong> y el <strong>Ancho del papel</strong> sea
+   <strong>80 mm</strong>.</li>
+<li>Pulse <strong>Imprimir ticket</strong> en la última venta, o use <strong>Descargar PDF</strong> en
+   <strong>Facturación → Comprobantes</strong>.</li>
+</ol>
+<p>La venta ya está guardada aunque el ticket no haya salido: no la cobre de
+nuevo.</p>
+<h3 id="me-equivoqué-en-el-monto-de-apertura">Me equivoqué en el monto de apertura</h3>
+<p>Use <strong>Control de caja → Corregir monto inicial</strong> y escriba el motivo. Si la caja
+no tiene ninguna venta, también puede <strong>Anular apertura</strong> y abrirla otra vez.</p>
+<h3 id="estoy-conectado">¿Estoy conectado?</h3>
+<p>Mire el indicador de arriba:</p>
+<ul>
+<li><strong>En línea · sincronizado:</strong> todo está al día.</li>
+<li><strong>En línea:</strong> hay conexión y se están subiendo ventas guardadas.</li>
+<li><strong>Sin conexión:</strong> puede seguir vendiendo; las ventas se suben solas al
+  volver internet.</li>
+</ul>
+<p>Si sigue <strong>Sin conexión</strong> por varios minutos, revise el internet del local. Si
+la PC de caja no responde, siga vendiendo desde la web en otro equipo
+(sección 1).</p>
+<h3 id="un-comprobante-quedó-pendiente">Un comprobante quedó pendiente</h3>
+<p>Vaya a <strong>Facturación</strong>, filtre <strong>Pendientes</strong> y pulse <strong>Enviar a SUNAT</strong>. Si
+vuelve a fallar, anote el número y avise al encargado.</p>
+<h3 id="olvidé-mi-contraseña">Olvidé mi contraseña</h3>
+<p>En la pantalla de inicio de sesión pulse <strong>¿Olvidaste tu contraseña?</strong> y siga
+el enlace que llega a su correo. Desde <strong>Mi perfil</strong> puede cambiarla cuando
+quiera.</p>
+</main>
+</body>
+</html>

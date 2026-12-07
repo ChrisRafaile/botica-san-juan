@@ -82,7 +82,7 @@ class SaludYSeguridadTest extends TestCase
         $respuesta = $this->getJson('/api/salud')->assertOk()
             ->assertJsonPath('ok', true)
             ->assertJsonPath('cola', true)
-            ->assertJsonPath('version', '0.9.0');
+            ->assertJsonPath('version', config('scramble.info.version'));
 
         $this->assertStringContainsString('no-store', (string) $respuesta->headers->get('Cache-Control'));
     }
