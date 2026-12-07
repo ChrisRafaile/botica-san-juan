@@ -2,7 +2,7 @@
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
 import {
-  Bell,
+  CreditCard,
   FileText,
   Home,
   LogOut,
@@ -17,10 +17,12 @@ import {
 } from 'lucide-vue-next'
 import AvatarUsuario from '@/components/AvatarUsuario.vue'
 import AsistenteBoticaWidget from '@/components/AsistenteBoticaWidget.vue'
+import CampanaNotificaciones from '@/components/CampanaNotificaciones.vue'
 import DialogoConfirmacion from '@/components/DialogoConfirmacion.vue'
 import SelectorTema from '@/components/SelectorTema.vue'
 import { useAuthStore } from '@/stores/auth'
 import { useCartStore } from '@/stores/carrito'
+import { useBandejaNotificaciones } from '@/composables/useBandejaNotificaciones'
 import {
   cargarPedidosCliente,
   formatearMoneda,
@@ -58,9 +60,24 @@ function leerColapsada(): boolean {
 
 const lateralColapsada = ref(leerColapsada())
 const drawerAbierto = ref(false)
-const mostrarNotificaciones = ref(false)
 const confirmarSalida = ref(false)
 const pedidosPendientes = ref<PedidoCliente[]>([])
+
+/* La campana junta dos fuentes: la bandeja de notificaciones del servidor y
+   los pedidos con pago pendiente, que van fijos arriba del panel porque son lo
+   único que el cliente tiene que resolver él mismo. */
+const { noLeidas } = useBandejaNotificaciones()
+const campana = ref<InstanceType<typeof CampanaNotificaciones> | null>(null)
+const mostrarNotificaciones = ref(false)
+
+const etiquetaCampana = computed(() => {
+  const partes: string[] = []
+  if (pedidosPendientes.value.length > 0) {
+    partes.push(`Pedidos pendientes de pago: ${pedidosPendientes.value.length}`)
+  }
+  if (noLeidas.value > 0) partes.push(`${noLeidas.value} notificaciones sin leer`)
+  return partes.length > 0 ? partes.join(', ') : 'Notificaciones'
+})
 
 const drawerRef = ref<HTMLElement | null>(null)
 const botonMenuRef = ref<HTMLButtonElement | null>(null)
@@ -133,10 +150,9 @@ function atraparFocoDrawer(evento: KeyboardEvent): void {
 
 function alPulsarTecla(evento: KeyboardEvent): void {
   if (evento.key === 'Escape') {
-    if (mostrarNotificaciones.value) {
-      mostrarNotificaciones.value = false
-      return
-    }
+    /* El panel de la campana se cierra solo con Escape; aquí solo se evita
+       que el mismo Escape cierre también el cajón. */
+    if (mostrarNotificaciones.value) return
     if (drawerAbierto.value) {
       cerrarDrawer(true)
     }
@@ -163,7 +179,7 @@ async function cargarNotificacionesPago(): Promise<void> {
 function confirmarCerrarSesion(): void {
   confirmarSalida.value = false
   drawerAbierto.value = false
-  mostrarNotificaciones.value = false
+  campana.value?.cerrar()
   void router.push('/logout')
 }
 
@@ -171,7 +187,6 @@ watch(
   () => route.fullPath,
   () => {
     drawerAbierto.value = false
-    mostrarNotificaciones.value = false
   },
 )
 
@@ -390,71 +405,58 @@ onUnmounted(() => {
           <div class="flex items-center gap-1.5 sm:gap-2.5">
             <SelectorTema />
 
-            <!-- Notificación de pedidos con pago pendiente -->
-            <div class="relative">
-              <button
-                type="button"
-                class="foco-dentro relative inline-flex items-center justify-center rounded-lg p-2 text-texto-secundario transition-colors hover:bg-superficie-interactiva hover:text-texto-primario"
-                :aria-label="
-                  pedidosPendientes.length > 0
-                    ? `Pedidos pendientes de pago: ${pedidosPendientes.length}`
-                    : 'Notificaciones de pedidos'
-                "
-                :aria-expanded="mostrarNotificaciones"
-                @click="mostrarNotificaciones = !mostrarNotificaciones"
-              >
-                <Bell class="size-5" aria-hidden="true" />
-                <span
+            <!-- Campana: notificaciones del servidor + pagos pendientes fijos arriba -->
+            <CampanaNotificaciones
+              ref="campana"
+              :extra="pedidosPendientes.length"
+              :etiqueta="etiquetaCampana"
+              clase-boton="foco-dentro relative inline-flex items-center justify-center rounded-lg p-2 text-texto-secundario transition-colors hover:bg-superficie-interactiva hover:text-texto-primario"
+              :clase-badge="pedidosPendientes.length > 0 ? 'bg-ambar-600' : 'bg-venc-critico'"
+              @abrir="mostrarNotificaciones = true; cargarNotificacionesPago()"
+              @cerrar="mostrarNotificaciones = false"
+            >
+              <template #antes="{ cerrar }">
+                <section
                   v-if="pedidosPendientes.length > 0"
-                  class="absolute -right-0.5 -top-0.5 inline-flex min-w-4.5 items-center justify-center rounded-full bg-ambar-600 px-1 text-[11px] font-bold leading-4 text-white"
+                  aria-label="Pedidos pendientes de pago"
+                  class="border-b border-borde-sutil bg-ambar-50/60 p-3 dark:bg-ambar-500/10"
+                  data-prueba="seccion-pagos-pendientes"
                 >
-                  {{ pedidosPendientes.length }}
-                </span>
-              </button>
-
-              <div
-                v-if="mostrarNotificaciones"
-                role="region"
-                aria-label="Pedidos pendientes de pago"
-                class="absolute right-0 mt-2 w-72 rounded-2xl border border-borde-sutil bg-superficie-elevada p-3 shadow-lg z-40"
-              >
-                <div class="mb-2 flex items-center justify-between">
-                  <p class="text-xs font-semibold uppercase tracking-wide text-texto-terciario">
-                    Pagos pendientes
-                  </p>
-                  <RouterLink
-                    to="/client/pedidos?estado=pendiente"
-                    class="text-xs font-semibold text-texto-marca hover:underline"
-                    @click="mostrarNotificaciones = false"
-                  >
-                    Ver todos
-                  </RouterLink>
-                </div>
-
-                <div v-if="pedidosPendientes.length === 0" class="py-3 text-center text-xs text-texto-terciario">
-                  No tienes pedidos pendientes de pago.
-                </div>
-                <ul v-else class="space-y-2">
-                  <li
-                    v-for="pedido in pedidosPendientes.slice(0, 4)"
-                    :key="pedido.id"
-                    class="flex items-center justify-between gap-2 rounded-xl border border-borde-sutil bg-superficie-hundida px-3 py-2"
-                  >
-                    <div class="min-w-0">
-                      <p class="text-xs font-semibold text-texto-primario">Pedido #{{ pedido.id }}</p>
-                      <p class="text-xs text-texto-terciario">{{ formatearMoneda(pedido.total) }}</p>
-                    </div>
+                  <div class="mb-2 flex items-center justify-between">
+                    <p class="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-texto-terciario">
+                      <CreditCard class="size-3.5" aria-hidden="true" />
+                      Pagos pendientes
+                    </p>
                     <RouterLink
-                      :to="`/checkout/pago?pedido=${pedido.id}`"
-                      class="foco-dentro shrink-0 rounded-lg bg-botica-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-botica-700"
-                      @click="mostrarNotificaciones = false"
+                      to="/client/pedidos?estado=pendiente"
+                      class="text-xs font-semibold text-texto-marca hover:underline"
+                      @click="cerrar()"
                     >
-                      Pagar
+                      Ver todos
                     </RouterLink>
-                  </li>
-                </ul>
-              </div>
-            </div>
+                  </div>
+                  <ul class="space-y-2">
+                    <li
+                      v-for="pedido in pedidosPendientes.slice(0, 4)"
+                      :key="pedido.id"
+                      class="flex items-center justify-between gap-2 rounded-xl border border-borde-sutil bg-superficie-elevada px-3 py-2"
+                    >
+                      <div class="min-w-0">
+                        <p class="text-xs font-semibold text-texto-primario">Pedido #{{ pedido.id }}</p>
+                        <p class="text-xs text-texto-terciario">{{ formatearMoneda(pedido.total) }}</p>
+                      </div>
+                      <RouterLink
+                        :to="`/checkout/pago?pedido=${pedido.id}`"
+                        class="foco-dentro shrink-0 rounded-lg bg-botica-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-botica-700"
+                        @click="cerrar()"
+                      >
+                        Pagar
+                      </RouterLink>
+                    </li>
+                  </ul>
+                </section>
+              </template>
+            </CampanaNotificaciones>
 
             <!-- Indicador de carrito -->
             <RouterLink

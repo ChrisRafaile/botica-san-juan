@@ -3,6 +3,8 @@
 namespace App\Services\Sunat;
 
 use App\Models\ComprobanteElectronico;
+use App\Models\Notificacion;
+use App\Services\Notificaciones\Notificador;
 use App\Services\SunatClient;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -51,6 +53,7 @@ class EnvioComprobante
         private readonly PayloadComprobante $payloadComprobante,
         private readonly ConstanciaRecepcion $constancias,
         private readonly RespaldoComprobante $respaldo,
+        private readonly Notificador $notificador,
     ) {
     }
 
@@ -92,6 +95,7 @@ class EnvioComprobante
             $resultado = $this->cliente->send($payload);
         } catch (Throwable $e) {
             $this->liberar($doc->id);
+            $this->avisarError($doc);
             throw $e;
         }
 
@@ -110,7 +114,50 @@ class EnvioComprobante
             'cdr' => $doc->cdr_zip_base64 !== null,
         ]);
 
+        if ($doc->estado_sunat === 'rechazada') {
+            $this->avisarRechazo($doc);
+        }
+
         return [self::ENVIADO, $doc];
+    }
+
+    /**
+     * Rechazo de la SUNAT: solo a administración y como crítico, porque un
+     * comprobante rechazado no tiene validez tributaria hasta corregirlo.
+     */
+    private function avisarRechazo(ComprobanteElectronico $doc): void
+    {
+        $this->notificador->aAdministradores(
+            Notificacion::TIPO_SUNAT_RECHAZO,
+            'SUNAT rechazó '.$this->identificador($doc),
+            'Código '.($doc->codigo_respuesta_sunat ?? '—').': '.($doc->mensaje_sunat ?? 'sin detalle').'.',
+            '/admin/billing/sunat',
+            Notificacion::NIVEL_CRITICO,
+            ['comprobante_id' => $doc->id, 'codigo' => $doc->codigo_respuesta_sunat],
+            "sunat_rechazo:{$doc->id}:".($doc->codigo_respuesta_sunat ?? ''),
+        );
+    }
+
+    /**
+     * Error de envío (red, firmante caído). Una vez por comprobante y día: la
+     * cola reintenta y cada reintento fallido no merece su propio aviso.
+     */
+    private function avisarError(ComprobanteElectronico $doc): void
+    {
+        $this->notificador->aAdministradores(
+            Notificacion::TIPO_SUNAT_RECHAZO,
+            'No se pudo enviar '.$this->identificador($doc).' a SUNAT',
+            'El envío falló por un error de comunicación. Queda pendiente; reinténtalo desde facturación.',
+            '/admin/billing/sunat',
+            Notificacion::NIVEL_CRITICO,
+            ['comprobante_id' => $doc->id, 'error_envio' => true],
+            "sunat_error:{$doc->id}:".now()->toDateString(),
+        );
+    }
+
+    private function identificador(ComprobanteElectronico $doc): string
+    {
+        return $doc->serie.'-'.str_pad((string) $doc->numero, 8, '0', STR_PAD_LEFT);
     }
 
     /** @param array<string, mixed> $resultado */

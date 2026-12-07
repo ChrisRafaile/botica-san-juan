@@ -30,6 +30,16 @@ Schedule::command('queue:work --queue=default,correos --stop-when-empty --max-ti
     ->name('correos:atender-cola');
 
 /*
+ * Aviso consolidado de inventario (stock crítico y lotes por vencer) para la
+ * campanita del personal. Uno por día: la clave lleva la fecha, así que
+ * ejecutarlo también a mano no lo duplica.
+ */
+Schedule::command('notificaciones:alertas-inventario')
+    ->dailyAt('07:00')
+    ->withoutOverlapping()
+    ->name('notificaciones:alertas-inventario');
+
+/*
  * Purga diaria de claves de idempotencia cuya vigencia de 24 horas haya expirado.
  */
 Schedule::call(function () {

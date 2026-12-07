@@ -11,10 +11,17 @@
  * foto del envase («Capturar foto del producto»): se emite como `foto` y el
  * escaneo sigue, así la misma pasada sirve para leer el código y fotografiar
  * la caja.
+ *
+ * Consenso de lectura: un código solo se entrega cuando tres fotogramas
+ * decodificados seguidos dan exactamente el mismo texto (ver
+ * `consensoLectura`). Mientras la racha está a medias se muestra un
+ * «Confirmando…» discreto. Leer desde una foto es una sola imagen, así que
+ * ahí no aplica.
  */
 import { nextTick, onUnmounted, ref, watch } from 'vue'
 import { Aperture, Camera, ImageUp, X } from 'lucide-vue-next'
 import { crearDecodificador, type Decodificador } from '../utils/decodificadorCodigos'
+import { crearConsenso, LECTURAS_PARA_CONSENSO } from '../utils/consensoLectura'
 
 const props = defineProps<{ abierto: boolean; titulo?: string; permitirFoto?: boolean }>()
 const emit = defineEmits<{ leido: [codigo: string]; foto: [archivo: File]; close: [] }>()
@@ -26,6 +33,9 @@ const motor = ref<Decodificador['motor'] | null>(null)
 /** Miniatura de la última foto capturada (URL de objeto). */
 const miniaturaFoto = ref<string | null>(null)
 const capturando = ref(false)
+/** Lecturas iguales acumuladas en la racha en curso (0 = sin racha). */
+const rachaLectura = ref(0)
+const consenso = crearConsenso()
 
 let flujo: MediaStream | null = null
 let decodificador: Decodificador | null = null
@@ -64,6 +74,8 @@ async function capturarFoto(): Promise<void> {
 
 function detener(): void {
   activo = false
+  consenso.reiniciar()
+  rachaLectura.value = 0
   if (temporizador !== null) window.clearTimeout(temporizador)
   temporizador = null
   flujo?.getTracks().forEach((pista) => pista.stop())
@@ -92,8 +104,11 @@ async function analizar(): Promise<void> {
   try {
     if (video.value.readyState >= 2) {
       const codigo = await decodificador.leer(video.value)
-      if (codigo && activo) {
-        entregar(codigo)
+      if (!activo) return
+      const resultado = consenso.registrar(codigo)
+      rachaLectura.value = resultado.racha
+      if (resultado.aceptado) {
+        entregar(resultado.aceptado)
         return
       }
     }
@@ -240,7 +255,19 @@ onUnmounted(() => {
         </div>
 
         <p
-          v-if="estado === 'escaneando'"
+          v-if="estado === 'escaneando' && rachaLectura > 0"
+          class="mt-3 flex items-center justify-center gap-2 text-center text-sm text-texto-secundario"
+          role="status"
+          data-prueba="confirmando-lectura"
+        >
+          <span
+            class="size-2 animate-pulse rounded-full bg-exito-500 motion-reduce:animate-none"
+            aria-hidden="true"
+          />
+          Confirmando… ({{ rachaLectura }}/{{ LECTURAS_PARA_CONSENSO }}) Mantén el código quieto.
+        </p>
+        <p
+          v-else-if="estado === 'escaneando'"
           class="mt-3 text-center text-sm text-texto-secundario"
           role="status"
         >

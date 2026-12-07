@@ -118,6 +118,60 @@ class CajaController extends Controller
     }
 
     /**
+     * PATCH /api/caja/{sesion}/monto-inicial
+     *
+     * Corrige el fondo de una caja abierta (solo administración, como todo el
+     * grupo de caja). 422 si la sesión ya no está abierta.
+     */
+    public function editarMontoInicial(Request $request, SesionCaja $sesion): JsonResponse
+    {
+        $datos = $request->validate([
+            'monto_inicial' => ['required', 'numeric', 'min:0', 'max:999999.99'],
+            'motivo'        => ['required', 'string', 'min:5', 'max:255'],
+        ], [
+            'motivo.required' => 'Indica el motivo de la corrección.',
+            'motivo.min'      => 'El motivo debe tener al menos 5 caracteres.',
+        ]);
+
+        try {
+            $actualizada = $this->caja->editarMontoInicial(
+                $sesion->id,
+                $request->user()->id,
+                (float) $datos['monto_inicial'],
+                $datos['motivo'],
+            );
+        } catch (RuntimeException $e) {
+            return response()->json([
+                'message' => $e->getMessage(),
+                'errors'  => ['sesion' => [$e->getMessage()]],
+            ], 422);
+        }
+
+        return response()->json([
+            'sesion' => $this->formatearSesion($actualizada),
+        ]);
+    }
+
+    /**
+     * DELETE /api/caja/{sesion}
+     *
+     * Anula una apertura errónea sin ventas ni movimientos. No borra la fila.
+     */
+    public function anular(Request $request, SesionCaja $sesion): JsonResponse
+    {
+        try {
+            $this->caja->anular($sesion->id, $request->user());
+        } catch (RuntimeException $e) {
+            return response()->json([
+                'message' => $e->getMessage(),
+                'errors'  => ['sesion' => [$e->getMessage()]],
+            ], 422);
+        }
+
+        return response()->json(['ok' => true]);
+    }
+
+    /**
      * Datos del ticket térmico de cierre (abierta o cerrada) con el emisor,
      * el ancho y la cola configurados para imprimirlo.
      */

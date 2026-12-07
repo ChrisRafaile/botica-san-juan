@@ -5,8 +5,10 @@ namespace App\Http\Controllers;
 use App\Exceptions\PedidoNoCancelableException;
 use App\Exceptions\VentaSinStockException;
 use App\Mail\CompraRegistrada;
+use App\Models\Notificacion;
 use App\Models\Pedido;
 use App\Services\Correo\CorreoTransaccional;
+use App\Services\Notificaciones\Notificador;
 use App\Services\PedidoService;
 use App\Services\ResumenClienteService;
 use App\Services\ResumenPedidosService;
@@ -425,7 +427,7 @@ class PedidoController extends Controller
     /**
      * Update the specified resource in storage.
      */
-    public function update(Request $request, string $id)
+    public function update(Request $request, string $id, Notificador $notificador)
     {
         $pedido = Pedido::findOrFail($id);
 
@@ -471,9 +473,54 @@ class PedidoController extends Controller
         /* `$request->all()` dejaba escribir cualquier columna del `fillable`,
            incluidos los importes fiscales de una venta ya emitida. Solo se
            guarda lo que se validó. */
+        $estadoAnterior = $pedido->estado;
+
         $pedido->update($datos);
 
+        if (isset($datos['estado']) && $datos['estado'] !== $estadoAnterior) {
+            $this->avisarCambioDeEstado($pedido, $notificador);
+        }
+
         return response()->json($pedido);
+    }
+
+    /**
+     * Avisa al cliente del nuevo estado de su pedido del portal.
+     *
+     * Los estados del modelo son cuatro; el texto los traduce a lo que el
+     * cliente entiende: 'confirmado' es que ya se está preparando y
+     * 'completado' es que se le entregó. 'pendiente' no se avisa: es el estado
+     * con el que nació y no le dice nada nuevo.
+     */
+    private function avisarCambioDeEstado(Pedido $pedido, Notificador $notificador): void
+    {
+        if ($pedido->usuario_id === null || $pedido->origen !== Pedido::ORIGEN_WEB) {
+            return;
+        }
+
+        $texto = match ($pedido->estado) {
+            Pedido::ESTADO_CONFIRMADO => ['confirmado', 'La botica confirmó tu pedido y lo está preparando.', Notificacion::NIVEL_INFO],
+            Pedido::ESTADO_COMPLETADO => ['entregado', 'Tu pedido figura como entregado. ¡Gracias por tu compra!', Notificacion::NIVEL_INFO],
+            Pedido::ESTADO_ANULADO    => ['cancelado', 'La botica canceló tu pedido. Si tienes dudas, contáctanos.', Notificacion::NIVEL_AVISO],
+            default                   => null,
+        };
+
+        if ($texto === null) {
+            return;
+        }
+
+        [$etiqueta, $mensaje, $nivel] = $texto;
+
+        $notificador->aUsuario(
+            (int) $pedido->usuario_id,
+            Notificacion::TIPO_PEDIDO_ESTADO,
+            "Tu pedido #{$pedido->id} fue {$etiqueta}",
+            $mensaje,
+            '/client/pedidos',
+            $nivel,
+            ['pedido_id' => $pedido->id, 'estado' => $pedido->estado],
+            "pedido_estado:{$pedido->id}:{$pedido->estado}",
+        );
     }
 
     /**

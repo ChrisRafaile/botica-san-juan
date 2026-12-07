@@ -1,7 +1,20 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
-import { Bot, FileSpreadsheet, Paperclip, Send, Sparkles, X } from 'lucide-vue-next'
-import { useAsistente } from '@/composables/useAsistente'
+/**
+ * Asistente de Botica (widget flotante del panel y del portal).
+ *
+ * - Las respuestas pueden traer `bloques` (listas, mini-tablas, enlaces
+ *   internos) y `sugerencias` de seguimiento; se pintan como texto y
+ *   `RouterLink`, nunca con v-html. El texto libre de la respuesta pasa por
+ *   `renderizarMarkdownSeguro`, que escapa todo el HTML antes de dar formato.
+ * - Chips iniciales: los que mande `/asistente/estado` o, para el personal,
+ *   `CHIPS_POR_DEFECTO`.
+ * - El aviso de que no reemplaza al químico farmacéutico ni emite
+ *   diagnósticos ni recetas queda siempre visible, encima del campo de texto.
+ */
+import { computed, inject, nextTick, onMounted, onUnmounted, ref } from 'vue'
+import { RouterLink, routerKey } from 'vue-router'
+import { ArrowRight, Bot, FileSpreadsheet, Paperclip, Send, ShieldAlert, Sparkles, X } from 'lucide-vue-next'
+import { CHIPS_POR_DEFECTO, useAsistente, type ChipAsistente } from '@/composables/useAsistente'
 import { renderizarMarkdownSeguro } from '@/utils/markdownSeguro'
 
 const props = withDefaults(
@@ -18,6 +31,15 @@ const inputRef = ref<HTMLInputElement | null>(null)
 const inputArchivoRef = ref<HTMLInputElement | null>(null)
 const botonCerrarRef = ref<HTMLButtonElement | null>(null)
 
+const esAdmin = computed(() => props.rol === 'administrador')
+const esPersonal = computed(() =>
+  props.rol === 'administrador' || props.rol === 'farmaceutico',
+)
+
+/* Sin IA configurada (`habilitado: false`), el personal sigue pudiendo
+   escribir y usar los chips: el backend responde lo operativo igual. */
+const puedeEscribir = computed(() => habilitado.value !== false || esPersonal.value)
+
 const {
   habilitado,
   cargando,
@@ -26,31 +48,35 @@ const {
   mensajes,
   previsualizacion,
   nombreArchivoImportacion,
+  chips,
   verificarEstado,
   enviar,
   previsualizarImportacion,
   confirmarImportacion,
   cancelarImportacion,
-} = useAsistente()
+} = useAsistente({ esPersonal: () => esPersonal.value })
 
-const esAdmin = computed(() => props.rol === 'administrador')
-const esPersonal = computed(() =>
-  props.rol === 'administrador' || props.rol === 'farmaceutico',
-)
 
-const sugerencias = computed(() =>
-  esPersonal.value
-    ? [
-        '¿Qué lotes vencen en los próximos 30 días?',
-        '¿Cómo van las ventas y mi caja hoy?',
-        'Stock y lotes FEFO de amoxicilina',
-      ]
-    : [
-        '¿Tienen amoxicilina 500mg disponible?',
-        '¿Paracetamol requiere receta médica?',
-        '¿Hay interacción entre ibuprofeno y omeprazol?',
-      ],
-)
+const SUGERENCIAS_CLIENTE: ChipAsistente[] = [
+  '¿Tienen amoxicilina 500mg disponible?',
+  '¿Paracetamol requiere receta médica?',
+  '¿Hay interacción entre ibuprofeno y omeprazol?',
+].map((texto) => ({ etiqueta: texto, consulta: texto }))
+
+/** Chips iniciales: los contextuales del servidor o, si no manda, los de siempre. */
+const chipsIniciales = computed<ChipAsistente[]>(() => {
+  if (chips.value.length > 0) return chips.value
+  return esPersonal.value ? CHIPS_POR_DEFECTO : SUGERENCIAS_CLIENTE
+})
+
+/** Sugerencias de seguimiento: solo las de la última respuesta. */
+const sugerenciasSeguimiento = computed<string[]>(() => {
+  const ultimo = mensajes.value[mensajes.value.length - 1]
+  return ultimo?.role === 'assistant' ? ultimo.sugerencias ?? [] : []
+})
+
+/* Sin router (p. ej. un montaje aislado) los enlaces caen a <a href>. */
+const hayRouter = Boolean(inject(routerKey, null))
 
 async function abrirPanel() {
   abierto.value = true
@@ -58,7 +84,7 @@ async function abrirPanel() {
     await verificarEstado()
   }
   await nextTick()
-  if (habilitado.value === false && !esAdmin.value) {
+  if (!puedeEscribir.value) {
     botonCerrarRef.value?.focus()
   } else {
     inputRef.value?.focus()
@@ -150,7 +176,7 @@ onUnmounted(() => {
           aria-live="polite"
         >
           <div
-            v-if="habilitado === false && !esAdmin"
+            v-if="!puedeEscribir"
             class="rounded-xl border border-borde-sutil bg-superficie-hundida p-3 text-xs text-texto-secundario"
           >
             El asistente está deshabilitado porque no hay un proveedor de IA configurado en el servidor.
@@ -158,25 +184,28 @@ onUnmounted(() => {
 
           <template v-else>
             <div
-              v-if="habilitado === false && esAdmin"
+              v-if="habilitado === false"
               class="rounded-xl border border-borde-sutil bg-superficie-hundida p-3 text-xs text-texto-secundario"
+              data-prueba="aviso-sin-ia"
             >
-              El chat de IA está deshabilitado sin clave de proveedor, pero puedes importar inventario con archivos .xlsx o .csv.
+              El chat libre con IA no está configurado, pero puedes hacer consultas operativas (stock, vencimientos, ventas, caja y SUNAT)<template v-if="esAdmin"> e importar inventario con archivos .xlsx o .csv</template>.
             </div>
 
-            <div v-if="mensajes.length === 0 && habilitado !== false" class="space-y-2">
+            <div v-if="mensajes.length === 0 && puedeEscribir" class="space-y-2">
               <p class="text-xs text-texto-secundario">
-                Consulta disponibilidad, vencimientos o ventas según tu perfil. No reemplaza la orientación del químico farmacéutico.
+                Consulta disponibilidad, vencimientos o ventas según tu perfil.
               </p>
               <div class="flex flex-wrap gap-1.5">
                 <button
-                  v-for="sug in sugerencias"
-                  :key="sug"
+                  v-for="chip in chipsIniciales"
+                  :key="chip.etiqueta"
                   type="button"
-                  class="rounded-lg border border-borde-base bg-superficie-hundida px-2.5 py-1.5 text-left text-xs text-texto-primario transition-colors hover:border-borde-marca motion-reduce:transition-none"
-                  @click="enviarMensaje(sug)"
+                  class="rounded-lg border border-borde-base bg-superficie-hundida px-2.5 py-1.5 text-left text-xs text-texto-primario transition-colors hover:border-borde-marca disabled:opacity-50 motion-reduce:transition-none"
+                  :disabled="cargando || importando"
+                  data-prueba="chip-asistente"
+                  @click="enviarMensaje(chip.consulta)"
                 >
-                  {{ sug }}
+                  {{ chip.etiqueta }}
                 </button>
               </div>
             </div>
@@ -194,9 +223,108 @@ onUnmounted(() => {
                   : 'border border-borde-sutil bg-superficie-hundida text-texto-primario'"
               >
                 <span v-if="msg.role === 'user'">{{ msg.content }}</span>
-                <!-- eslint-disable-next-line vue/no-v-html -->
-                <div v-else class="space-y-1" v-html="renderizarMarkdownSeguro(msg.content)" />
+                <template v-else>
+                  <!-- El texto libre se escapa por completo antes de dar formato
+                       (ver markdownSeguro); los bloques van como texto. -->
+                  <!-- eslint-disable-next-line vue/no-v-html -->
+                  <div v-if="msg.content" class="space-y-1" v-html="renderizarMarkdownSeguro(msg.content)" />
+
+                  <div
+                    v-for="(bloque, i) in msg.bloques ?? []"
+                    :key="i"
+                    class="mt-2"
+                    :data-prueba="`bloque-${bloque.tipo}`"
+                  >
+                    <template v-if="bloque.tipo === 'lista'">
+                      <p v-if="bloque.titulo" class="mb-1 font-semibold text-texto-primario">
+                        {{ bloque.titulo }}
+                      </p>
+                      <ul class="list-disc space-y-0.5 pl-4">
+                        <li v-for="(item, j) in bloque.items" :key="j">
+                          {{ item }}
+                        </li>
+                      </ul>
+                    </template>
+
+                    <template v-else-if="bloque.tipo === 'tabla'">
+                      <div class="-mx-1 overflow-x-auto rounded-lg border border-borde-sutil bg-superficie-elevada">
+                        <table class="w-full min-w-max border-collapse text-2xs">
+                          <caption
+                            v-if="bloque.titulo"
+                            class="px-2 pt-1.5 text-left text-xs font-semibold text-texto-primario"
+                          >
+                            {{ bloque.titulo }}
+                          </caption>
+                          <thead>
+                            <tr class="border-b border-borde-sutil text-texto-terciario">
+                              <th
+                                v-for="(col, j) in bloque.columnas"
+                                :key="j"
+                                scope="col"
+                                class="whitespace-nowrap px-2 py-1.5 text-left font-medium"
+                              >
+                                {{ col }}
+                              </th>
+                            </tr>
+                          </thead>
+                          <tbody class="divide-y divide-borde-sutil">
+                            <tr v-for="(fila, j) in bloque.filas" :key="j">
+                              <td
+                                v-for="(celda, k) in fila"
+                                :key="k"
+                                class="px-2 py-1 align-top tabular-nums text-texto-primario"
+                              >
+                                {{ celda }}
+                              </td>
+                            </tr>
+                          </tbody>
+                        </table>
+                      </div>
+                    </template>
+
+                    <ul v-else-if="bloque.tipo === 'enlaces'" class="flex flex-col gap-1">
+                      <li v-for="(enlace, j) in bloque.items" :key="j">
+                        <RouterLink
+                          v-if="hayRouter"
+                          :to="enlace.ruta"
+                          class="inline-flex items-center gap-1 font-medium text-texto-marca hover:underline focus-visible:outline-2 focus-visible:outline-anillo-foco"
+                          @click="cerrarPanel"
+                        >
+                          <ArrowRight class="size-3" aria-hidden="true" />
+                          {{ enlace.texto }}
+                        </RouterLink>
+                        <a
+                          v-else
+                          :href="enlace.ruta"
+                          class="inline-flex items-center gap-1 font-medium text-texto-marca hover:underline"
+                        >
+                          <ArrowRight class="size-3" aria-hidden="true" />
+                          {{ enlace.texto }}
+                        </a>
+                      </li>
+                    </ul>
+                  </div>
+                </template>
               </div>
+            </div>
+
+            <div
+              v-if="sugerenciasSeguimiento.length > 0 && !cargando"
+              class="flex flex-wrap gap-1.5"
+              aria-label="Sugerencias para seguir"
+              role="group"
+            >
+              <button
+                v-for="sug in sugerenciasSeguimiento"
+                :key="sug"
+                type="button"
+                class="rounded-full border border-borde-marca/50 bg-superficie-elevada px-2.5 py-1 text-left text-2xs font-medium text-texto-marca transition-colors hover:bg-superficie-interactiva disabled:opacity-50 motion-reduce:transition-none"
+                :disabled="importando"
+                data-prueba="sugerencia-asistente"
+                @click="enviarMensaje(sug)"
+              >
+                {{ sug }}
+              </button>
             </div>
 
             <div
@@ -271,6 +399,14 @@ onUnmounted(() => {
           </template>
         </div>
 
+        <p
+          class="flex items-start gap-1.5 border-t border-borde-sutil bg-superficie-hundida px-3 py-1.5 text-2xs leading-snug text-texto-terciario"
+          data-prueba="aviso-asistente"
+        >
+          <ShieldAlert class="mt-px size-3 shrink-0" aria-hidden="true" />
+          No reemplaza la orientación del químico farmacéutico ni emite diagnósticos ni recetas.
+        </p>
+
         <form
           class="flex items-center gap-2 border-t border-borde-sutil bg-superficie-elevada p-3"
           @submit.prevent="enviarMensaje()"
@@ -283,7 +419,7 @@ onUnmounted(() => {
               class="sr-only"
               aria-label="Seleccionar archivo Excel o CSV"
               @change="alSeleccionarArchivo"
-            >
+            />
             <button
               type="button"
               :disabled="cargando || importando"
@@ -300,14 +436,14 @@ onUnmounted(() => {
             v-model="entrada"
             type="text"
             maxlength="1000"
-            :disabled="habilitado === false || cargando || importando"
+            :disabled="!puedeEscribir || cargando || importando"
             placeholder="Escribe tu consulta..."
             aria-label="Mensaje para el asistente"
             class="h-9 min-w-0 flex-1 rounded-lg border border-borde-base bg-superficie-hundida px-3 text-xs text-texto-primario outline-none focus:border-borde-marca disabled:opacity-50"
-          >
+          />
           <button
             type="submit"
-            :disabled="habilitado === false || cargando || importando || entrada.trim().length < 2"
+            :disabled="!puedeEscribir || cargando || importando || entrada.trim().length < 2"
             aria-label="Enviar mensaje"
             class="inline-flex size-9 shrink-0 items-center justify-center rounded-lg bg-botica-700 text-white transition-colors hover:bg-botica-800 focus-visible:outline-2 focus-visible:outline-anillo-foco disabled:opacity-50 motion-reduce:transition-none"
           >

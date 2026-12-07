@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Ai\Agents\AsistenteBotica;
 use App\Models\Usuario;
+use App\Services\Asistente\ConsultasOperativas;
 use RuntimeException;
 
 /**
@@ -15,6 +16,34 @@ use RuntimeException;
  */
 class AsistenteService
 {
+    public function __construct(
+        private readonly ConsultasOperativas $consultas,
+    ) {
+    }
+
+    /**
+     * Responde sin LLM las preguntas operativas con respuesta exacta en la
+     * base (SUNAT, stock, vencimientos, ventas, guías). Null si el mensaje no
+     * es una de ellas o si quien pregunta no es personal: entonces sigue el
+     * camino de siempre, por el agente.
+     *
+     * @return array{respuesta: string, bloques: array<int, array<string, mixed>>, sugerencias: array<int, string>}|null
+     */
+    public function resolverLocal(Usuario $usuario, string $mensaje): ?array
+    {
+        return $this->consultas->resolver($usuario, $mensaje);
+    }
+
+    /**
+     * Atajos de consulta para el panel del asistente.
+     *
+     * @return array<int, array{etiqueta: string, consulta: string}>
+     */
+    public function chips(?Usuario $usuario): array
+    {
+        return $this->consultas->chips($usuario);
+    }
+
     public function estaDisponible(): bool
     {
         if (! config('asistente.habilitado', true)) {

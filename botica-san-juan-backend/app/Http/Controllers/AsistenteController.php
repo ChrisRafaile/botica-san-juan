@@ -31,6 +31,7 @@ class AsistenteController extends Controller
         return response()->json([
             'habilitado' => $this->asistente->estaDisponible(),
             'rol'        => $usuario?->rol ?? 'cliente',
+            'chips'      => $this->asistente->chips($usuario),
         ]);
     }
 
@@ -39,13 +40,27 @@ class AsistenteController extends Controller
      */
     public function responder(Request $request): JsonResponse
     {
+        $maxLongitud = (int) config('asistente.limites.max_longitud', 1000);
+
+        /* Preguntas operativas del personal: se responden con datos en vivo y
+           sin proveedor de IA, de modo que funcionan aunque el LLM esté caído
+           o sin cuota. La respuesta conserva `respuesta` y añade `bloques` y
+           `sugerencias`, que el panel pinta si sabe y ignora si no. */
+        $mensajeLocal = $request->input('mensaje');
+        if (is_string($mensajeLocal) && mb_strlen(trim($mensajeLocal)) >= 2 && mb_strlen($mensajeLocal) <= $maxLongitud) {
+            $local = $this->asistente->resolverLocal($request->user(), $mensajeLocal);
+
+            if ($local !== null) {
+                return response()->json($local);
+            }
+        }
+
         if (! $this->asistente->estaDisponible()) {
             return response()->json([
                 'message' => 'El asistente inteligente está deshabilitado porque no hay proveedor de IA configurado.',
             ], 503);
         }
 
-        $maxLongitud = (int) config('asistente.limites.max_longitud', 1000);
         $maxMensajes = (int) config('asistente.limites.max_mensajes', 12);
 
         $datos = $request->validate([

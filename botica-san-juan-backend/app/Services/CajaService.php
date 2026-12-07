@@ -4,10 +4,13 @@ namespace App\Services;
 
 use App\Models\MovimientoCaja;
 use App\Models\ComprobanteElectronico;
+use App\Models\EventoOperacion;
+use App\Models\Notificacion;
 use App\Models\Pedido;
 use App\Models\PedidoPago;
 use App\Models\SesionCaja;
 use App\Models\Usuario;
+use App\Services\Notificaciones\Notificador;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
@@ -20,6 +23,11 @@ use RuntimeException;
  */
 class CajaService
 {
+    public function __construct(
+        private readonly Notificador $notificador,
+    ) {
+    }
+
     public function sesionAbierta(int $usuarioId): ?SesionCaja
     {
         return SesionCaja::query()
@@ -215,6 +223,10 @@ class CajaService
                 throw new RuntimeException('La sesión de caja ya fue cerrada.');
             }
 
+            if ($sesion->estado !== SesionCaja::ESTADO_ABIERTA) {
+                throw new RuntimeException('La sesión de caja no está abierta.');
+            }
+
             $arqueo = $this->calcularArqueo($sesion);
             $contado = round($montoContado, 2);
             $diferencia = round($contado - $arqueo['monto_esperado'], 2);
@@ -231,8 +243,154 @@ class CajaService
                 'cerrada_en'         => now(),
             ]);
 
-            return $sesion->fresh(['usuario:id,nombre,email', 'movimientos']);
+            $cerrada = $sesion->fresh(['usuario:id,nombre,email', 'movimientos']);
+
+            /* Un descuadre de efectivo es justo lo que administración tiene que
+               saber el mismo día, no al revisar el historial a fin de mes. */
+            if (abs($diferencia) >= 0.01) {
+                $this->avisarDiferencia($cerrada, $diferencia);
+            }
+
+            return $cerrada;
         });
+    }
+
+    /**
+     * Corrige el monto inicial de una caja abierta.
+     *
+     * Abrir no crea un movimiento de apertura: el fondo vive en
+     * `monto_inicial` y el esperado se calcula a partir de él, así que basta
+     * con reescribirlo y recalcular. Queda en la bitácora con el valor
+     * anterior, el nuevo y el motivo, y se avisa a administración: cambiar el
+     * fondo cambia cuánto efectivo debería haber en la gaveta.
+     */
+    public function editarMontoInicial(int $sesionId, int $actorId, float $nuevoMonto, string $motivo): SesionCaja
+    {
+        if ($nuevoMonto < 0) {
+            throw new RuntimeException('El monto inicial no puede ser negativo.');
+        }
+
+        return DB::transaction(function () use ($sesionId, $actorId, $nuevoMonto, $motivo) {
+            $sesion = SesionCaja::query()->whereKey($sesionId)->lockForUpdate()->firstOrFail();
+
+            if ($sesion->estado !== SesionCaja::ESTADO_ABIERTA) {
+                throw new RuntimeException('Solo se puede corregir el monto inicial de una caja abierta.');
+            }
+
+            $anterior = round((float) $sesion->monto_inicial, 2);
+            $nuevo = round($nuevoMonto, 2);
+            $motivo = trim($motivo);
+
+            $sesion->update(['monto_inicial' => $nuevo]);
+            $this->sincronizarTotalesSesion($sesion);
+            $esperado = $this->calcularArqueo($sesion)['monto_esperado'];
+
+            EventoOperacion::advertencia(
+                EventoOperacion::CAJA_MONTO_INICIAL_EDITADO,
+                "Monto inicial de la caja #{$sesion->id} corregido de S/ "
+                    .number_format($anterior, 2, '.', '').' a S/ '.number_format($nuevo, 2, '.', '').'.',
+                [
+                    'usuario_id' => $actorId,
+                    'contexto'   => [
+                        'sesion_caja_id' => $sesion->id,
+                        'cajero_id'      => $sesion->usuario_id,
+                        'anterior'       => $anterior,
+                        'nuevo'          => $nuevo,
+                        'motivo'         => $motivo,
+                        'monto_esperado' => $esperado,
+                    ],
+                ],
+            );
+
+            $this->notificador->aAdministradores(
+                Notificacion::TIPO_CAJA_MONTO_INICIAL,
+                'Monto inicial de caja corregido',
+                "La caja #{$sesion->id} pasó de S/ ".number_format($anterior, 2)
+                    .' a S/ '.number_format($nuevo, 2).". Motivo: {$motivo}",
+                '/admin/caja',
+                Notificacion::NIVEL_AVISO,
+                ['sesion_caja_id' => $sesion->id, 'anterior' => $anterior, 'nuevo' => $nuevo],
+            );
+
+            return $sesion->fresh(['usuario:id,nombre,email', 'movimientos' => fn ($q) => $q->latest('id')]);
+        });
+    }
+
+    /**
+     * Anula una apertura errónea.
+     *
+     * Solo mientras esté abierta y vacía: ni ventas del turno ni movimientos.
+     * Con algo dentro ya no es «me equivoqué al abrir», es un turno real que
+     * debe cerrarse con su arqueo. La fila no se borra; queda 'anulada' con
+     * fecha y autor, y el cajero puede volver a abrir.
+     */
+    public function anular(int $sesionId, Usuario $actor): SesionCaja
+    {
+        return DB::transaction(function () use ($sesionId, $actor) {
+            $sesion = SesionCaja::query()->whereKey($sesionId)->lockForUpdate()->firstOrFail();
+
+            if ((int) $sesion->usuario_id !== (int) $actor->id && $actor->rol !== 'administrador') {
+                throw new RuntimeException('Solo quien abrió la caja o un administrador puede anularla.');
+            }
+
+            if ($sesion->estado !== SesionCaja::ESTADO_ABIERTA) {
+                throw new RuntimeException('Solo se puede anular una caja que siga abierta.');
+            }
+
+            $movimientos = MovimientoCaja::query()->where('sesion_caja_id', $sesion->id)->count();
+
+            /* Las ventas del turno se cuentan aparte de los movimientos: una
+               venta con Yape o tarjeta no deja movimiento de caja y aun así
+               pertenece al turno. */
+            $ventas = Pedido::query()
+                ->where('origen', Pedido::ORIGEN_POS)
+                ->where('vendedor_id', $sesion->usuario_id)
+                ->where('created_at', '>=', $sesion->abierta_en)
+                ->count();
+
+            if ($movimientos > 0 || $ventas > 0) {
+                throw new RuntimeException(
+                    "No se puede anular: la caja ya registra {$ventas} venta(s) y {$movimientos} movimiento(s). Ciérrala con su arqueo."
+                );
+            }
+
+            $sesion->update([
+                'estado'      => SesionCaja::ESTADO_ANULADA,
+                'anulada_en'  => now(),
+                'anulada_por' => $actor->id,
+            ]);
+
+            EventoOperacion::advertencia(
+                EventoOperacion::CAJA_APERTURA_ANULADA,
+                "Apertura de caja #{$sesion->id} anulada sin ventas ni movimientos.",
+                [
+                    'usuario_id' => $actor->id,
+                    'contexto'   => [
+                        'sesion_caja_id' => $sesion->id,
+                        'cajero_id'      => $sesion->usuario_id,
+                        'monto_inicial'  => round((float) $sesion->monto_inicial, 2),
+                    ],
+                ],
+            );
+
+            return $sesion;
+        });
+    }
+
+    private function avisarDiferencia(SesionCaja $sesion, float $diferencia): void
+    {
+        $tipo = $diferencia < 0 ? 'faltante' : 'sobrante';
+
+        $this->notificador->aAdministradores(
+            Notificacion::TIPO_CAJA_DIFERENCIA,
+            'Cierre de caja con '.$tipo,
+            "La caja #{$sesion->id} de {$sesion->usuario?->nombre} cerró con un {$tipo} de S/ "
+                .number_format(abs($diferencia), 2).'.',
+            '/admin/caja',
+            abs($diferencia) >= 50 ? Notificacion::NIVEL_CRITICO : Notificacion::NIVEL_AVISO,
+            ['sesion_caja_id' => $sesion->id, 'diferencia' => $diferencia],
+            "caja_diferencia:{$sesion->id}",
+        );
     }
 
     public function historial(?int $usuarioId = null, int $limite = 30): array
@@ -249,11 +407,14 @@ class CajaService
         $sesiones = $query->limit($limite)->get();
 
         $cerradas = $sesiones->where('estado', SesionCaja::ESTADO_CERRADA);
+        /* Las aperturas anuladas se listan (con su estado) para que se vea que
+           existieron, pero no cuentan como turnos en los indicadores. */
+        $validas = $sesiones->where('estado', '!=', SesionCaja::ESTADO_ANULADA);
 
         return [
             'kpis' => [
-                'total_sesiones'        => $sesiones->count(),
-                'total_ventas_efectivo' => round((float) $sesiones->sum('ventas_efectivo'), 2),
+                'total_sesiones'        => $validas->count(),
+                'total_ventas_efectivo' => round((float) $validas->sum('ventas_efectivo'), 2),
                 'diferencia_acumulada'  => round((float) $cerradas->sum('diferencia'), 2),
             ],
             'sesiones' => $sesiones->map(fn (SesionCaja $s) => [
@@ -272,6 +433,7 @@ class CajaService
                 'observacion_cierre'   => $s->observacion_cierre,
                 'abierta_en'           => $s->abierta_en?->toIso8601String(),
                 'cerrada_en'           => $s->cerrada_en?->toIso8601String(),
+                'anulada_en'           => $s->anulada_en?->toIso8601String(),
             ])->values()->all(),
         ];
     }
@@ -301,7 +463,9 @@ class CajaService
     {
         $sesion->loadMissing('usuario:id,nombre');
         $desde = $sesion->abierta_en;
-        $hasta = $sesion->cerrada_en ?? now();
+        /* Una apertura anulada termina al anularse: sin esto su ticket
+           barrería las ventas de los turnos posteriores del mismo cajero. */
+        $hasta = $sesion->cerrada_en ?? $sesion->anulada_en ?? now();
 
         $delTurno = Pedido::query()
             ->where('origen', Pedido::ORIGEN_POS)

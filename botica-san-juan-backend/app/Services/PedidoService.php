@@ -5,9 +5,11 @@ namespace App\Services;
 use App\Exceptions\PedidoNoCancelableException;
 use App\Models\ComprobanteElectronico;
 use App\Models\EventoOperacion;
+use App\Models\Notificacion;
 use App\Models\Pago;
 use App\Models\Pedido;
 use App\Models\Usuario;
+use App\Services\Notificaciones\Notificador;
 use App\Services\Pagos\EstadoPago;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -22,6 +24,7 @@ class PedidoService
         private readonly VentaService $ventas,
         private readonly InventarioFefoService $inventarioFefo,
         private readonly ComprobanteService $comprobantes,
+        private readonly Notificador $notificador,
     ) {
     }
 
@@ -58,6 +61,19 @@ class PedidoService
             }
 
             $comprobante = $this->comprobantes->emitir($pedido);
+
+            /* Al personal, después del commit: si la transacción se reintenta
+               o revierte por stock, el aviso no sale. */
+            $this->notificador->aPersonal(
+                Notificacion::TIPO_PEDIDO_NUEVO,
+                "Nuevo pedido web #{$pedido->id}",
+                'Pedido de '.($pedido->cliente_nombre ?: 'cliente del portal')
+                    .' por S/ '.number_format((float) $pedido->total, 2).'. Pendiente de preparación.',
+                '/admin/orders',
+                Notificacion::NIVEL_INFO,
+                ['pedido_id' => $pedido->id],
+                "pedido_nuevo:{$pedido->id}",
+            );
 
             return [$pedido, $comprobante];
         }, 3);
@@ -202,6 +218,23 @@ class PedidoService
                     ],
                 ]
             );
+
+            /* Al cliente solo si no fue él quien canceló: enterarse de lo que
+               uno mismo acaba de hacer no aporta nada. */
+            if ($pedidoBloqueado->usuario_id !== null && (int) $pedidoBloqueado->usuario_id !== (int) $actorId) {
+                $this->notificador->aUsuario(
+                    (int) $pedidoBloqueado->usuario_id,
+                    Notificacion::TIPO_PEDIDO_ESTADO,
+                    "Tu pedido #{$pedidoBloqueado->id} fue cancelado",
+                    $motivo === 'expirado'
+                        ? 'La reserva venció sin completar el pago y el pedido se canceló.'
+                        : 'La botica canceló tu pedido. Si tienes dudas, contáctanos.',
+                    '/client/pedidos',
+                    Notificacion::NIVEL_AVISO,
+                    ['pedido_id' => $pedidoBloqueado->id, 'estado' => Pedido::ESTADO_ANULADO],
+                    "pedido_estado:{$pedidoBloqueado->id}:".Pedido::ESTADO_ANULADO,
+                );
+            }
 
             return [
                 'pedido'           => $pedidoBloqueado,

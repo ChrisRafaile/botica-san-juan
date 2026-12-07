@@ -7,6 +7,7 @@ import api from '@/services/api'
 import { useAuthStore } from '@/stores/auth'
 import { useCartStore } from '@/stores/carrito'
 import appRouter from '@/router'
+import { reiniciarBandejaNotificaciones } from '@/composables/useBandejaNotificaciones'
 
 function crearRouterPrueba() {
   return createRouter({
@@ -33,6 +34,7 @@ function crearRouterPrueba() {
 describe('ClientLayout.vue', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
+    reiniciarBandejaNotificaciones()
     localStorage.clear()
     vi.clearAllMocks()
 
@@ -84,6 +86,51 @@ describe('ClientLayout.vue', () => {
     expect(btnAlertas.exists()).toBe(true)
     await btnAlertas.trigger('click')
     expect(w.text()).toContain('Pedido #501')
+
+    w.unmount()
+  })
+
+  it('la campana abre el panel con los pagos pendientes fijos arriba y las notificaciones del servidor', async () => {
+    vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
+      if (url === '/notificaciones') {
+        return {
+          data: {
+            data: [
+              { id: 77, tipo: 'pedido', titulo: 'Tu pedido está listo', mensaje: 'Recógelo en tienda', enlace: '/client/pedidos', nivel: 'info', leida: false, creada_en: new Date().toISOString() },
+            ],
+            no_leidas: 1,
+          },
+        }
+      }
+      if (url === '/notificaciones/no-leidas') return { data: { no_leidas: 1 } }
+      return {
+        data: [
+          { id: 501, estado: 'pendiente', estado_pago: 'pendiente', total: 48.5 },
+        ],
+      }
+    })
+    vi.spyOn(api, 'patch').mockResolvedValue({ data: { ok: true, no_leidas: 0 } })
+
+    const router = crearRouterPrueba()
+    await router.push('/client/home')
+    await router.isReady()
+    const w = mount(ClientLayout, { global: { plugins: [router] }, attachTo: document.body })
+    await flushPromises()
+
+    const campana = w.find('[data-prueba="boton-campana"]')
+    expect(campana.attributes('aria-label')).toBe('Pedidos pendientes de pago: 1, 1 notificaciones sin leer')
+    expect(w.find('[data-prueba="badge-campana"]').text()).toBe('2')
+
+    await campana.trigger('click')
+    await flushPromises()
+    const panel = w.find('[data-prueba="panel-notificaciones"]')
+    expect(panel.find('[data-prueba="seccion-pagos-pendientes"]').text()).toContain('Pedido #501')
+    expect(panel.text()).toContain('Tu pedido está listo')
+
+    await w.find('[data-prueba="notificacion-77"]').trigger('click')
+    await flushPromises()
+    expect(api.patch).toHaveBeenCalledWith('/notificaciones/77/leida', undefined, expect.anything())
+    expect(router.currentRoute.value.path).toBe('/client/pedidos')
 
     w.unmount()
   })

@@ -26,6 +26,7 @@ use App\Http\Controllers\PedidoController;
 use App\Http\Controllers\ConteoController;
 use App\Http\Controllers\ConfiguracionFiscalController;
 use App\Http\Controllers\MediosPagoQrController;
+use App\Http\Controllers\NotificacionController;
 use App\Http\Controllers\PosController;
 use App\Http\Controllers\SincronizacionController;
 use App\Http\Controllers\PedidoDetalleController;
@@ -254,6 +255,22 @@ Route::middleware(['auth:sanctum', 'throttle:api'])->prefix('perfil')->group(fun
 
 Route::post('/perfil/foto', [PerfilController::class, 'subirFoto'])
     ->middleware(['auth:sanctum', 'throttle:subida-foto']);
+
+/*
+|--------------------------------------------------------------------------
+| Bandeja interna de avisos (campanita)
+|--------------------------------------------------------------------------
+|
+| Para CUALQUIER cuenta con sesion, cliente o personal: cada uno ve solo las
+| suyas porque ninguna ruta recibe usuario_id, todo sale del token. Por eso
+| no llevan el middleware `admin`.
+*/
+Route::middleware(['auth:sanctum', 'throttle:api'])->prefix('notificaciones')->group(function () {
+    Route::get('/', [NotificacionController::class, 'index']);
+    Route::get('/no-leidas', [NotificacionController::class, 'noLeidas']);
+    Route::patch('/{id}/leida', [NotificacionController::class, 'marcarLeida'])->whereNumber('id');
+    Route::post('/leer-todas', [NotificacionController::class, 'leerTodas']);
+});
 
 /*
 |--------------------------------------------------------------------------
@@ -599,6 +616,16 @@ Route::middleware(['auth:sanctum', 'admin', 'throttle:api', 'audit.critical'])->
         Route::post('/movimientos', [CajaController::class, 'registrarMovimiento']);
         Route::get('/{sesion}/cierre', [CajaController::class, 'cierre'])->whereNumber('sesion');
         Route::post('/{sesion}/cerrar', [CajaController::class, 'cerrar'])
+            ->whereNumber('sesion')
+            ->middleware('audit.critical');
+        /* Corregir el monto inicial de una caja abierta. Lo mismo que cerrar:
+           toca el efectivo esperado, asi que queda en la auditoria critica y en
+           la bitacora con el valor anterior, el nuevo y el motivo. */
+        Route::patch('/{sesion}/monto-inicial', [CajaController::class, 'editarMontoInicial'])
+            ->whereNumber('sesion')
+            ->middleware('audit.critical');
+        /* Anular una apertura erronea. No borra la fila: la deja 'anulada'. */
+        Route::delete('/{sesion}', [CajaController::class, 'anular'])
             ->whereNumber('sesion')
             ->middleware('audit.critical');
     });

@@ -2,8 +2,10 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Notificacion;
 use App\Models\Pedido;
 use App\Models\Receta;
+use App\Services\Notificaciones\Notificador;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -53,7 +55,7 @@ class RecetaController extends Controller
      * contra la cuenta en sesión. Aceptarlo del cuerpo permitiría adjuntar
      * una receta al pedido de otra persona.
      */
-    public function subir(Request $request, Pedido $pedido): JsonResponse
+    public function subir(Request $request, Pedido $pedido, Notificador $notificador): JsonResponse
     {
         $this->exigirAcceso($request, $pedido);
 
@@ -115,6 +117,21 @@ class RecetaController extends Controller
 
         if ($anterior) {
             $this->borrarArchivo($anterior->getOriginal('archivo'));
+        }
+
+        /* Solo si la sube el cliente: cuando la adjunta el propio personal
+           desde el mostrador, ya sabe que está ahí. */
+        if ($request->user()->rol === 'cliente') {
+            $notificador->aPersonal(
+                Notificacion::TIPO_RECETA_PENDIENTE,
+                "Receta por validar · pedido #{$pedido->id}",
+                'Un cliente adjuntó una receta médica'.($receta->version > 1 ? ' corregida' : '')
+                    .'. Revísala antes de preparar el pedido.',
+                '/admin/orders',
+                Notificacion::NIVEL_AVISO,
+                ['pedido_id' => $pedido->id, 'receta_id' => $receta->id],
+                "receta_pendiente:{$receta->id}:{$receta->version}",
+            );
         }
 
         return response()->json([
@@ -192,7 +209,7 @@ class RecetaController extends Controller
      * —alguien revisó y decidió— y separarlas invitaría a que una de las dos
      * olvidara dejar constancia de quién fue.
      */
-    public function revisar(Request $request, Pedido $pedido): JsonResponse
+    public function revisar(Request $request, Pedido $pedido, Notificador $notificador): JsonResponse
     {
         $receta = $pedido->receta;
 
@@ -217,6 +234,25 @@ class RecetaController extends Controller
             'revisada_en' => now(),
             'revisada_por_id' => $request->user()->id,
         ])->save();
+
+        if ($pedido->usuario_id !== null) {
+            $validada = $datos['estado'] === Receta::ESTADO_VALIDADA;
+
+            $notificador->aUsuario(
+                (int) $pedido->usuario_id,
+                Notificacion::TIPO_RECETA_REVISADA,
+                $validada
+                    ? "Tu receta del pedido #{$pedido->id} fue aprobada"
+                    : "Tu receta del pedido #{$pedido->id} tiene observaciones",
+                $validada
+                    ? 'El químico farmacéutico validó tu receta. Seguimos con tu pedido.'
+                    : 'Motivo: '.$datos['motivo_rechazo'].' Puedes adjuntar una nueva desde tus pedidos.',
+                '/client/pedidos',
+                $validada ? Notificacion::NIVEL_INFO : Notificacion::NIVEL_AVISO,
+                ['pedido_id' => $pedido->id, 'receta_id' => $receta->id, 'estado' => $datos['estado']],
+                "receta_revisada:{$receta->id}:{$receta->version}:{$datos['estado']}",
+            );
+        }
 
         return response()->json([
             'message' => $datos['estado'] === Receta::ESTADO_VALIDADA

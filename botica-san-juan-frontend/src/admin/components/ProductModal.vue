@@ -410,6 +410,21 @@
                       >
                         <ScanBarcode class="size-5" />
                       </button>
+                      <button
+                        v-if="!props.readonly && form.codigo_barras"
+                        type="button"
+                        class="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-borde-base px-3 text-sm font-medium text-texto-secundario hover:bg-superficie-interactiva"
+                        title="Borrar el código y volver a escanearlo con la cámara"
+                        aria-label="Re-escanear: borrar el código y abrir la cámara"
+                        data-prueba="reescanear-codigo"
+                        @click="reescanearCodigo"
+                      >
+                        <RotateCcw
+                          class="size-4"
+                          aria-hidden="true"
+                        />
+                        <span class="hidden sm:inline">Re‑escanear</span>
+                      </button>
                     </div>
                     <p
                       v-if="errors.codigo_barras"
@@ -749,7 +764,7 @@
 
 <script setup lang="ts">
 import { ref, computed, watch, nextTick } from 'vue'
-import { X, Upload, Save, Camera, ScanBarcode, Eraser, Undo2, Sparkles } from 'lucide-vue-next'
+import { X, Upload, Save, Camera, ScanBarcode, Eraser, Undo2, Sparkles, RotateCcw } from 'lucide-vue-next'
 import EscanerCamara from './EscanerCamara.vue'
 import { useLectorCodigoBarras } from '../composables/useLectorCodigoBarras'
 
@@ -1222,6 +1237,14 @@ function asignarCodigo(codigo: string): void {
   escanerAbierto.value = false
   form.value.codigo_barras = codigo.trim()
   codigoRecienLeido.value = true
+}
+
+/* Un código mal leído (o de otro envase) se corrige en un paso: se borra y se
+   abre la cámara de nuevo, sin tener que seleccionar y suprimir el texto. */
+function reescanearCodigo(): void {
+  form.value.codigo_barras = ''
+  codigoRecienLeido.value = false
+  escanerAbierto.value = true
 }
 
 /* Con el modal abierto, una lectura llena el código (y su Enter no envía el

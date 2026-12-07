@@ -12,6 +12,9 @@ class SesionCaja extends Model
 
     public const ESTADO_ABIERTA = 'abierta';
     public const ESTADO_CERRADA = 'cerrada';
+    /* Apertura errónea anulada sin ventas ni movimientos. La fila se conserva:
+       anular no es borrar. */
+    public const ESTADO_ANULADA = 'anulada';
 
     protected $fillable = [
         'usuario_id',
@@ -27,6 +30,8 @@ class SesionCaja extends Model
         'observacion_cierre',
         'abierta_en',
         'cerrada_en',
+        'anulada_en',
+        'anulada_por',
     ];
 
     protected $casts = [
@@ -39,6 +44,7 @@ class SesionCaja extends Model
         'diferencia'      => 'decimal:2',
         'abierta_en'      => 'datetime',
         'cerrada_en'      => 'datetime',
+        'anulada_en'      => 'datetime',
     ];
 
     public function usuario(): BelongsTo

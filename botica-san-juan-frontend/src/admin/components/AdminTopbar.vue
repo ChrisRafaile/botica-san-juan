@@ -14,13 +14,19 @@
  *   del sistema operativo.
  * - `sticky` con `backdrop-blur` para que el contenido se desplace por debajo
  *   sin que la barra pierda legibilidad.
+ * - La campana abre la bandeja real (`CampanaNotificaciones`); el contador sale
+ *   del servidor, ya no de una prop que nadie pasaba.
+ * - El indicador «En línea · sincronizado» reutiliza `useEstadoConexion` (el
+ *   mismo sondeo que la barra lateral) y explica que web y escritorio usan la
+ *   misma API y la misma base de datos en la nube.
  */
 
 import { ref, computed, onMounted, onUnmounted, useTemplateRef } from 'vue'
 import {
   PanelLeft,
   Search,
-  Bell,
+  Cloud,
+  CloudOff,
   Sun,
   Moon,
   Monitor,
@@ -30,9 +36,12 @@ import {
 } from 'lucide-vue-next'
 import AdminBreadcrumbs from './AdminBreadcrumbs.vue'
 import AvatarUsuario from '@/components/AvatarUsuario.vue'
+import CampanaNotificaciones from '@/components/CampanaNotificaciones.vue'
 import { useTheme, type PreferenciaTema } from '../../composables/useTheme'
+import { useEstadoConexion } from '../composables/useEstadoConexion'
+import { esEscritorio } from '@/services/impresionNativa'
 
-const props = defineProps<{
+defineProps<{
   rutaActual: string
   colapsada: boolean
   usuario?: {
@@ -43,7 +52,6 @@ const props = defineProps<{
     foto_perfil?: string | null
     foto?: string | null
   } | null
-  notificaciones?: number
 }>()
 
 const emit = defineEmits<{
@@ -54,6 +62,53 @@ const emit = defineEmits<{
 }>()
 
 const { preferencia, esOscuro, establecerTema } = useTheme()
+
+/* ---- Estado de la conexión ---- */
+const {
+  estado: estadoConexion,
+  detalle: detalleConexion,
+  versionApi,
+  hostApi,
+} = useEstadoConexion()
+
+const plataforma = esEscritorio() ? 'aplicación de escritorio' : 'versión web'
+
+const textoConexion = computed(() => {
+  switch (estadoConexion.value) {
+    case 'en-linea':
+      return 'En línea · sincronizado'
+    case 'lenta':
+      return 'En línea · conexión lenta'
+    case 'sin-conexion':
+      return 'Sin conexión'
+    default:
+      return 'Verificando…'
+  }
+})
+
+/** Explicación completa para el tooltip y los lectores de pantalla. */
+const explicacionConexion = computed(() => {
+  const servidor = hostApi ? ` (${hostApi}${versionApi.value ? ` · API ${versionApi.value}` : ''})` : ''
+  const base = `La web y la aplicación de escritorio usan la misma API y la misma base de datos en la nube${servidor}.`
+  if (estadoConexion.value === 'sin-conexion') {
+    return `${detalleConexion.value} ${base} Mientras no haya conexión, los cambios no llegan a los demás equipos.`
+  }
+  if (estadoConexion.value === 'verificando') return `Comprobando el servidor… ${base}`
+  return `Estás en la ${plataforma}. ${base} Lo que registres aquí se ve al instante en los demás equipos. ${detalleConexion.value}.`
+})
+
+const claseConexion = computed(() => {
+  switch (estadoConexion.value) {
+    case 'en-linea':
+      return { pastilla: 'border-exito-500/30 bg-exito-50 text-exito-700 dark:bg-exito-500/15 dark:text-exito-500', punto: 'bg-exito-600' }
+    case 'lenta':
+      return { pastilla: 'border-alerta-500/30 bg-alerta-50 text-alerta-700 dark:bg-alerta-500/15 dark:text-alerta-500', punto: 'bg-alerta-600' }
+    case 'sin-conexion':
+      return { pastilla: 'border-peligro-500/30 bg-peligro-50 text-peligro-700 dark:bg-peligro-500/15 dark:text-peligro-500', punto: 'bg-peligro-600' }
+    default:
+      return { pastilla: 'border-borde-sutil bg-superficie-hundida text-texto-secundario', punto: 'bg-neutro-400' }
+  }
+})
 
 const menuAbierto = ref(false)
 const contenedorMenu = useTemplateRef<HTMLElement>('contenedorMenu')
@@ -128,7 +183,7 @@ onUnmounted(() => {
         placeholder="Buscar producto, lote o comprobante…"
         class="h-9 w-72 rounded-lg border border-borde-sutil bg-superficie-hundida pl-9 pr-3 text-sm text-texto-primario placeholder:text-texto-terciario focus:border-borde-marca focus:outline-none focus:ring-2 focus:ring-botica-500/20"
         aria-label="Buscar en el panel"
-      >
+      />
     </div>
 
     <!-- Selector de tema: grupo de tres opciones -->
@@ -174,26 +229,38 @@ onUnmounted(() => {
       />
     </button>
 
-    <!-- Notificaciones -->
-    <button
-      type="button"
-      class="relative grid size-9 place-items-center rounded-lg text-texto-secundario transition-colors hover:bg-superficie-interactiva hover:text-texto-primario focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-anillo-foco"
-      :aria-label="
-        notificaciones
-          ? `Notificaciones: ${notificaciones} sin leer`
-          : 'Notificaciones'
-      "
+    <!-- Estado de la conexión: misma API y base de datos para web y escritorio -->
+    <div
+      class="inline-flex shrink-0 cursor-default items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium"
+      :class="claseConexion.pastilla"
+      :title="explicacionConexion"
+      data-prueba="estado-conexion-topbar"
     >
-      <Bell
-        class="size-[1.125rem]"
+      <component
+        :is="estadoConexion === 'sin-conexion' ? CloudOff : Cloud"
+        class="size-3.5"
         aria-hidden="true"
       />
       <span
-        v-if="notificaciones"
-        class="absolute right-1.5 top-1.5 grid min-w-4 place-items-center rounded-full bg-venc-critico px-1 text-[0.625rem] font-semibold leading-4 text-white"
+        class="size-1.5 rounded-full sm:hidden"
+        :class="claseConexion.punto"
         aria-hidden="true"
-      >{{ notificaciones > 9 ? '9+' : notificaciones }}</span>
-    </button>
+      />
+      <span
+        class="hidden whitespace-nowrap sm:inline"
+        aria-hidden="true"
+      >{{ textoConexion }}</span>
+      <!-- Solo el cambio de estado se anuncia; la explicación (con la latencia,
+           que cambia cada ciclo) se lee al llegar al indicador. -->
+      <span
+        class="sr-only"
+        aria-live="polite"
+      >{{ textoConexion }}.</span>
+      <span class="sr-only">{{ explicacionConexion }}</span>
+    </div>
+
+    <!-- Notificaciones -->
+    <CampanaNotificaciones />
 
     <!-- Menú de usuario -->
     <div

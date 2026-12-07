@@ -4,8 +4,10 @@ namespace App\Services;
 
 use App\Exceptions\ComprobanteNoEmitibleException;
 use App\Models\ComprobanteElectronico;
+use App\Models\Notificacion;
 use App\Models\Pedido;
 use App\Models\SerieComprobante;
+use App\Services\Notificaciones\Notificador;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -52,8 +54,10 @@ class ComprobanteService
     public const SERIE_BOLETA  = 'B001';
     public const SERIE_FACTURA = 'F001';
 
-    public function __construct(private DesgloseFiscalService $fiscal)
-    {
+    public function __construct(
+        private DesgloseFiscalService $fiscal,
+        private ?Notificador $notificador = null,
+    ) {
     }
 
     /**
@@ -224,7 +228,7 @@ class ComprobanteService
                 $fila->ultimo_numero = $numero;
                 $fila->save();
 
-                return ComprobanteElectronico::create([
+                $comprobante = ComprobanteElectronico::create([
                     'pedido_id'         => $pedido->id,
                     'tipo_comprobante'  => $tipo,
                     'serie'             => $serie,
@@ -235,6 +239,10 @@ class ComprobanteService
                     'estado_sunat'      => 'pendiente',
                     'fecha_emision'     => $datos['fecha_emision'] ?? now(),
                 ]);
+
+                $this->avisarEmision($pedido, $comprobante);
+
+                return $comprobante;
             }, 3);
         } catch (QueryException $e) {
             /* Segunda red: si el UNIQUE parcial de `pedido_id` saltó (otra
@@ -249,6 +257,34 @@ class ComprobanteService
 
             throw $e;
         }
+    }
+
+    /**
+     * Avisa al cliente dueño del pedido de que su comprobante ya existe.
+     *
+     * Solo si el pedido tiene cuenta: la venta de mostrador y el invitado del
+     * portal no tienen bandeja donde recibirlo.
+     */
+    private function avisarEmision(Pedido $pedido, ComprobanteElectronico $comprobante): void
+    {
+        if ($pedido->usuario_id === null) {
+            return;
+        }
+
+        $identificador = $comprobante->serie.'-'.str_pad((string) $comprobante->numero, 8, '0', STR_PAD_LEFT);
+        $documento = $comprobante->tipo_comprobante === 'factura' ? 'factura' : 'boleta';
+
+        ($this->notificador ?? app(Notificador::class))->aUsuario(
+            (int) $pedido->usuario_id,
+            Notificacion::TIPO_COMPROBANTE_EMITIDO,
+            'Tu '.$documento.' '.$identificador.' está disponible',
+            "Emitimos la {$documento} electrónica de tu pedido #{$pedido->id} por S/ "
+                .number_format((float) $comprobante->total, 2).'.',
+            '/client/comprobantes',
+            Notificacion::NIVEL_INFO,
+            ['pedido_id' => $pedido->id, 'comprobante_id' => $comprobante->id],
+            "comprobante_emitido:{$comprobante->id}",
+        );
     }
 
     /**

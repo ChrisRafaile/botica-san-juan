@@ -9,8 +9,17 @@
  *    abre la cámara, y no necesita red (sirve en la app de escritorio).
  */
 
-/** Formatos de farmacia: EAN/UPC de los envases y Code 128/39 internos. */
-const FORMATOS_NATIVOS = ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128', 'code_39', 'itf', 'qr_code']
+/**
+ * Formatos que se aceptan por cámara: EAN/UPC de los envases y Code 128 de
+ * las etiquetas internas. Nada más, a propósito.
+ *
+ * Antes se aceptaban también Code 39, ITF y QR. Cada formato extra es una
+ * forma más de «leer» algo que no es el código del producto: el texto de un
+ * QR de la caja, o un ITF fantasma sacado de las rayas de un fondo. Ninguna
+ * pantalla usa esos formatos por cámara (el lector USB del mostrador va por
+ * teclado y no pasa por aquí).
+ */
+export const FORMATOS_NATIVOS = ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128']
 
 type Fuente = HTMLVideoElement | HTMLCanvasElement | HTMLImageElement
 
@@ -66,7 +75,7 @@ async function detectorZxing(): Promise<Decodificador> {
   const pistas = new Map<number, unknown>()
   pistas.set(DecodeHintType.POSSIBLE_FORMATS, [
     BarcodeFormat.EAN_13, BarcodeFormat.EAN_8, BarcodeFormat.UPC_A, BarcodeFormat.UPC_E,
-    BarcodeFormat.CODE_128, BarcodeFormat.CODE_39, BarcodeFormat.ITF, BarcodeFormat.QR_CODE,
+    BarcodeFormat.CODE_128,
   ])
   pistas.set(DecodeHintType.TRY_HARDER, true)
   lector.setHints(pistas as Map<never, unknown>)

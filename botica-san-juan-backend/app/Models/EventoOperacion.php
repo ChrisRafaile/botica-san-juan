@@ -32,6 +32,10 @@ class EventoOperacion extends Model
     public const CORREO_FALLIDO             = 'CORREO_FALLIDO';
     public const CORREO_TRANSPORTE_INVALIDO = 'CORREO_TRANSPORTE_INVALIDO';
 
+    /* Correcciones sensibles de caja: tocan el efectivo esperado del turno. */
+    public const CAJA_MONTO_INICIAL_EDITADO = 'CAJA_MONTO_INICIAL_EDITADO';
+    public const CAJA_APERTURA_ANULADA      = 'CAJA_APERTURA_ANULADA';
+
     protected $table = 'eventos_operacion';
 
     protected $fillable = [
