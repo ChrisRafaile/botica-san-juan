@@ -864,7 +864,7 @@ const etiquetaForma: Record<string, string> = {
         <Search
           class="pointer-events-none absolute left-3.5 top-1/2 size-5 -translate-y-1/2 text-texto-terciario"
           aria-hidden="true"
-        >
+        />
         <input
           ref="campoBusqueda"
           v-model="termino"
@@ -1223,7 +1223,7 @@ const etiquetaForma: Record<string, string> = {
             <User
               class="size-4 text-texto-secundario"
               aria-hidden="true"
-            >
+            />
             {{ cliente.nombre || 'Cliente eventual' }}
           </span>
           <kbd class="rounded bg-superficie-interactiva px-1.5 py-0.5 font-mono text-2xs text-texto-terciario">F8</kbd>
@@ -1677,7 +1677,7 @@ const etiquetaForma: Record<string, string> = {
                   aria-label="Número de documento del cliente"
                   placeholder="Número de documento"
                   class="h-9 rounded-lg border border-borde-base bg-superficie-elevada px-2.5 text-sm text-texto-primario"
-                >
+                />
                 <input
                   v-model="cliente.nombre"
                   type="text"
