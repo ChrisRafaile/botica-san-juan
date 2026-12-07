@@ -37,6 +37,9 @@ export function puedeFactura(d: Omit<DatosComprobante, 'tipo' | 'total'>): boole
 
 /** Por qué no se puede emitir el comprobante elegido, o null si se puede. */
 export function motivoNoEmitible(d: DatosComprobante): string | null {
+  /* La nota de venta no es comprobante de pago: no tiene reglas de SUNAT. */
+  if (d.tipo === 'nota_venta') return null
+
   if (d.tipo === 'factura') {
     if (!tieneRuc(d.tipoDocumento, d.documento)) return 'La factura exige el RUC del cliente (11 dígitos).'
     if (!(d.nombre ?? '').trim()) return 'La factura exige la razón social del cliente.'
@@ -165,6 +168,80 @@ export const EMISOR_OFICIAL_TICKET = {
   lema: 'Venta de Productos Farmacéuticos y de Tocador de Calidad y Garantía',
 } as const
 
+/** Datos del emisor que pueden ir en el encabezado de cualquier ticket. */
+export interface EmisorEncabezado {
+  ruc?: string
+  razon_social?: string
+  nombre_comercial?: string
+  direccion?: string
+  telefono?: string
+  email?: string
+  horario?: string
+  lema?: string
+}
+
+/** Una línea del encabezado; `tipo` decide el estilo en papel. */
+export interface LineaEncabezado {
+  texto: string
+  tipo: 'nombre' | 'lema' | 'razon' | 'meta' | 'ruc'
+}
+
+/**
+ * Encabezado del ticket en el orden del sistema anterior (SYSVGES):
+ * nombre comercial, lema, razón social, dirección, teléfono y correo en una
+ * línea, y el R.U.C. al final. Lo comparten el comprobante, la nota de venta
+ * y el cierre de caja, en HTML y en ESC/POS, para que todos los papeles digan
+ * lo mismo.
+ */
+export function encabezadoEmisor(emisor: EmisorEncabezado): LineaEncabezado[] {
+  const limpio = (v?: string | null) => (v ?? '').trim()
+  const lineas: LineaEncabezado[] = [
+    { texto: limpio(emisor.nombre_comercial) || EMISOR_OFICIAL_TICKET.nombre_comercial, tipo: 'nombre' },
+    { texto: limpio(emisor.lema) || EMISOR_OFICIAL_TICKET.lema, tipo: 'lema' },
+    { texto: limpio(emisor.razon_social) || EMISOR_OFICIAL_TICKET.razon_social, tipo: 'razon' },
+  ]
+  const direccion = limpio(emisor.direccion)
+  if (direccion) lineas.push({ texto: direccion, tipo: 'meta' })
+  const contacto = [
+    limpio(emisor.telefono) && `Telefono: ${limpio(emisor.telefono)}`,
+    limpio(emisor.email) && `Correo: ${limpio(emisor.email)}`,
+  ].filter(Boolean).join(' ')
+  if (contacto) lineas.push({ texto: contacto, tipo: 'meta' })
+  lineas.push({ texto: `R.U.C.: ${limpio(emisor.ruc) || EMISOR_OFICIAL_TICKET.ruc}`, tipo: 'ruc' })
+  const horario = limpio(emisor.horario)
+  if (horario) lineas.push({ texto: horario, tipo: 'meta' })
+  return lineas
+}
+
+/** El encabezado en HTML, con las clases que estilan cada ticket. */
+export function htmlEncabezadoEmisor(emisor: EmisorEncabezado): string {
+  const clase: Record<LineaEncabezado['tipo'], string> = {
+    nombre: 'nombre-comercial',
+    lema: 'lema',
+    razon: 'razon-social',
+    meta: 'meta',
+    ruc: 'ruc',
+  }
+  return encabezadoEmisor(emisor)
+    .map((l) => `<div class="${clase[l.tipo]}">${escaparHtml(l.texto)}</div>`)
+    .join('\n      ')
+}
+
+/** El encabezado en líneas ESC/POS: el nombre a doble ancho, razón y R.U.C. en negrita. */
+export function lineasEncabezadoNativo(emisor: EmisorEncabezado, columnas: number): LineaTicket[] {
+  const centro = { alineacion: 'centro' as const }
+  return encabezadoEmisor(emisor).flatMap((l) => {
+    if (l.tipo === 'nombre') {
+      // A doble ancho caben la mitad de columnas.
+      return partirTexto(l.texto.toUpperCase(), Math.floor(columnas / 2))
+        .map((t) => ({ texto: t, ...centro, negrita: true, doble: true }))
+    }
+    const negrita = l.tipo === 'razon' || l.tipo === 'ruc'
+    return partirTexto(l.tipo === 'razon' ? l.texto.toUpperCase() : l.texto, columnas)
+      .map((t) => ({ texto: t, ...centro, ...(negrita ? { negrita: true } : {}) }))
+  })
+}
+
 /** Un cobro de la venta. En efectivo trae lo recibido y el vuelto. */
 export interface PagoTicket {
   medio: string
@@ -219,12 +296,13 @@ export interface DatosTicketTermico {
     total: number
   }
   importe_en_letras: string
+  /** Nulo en la nota de venta: no se consulta en la SUNAT. */
   qr: {
     campos: CamposQrSunat
     cadena?: string
-  }
-  leyenda?: string
-  consulta?: string
+  } | null
+  leyenda?: string | null
+  consulta?: string | null
   /** Quien cobró (venta de mostrador). */
   cajero?: string | null
   pagos?: PagoTicket[]
@@ -247,10 +325,6 @@ export function lineasEfectivo(datos: Pick<DatosTicketTermico, 'pagos'>): { reci
   }
 }
 
-function lemaDe(datos: Pick<DatosTicketTermico, 'emisor'>): string {
-  return (datos.emisor.lema ?? '').trim() || EMISOR_OFICIAL_TICKET.lema
-}
-
 function escaparHtml(texto: unknown): string {
   return String(texto ?? '')
     .replace(/&/g, '&amp;')
@@ -270,19 +344,12 @@ function resolverAncho(ancho?: string): AnchoTicketTermico {
  */
 export function htmlTicketTermico(
   datos: DatosTicketTermico,
-  qrDataUrl: string,
+  qrDataUrl: string | null,
   opciones?: { ancho?: AnchoTicketTermico },
 ): string {
   const ancho = resolverAncho(opciones?.ancho ?? datos.ancho_ticket)
   const spec = ESPECIFICACIONES_TICKET[ancho]
 
-  const nombreComercial = (datos.emisor.nombre_comercial || EMISOR_OFICIAL_TICKET.nombre_comercial).trim()
-  const razonSocial = (datos.emisor.razon_social || EMISOR_OFICIAL_TICKET.razon_social).trim()
-  const ruc = (datos.emisor.ruc || EMISOR_OFICIAL_TICKET.ruc).trim()
-  const direccion = (datos.emisor.direccion ?? '').trim()
-  const telefono = (datos.emisor.telefono ?? '').trim()
-  const horario = (datos.emisor.horario ?? '').trim()
-  const lema = lemaDe(datos)
   const efectivo = lineasEfectivo(datos)
 
   const filasItems = datos.items
@@ -326,7 +393,7 @@ export function htmlTicketTermico(
 <html lang="es">
 <head>
   <meta charset="utf-8" />
-  <title>${escaparHtml(datos.comprobante.identificador)} · ${escaparHtml(nombreComercial)}</title>
+  <title>${escaparHtml(datos.comprobante.identificador)} · ${escaparHtml(encabezadoEmisor(datos.emisor)[0]?.texto ?? '')}</title>
   <style>
     @page {
       size: ${spec.papelMm}mm auto;
@@ -389,13 +456,7 @@ export function htmlTicketTermico(
 <body>
   <article class="ticket" data-ancho="${ancho}" data-imprimible-mm="${spec.imprimibleMm}">
     <header class="centro">
-      <div class="nombre-comercial">${escaparHtml(nombreComercial)}</div>
-      <div class="razon-social">${escaparHtml(razonSocial)}</div>
-      <div class="ruc">RUC ${escaparHtml(ruc)}</div>
-      ${direccion ? `<div class="meta">${escaparHtml(direccion)}</div>` : ''}
-      ${telefono ? `<div class="meta">Tel: ${escaparHtml(telefono)}</div>` : ''}
-      ${horario ? `<div class="meta">${escaparHtml(horario)}</div>` : ''}
-      <div class="lema">${escaparHtml(lema)}</div>
+      ${htmlEncabezadoEmisor(datos.emisor)}
     </header>
 
     <section class="recuadro-doc">
@@ -433,9 +494,9 @@ export function htmlTicketTermico(
       <div class="letras">${escaparHtml(datos.importe_en_letras)}</div>
     </section>
 
-    <section class="bloque-qr">
+    ${qrDataUrl ? `<section class="bloque-qr">
       <img class="qr-sunat" src="${escaparHtml(qrDataUrl)}" alt="Código QR SUNAT ${escaparHtml(datos.comprobante.identificador)}" />
-    </section>
+    </section>` : ''}
 
     <footer class="pie">
       ${datos.leyenda ? `<div>${escaparHtml(datos.leyenda)}</div>` : ''}
@@ -457,7 +518,7 @@ export async function renderizarTicketTermico(
 ): Promise<string> {
   const ancho = resolverAncho(opciones?.ancho ?? datos.ancho_ticket)
   const spec = ESPECIFICACIONES_TICKET[ancho]
-  const qrUrl = await qrSunatDataUrl(datos.qr.campos, spec.qrPx)
+  const qrUrl = datos.qr ? await qrSunatDataUrl(datos.qr.campos, spec.qrPx) : null
 
   return htmlTicketTermico(datos, qrUrl, { ancho })
 }
@@ -532,24 +593,7 @@ export function ticketTermicoNativo(
     filaDosColumnas(izq, der, columnas).map((t) => ({ texto: t, ...extra }))
 
   const centro = { alineacion: 'centro' as const }
-  const nombreComercial = (datos.emisor.nombre_comercial || EMISOR_OFICIAL_TICKET.nombre_comercial).trim()
-  const razonSocial = (datos.emisor.razon_social || EMISOR_OFICIAL_TICKET.razon_social).trim()
-  const ruc = (datos.emisor.ruc || EMISOR_OFICIAL_TICKET.ruc).trim()
-
-  const lineas: LineaTicket[] = [
-    // A doble ancho caben la mitad de columnas.
-    ...partirTexto(nombreComercial.toUpperCase(), Math.floor(columnas / 2))
-      .map((t) => ({ texto: t, ...centro, negrita: true, doble: true })),
-    ...texto(razonSocial.toUpperCase(), { ...centro, negrita: true }),
-    ...texto(`RUC ${ruc}`, { ...centro, negrita: true }),
-  ]
-  const direccion = (datos.emisor.direccion ?? '').trim()
-  const telefono = (datos.emisor.telefono ?? '').trim()
-  const horario = (datos.emisor.horario ?? '').trim()
-  if (direccion) lineas.push(...texto(direccion, centro))
-  if (telefono) lineas.push(...texto(`Tel: ${telefono}`, centro))
-  if (horario) lineas.push(...texto(horario, centro))
-  lineas.push(...texto(lemaDe(datos), centro))
+  const lineas: LineaTicket[] = lineasEncabezadoNativo(datos.emisor, columnas)
 
   lineas.push(
     separador,
@@ -592,7 +636,7 @@ export function ticketTermicoNativo(
   if (datos.consulta) pie.push(...texto(datos.consulta, centro))
   pie.push(...texto('¡Gracias por su preferencia!', { ...centro, negrita: true }))
 
-  const qr = datos.qr.cadena?.trim() || cadenaQrSunat(datos.qr.campos)
+  const qr = datos.qr ? (datos.qr.cadena?.trim() || cadenaQrSunat(datos.qr.campos)) : null
 
   return { ancho, columnas, lineas, qr, pie, cortar: true }
 }

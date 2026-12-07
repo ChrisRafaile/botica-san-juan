@@ -41,7 +41,7 @@ class SincronizacionController extends Controller
             'ventas.*.nota_contingencia'   => ['nullable', 'string', 'max:20'],
             'ventas.*.registrada_en'       => ['required', 'date'],
             'ventas.*.observacion'         => ['nullable', 'string', 'max:500'],
-            'ventas.*.tipo_comprobante'    => ['nullable', Rule::in(['boleta', 'factura'])],
+            'ventas.*.tipo_comprobante'    => ['nullable', Rule::in(['boleta', 'factura', \App\Services\NotaVentaService::TIPO])],
 
             'ventas.*.cliente'                 => ['nullable', 'array'],
             'ventas.*.cliente.nombre'          => ['nullable', 'string', 'max:255'],

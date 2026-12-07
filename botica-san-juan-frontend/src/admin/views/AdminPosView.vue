@@ -43,7 +43,7 @@ import TicketContingencia from '../components/TicketContingencia.vue'
 import QrComprobante from '../components/QrComprobante.vue'
 import EscanerCamara from '../components/EscanerCamara.vue'
 import { useLectorCodigoBarras } from '../composables/useLectorCodigoBarras'
-import { imprimirTicketDeComprobante } from '../services/ticketComprobante'
+import { imprimirTicketDeComprobante, imprimirTicketDeNotaVenta } from '../services/ticketComprobante'
 import { mensajeDeError } from '@/services/impresionNativa'
 import { esEscritorio } from '@/services/impresionNativa'
 import { cobrosConQr, obtenerMediosQr, type MediosQr } from '../services/mediosPagoQr'
@@ -54,7 +54,7 @@ import { useOfflineStore } from '@/stores/offline'
 import { useAuthStore } from '@/stores/auth'
 import { reconciliarCorrelativo, siguienteNotaContingencia } from '@/offline/notaContingencia'
 import { sincronizarCatalogo } from '@/offline/catalogo'
-import type { ComprobanteEmitido, TipoComprobante, VentaLocal } from '@/offline/tipos'
+import type { ComprobanteEmitido, NotaVentaEmitida, TipoComprobante, VentaLocal } from '@/offline/tipos'
 
 const {
   lineas, resultados, catalogo, cargandoCatalogo, cargarCatalogo, desdeCatalogoLocal, buscando, registrando, cliente, totales, carritoRecuperado,
@@ -95,7 +95,12 @@ const panelCliente = ref(false)
 const panelAtajos = ref(false)
 const confirmacionParcial = ref<null | { faltantes: number; total: number }>(null)
 const qrComprobanteId = ref<number | null>(null)
-const ultimaVenta = ref<null | { id: number; total: number; comprobante: ComprobanteEmitido | null }>(null)
+const ultimaVenta = ref<null | {
+  id: number
+  total: number
+  comprobante: ComprobanteEmitido | null
+  notaVenta?: NotaVentaEmitida | null
+}>(null)
 
 /* Contingencia: el store decide el camino del cobro y la vista solo refleja
    su estado. */
@@ -452,18 +457,23 @@ async function confirmarCobro(confirmarParcial = false) {
     if (resultado.via === 'servidor') {
       const venta = resultado.venta as { id: number; total: number }
       const comprobante = resultado.comprobante ?? null
-      ultimaVenta.value = { id: venta.id, total: venta.total, comprobante }
+      const notaVenta = resultado.nota_venta ?? null
+      ultimaVenta.value = { id: venta.id, total: venta.total, comprobante, notaVenta }
 
       /* En la app de escritorio el ticket sale solo por la ticketera, sin
          diálogo. En el navegador se deja al botón: abrir el diálogo de
          impresión tras cada cobro estorbaría la venta siguiente. */
       if (comprobante !== null && esEscritorio()) {
         void imprimirTicketComprobante(comprobante.id)
+      } else if (notaVenta !== null && esEscritorio()) {
+        void imprimirTicketNota(venta.id)
       }
 
       const importe = `S/ ${Number(venta.total).toFixed(2)}`
 
-      if (comprobante === null) {
+      if (notaVenta !== null) {
+        notifySuccess(`Nota de venta ${notaVenta.numero}`, `${importe}. No se envía a SUNAT.${cambio}`)
+      } else if (comprobante === null) {
         notifySuccess('Venta registrada', `Venta #${venta.id} por ${importe}.${cambio}`)
       } else if (comprobante.estado_sunat === 'aceptada' || comprobante.estado_sunat === 'observada') {
         notifySuccess(
@@ -520,6 +530,23 @@ async function imprimirTicketComprobante(comprobanteId: number): Promise<void> {
   } catch (error: unknown) {
     const mensaje = mensajeDeError(error)
     notifyError('No se imprimió el ticket', mensaje || 'Revisa la ticketera y vuelve a intentarlo.')
+  } finally {
+    imprimiendoTicket.value = false
+  }
+}
+
+/** Ticket térmico de la nota de venta: mismo encabezado, sin QR. */
+async function imprimirTicketNota(pedidoId: number): Promise<void> {
+  if (imprimiendoTicket.value) return
+  imprimiendoTicket.value = true
+  try {
+    await imprimirTicketDeNotaVenta(pedidoId, {
+      alUsarRespaldo: (motivo) =>
+        notifyError('No se imprimió en la ticketera', `${motivo} Se abrió la vista de impresión para previsualizarlo o guardarlo en PDF.`),
+    })
+  } catch (error: unknown) {
+    const mensaje = mensajeDeError(error)
+    notifyError('No se imprimió la nota de venta', mensaje || 'Revisa la ticketera y vuelve a intentarlo.')
   } finally {
     imprimiendoTicket.value = false
   }
@@ -837,7 +864,7 @@ const etiquetaForma: Record<string, string> = {
         <Search
           class="pointer-events-none absolute left-3.5 top-1/2 size-5 -translate-y-1/2 text-texto-terciario"
           aria-hidden="true"
-        />
+        >
         <input
           ref="campoBusqueda"
           v-model="termino"
@@ -1196,7 +1223,7 @@ const etiquetaForma: Record<string, string> = {
             <User
               class="size-4 text-texto-secundario"
               aria-hidden="true"
-            />
+            >
             {{ cliente.nombre || 'Cliente eventual' }}
           </span>
           <kbd class="rounded bg-superficie-interactiva px-1.5 py-0.5 font-mono text-2xs text-texto-terciario">F8</kbd>
@@ -1353,6 +1380,9 @@ const etiquetaForma: Record<string, string> = {
                 : 'font-medium text-peligro-700 dark:text-peligro-500'"
             >{{ ESTADO_SUNAT[ultimaVenta.comprobante.estado_sunat] }}</span>
           </template>
+          <template v-else-if="ultimaVenta.notaVenta">
+            Nota de venta {{ ultimaVenta.notaVenta.numero }} · {{ soles(Number(ultimaVenta.total)) }}
+          </template>
           <template v-else>
             Última venta #{{ ultimaVenta.id }} · {{ soles(Number(ultimaVenta.total)) }}
           </template>
@@ -1366,6 +1396,18 @@ const etiquetaForma: Record<string, string> = {
           data-prueba="ticket-ultima-venta"
           :disabled="imprimiendoTicket"
           @click="imprimirTicketComprobante(ultimaVenta.comprobante.id)"
+        >
+          <Printer class="size-4" />
+        </button>
+        <button
+          v-else-if="ultimaVenta.notaVenta"
+          type="button"
+          class="ml-auto rounded-lg p-1.5 text-texto-secundario hover:bg-exito-500/10 disabled:opacity-50"
+          title="Imprimir nota de venta"
+          aria-label="Imprimir nota de venta"
+          data-prueba="ticket-nota-venta"
+          :disabled="imprimiendoTicket"
+          @click="imprimirTicketNota(ultimaVenta.id)"
         >
           <Printer class="size-4" />
         </button>
@@ -1551,7 +1593,7 @@ const etiquetaForma: Record<string, string> = {
               </legend>
 
               <div
-                class="mt-2 grid grid-cols-2 gap-2"
+                class="mt-2 grid grid-cols-3 gap-2"
                 role="radiogroup"
                 aria-label="Tipo de comprobante"
               >
@@ -1583,7 +1625,28 @@ const etiquetaForma: Record<string, string> = {
                 >
                   Factura
                 </button>
+                <button
+                  type="button"
+                  role="radio"
+                  data-prueba="comprobante-nota-venta"
+                  class="rounded-lg border px-3 py-2 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-anillo-foco"
+                  :class="tipoComprobante === 'nota_venta'
+                    ? 'border-botica-700 bg-botica-700 text-white'
+                    : 'border-borde-base bg-superficie-elevada text-texto-primario hover:bg-superficie-interactiva'"
+                  :aria-checked="tipoComprobante === 'nota_venta'"
+                  title="Documento interno: descuenta stock y suma a la caja, pero no se envía a SUNAT"
+                  @click="tipoComprobante = 'nota_venta'"
+                >
+                  Nota de venta
+                </button>
               </div>
+              <p
+                v-if="tipoComprobante === 'nota_venta'"
+                class="mt-1 text-xs text-texto-secundario"
+                data-prueba="aviso-nota-venta"
+              >
+                Documento interno: no es comprobante de pago y no se envía a SUNAT.
+              </p>
 
               <!-- Datos del cliente: los mismos del panel lateral, a mano aquí
                    porque es donde se descubre que faltan. -->
@@ -1614,7 +1677,7 @@ const etiquetaForma: Record<string, string> = {
                   aria-label="Número de documento del cliente"
                   placeholder="Número de documento"
                   class="h-9 rounded-lg border border-borde-base bg-superficie-elevada px-2.5 text-sm text-texto-primario"
-                />
+                >
                 <input
                   v-model="cliente.nombre"
                   type="text"

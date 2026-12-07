@@ -94,6 +94,7 @@ class Pedido extends Model
         'igv'                => 'decimal:2',
         'tasa_igv'           => 'decimal:4',
         'fecha'              => 'datetime',
+        'nota_venta_numero'  => 'integer',
         'fecha_pedido'       => 'datetime',
         'expira_en'          => 'datetime',
         'anulado_en'         => 'datetime',

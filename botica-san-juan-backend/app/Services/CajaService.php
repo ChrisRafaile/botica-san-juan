@@ -502,6 +502,26 @@ class CajaService
                 'total'    => round((float) $c->total, 2),
             ])->values()->all();
 
+        /* Las notas de venta no son comprobantes electrónicos, pero el cierre
+           las lista con su rango como el sistema anterior. */
+        $notas = Pedido::query()
+            ->whereIn('id', $ids)
+            ->whereNotNull('nota_venta_numero')
+            ->selectRaw('nota_venta_serie AS serie, MIN(nota_venta_numero) AS desde, MAX(nota_venta_numero) AS hasta, COUNT(*) AS cantidad, COALESCE(SUM(total), 0) AS total')
+            ->groupBy('nota_venta_serie')
+            ->orderBy('nota_venta_serie')
+            ->get();
+        foreach ($notas as $n) {
+            $comprobantes[] = [
+                'tipo'     => NotaVentaService::TIPO,
+                'serie'    => (string) $n->serie,
+                'desde'    => NotaVentaService::identificador((string) $n->serie, (int) $n->desde),
+                'hasta'    => NotaVentaService::identificador((string) $n->serie, (int) $n->hasta),
+                'cantidad' => (int) $n->cantidad,
+                'total'    => round((float) $n->total, 2),
+            ];
+        }
+
         /* Cada cobro por su medio. Una venta sin filas de pago (anterior al
            cobro desglosado) cuenta con el medio que guardó el pedido. */
         $porMedio = PedidoPago::query()

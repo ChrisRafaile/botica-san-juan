@@ -106,7 +106,7 @@ describe('plantilla de ticket térmico (80 mm POS-80C y 58 mm)', () => {
     expect(html).toContain('data-imprimible-mm="72.1"')
     expect(html).toContain('BOTICAS SAN JUAN')
     expect(html).toContain('RAFAILE ORUE RUTHERFORD LINCOLN')
-    expect(html).toContain('RUC 10075148297')
+    expect(html).toContain('R.U.C.: 10075148297')
     expect(html).toContain('B001-00000007')
     expect(html).toContain('image-rendering: pixelated;')
     expect(html).toMatch(/src="data:image\/png;base64,/)

@@ -12,6 +12,7 @@ use App\Models\Producto;
 use App\Services\CajaService;
 use App\Services\ComprobanteService;
 use App\Services\InventarioService;
+use App\Services\NotaVentaService;
 use App\Services\Sunat\EnvioComprobante;
 use App\Services\VentaService;
 use Illuminate\Http\JsonResponse;
@@ -38,6 +39,7 @@ class PosController extends Controller
         private readonly CajaService $caja,
         private readonly ComprobanteService $comprobantes,
         private readonly EnvioComprobante $envio,
+        private readonly NotaVentaService $notas,
     ) {
     }
 
@@ -330,8 +332,9 @@ class PosController extends Controller
             'confirmar_parcial'        => ['nullable', 'boolean'],
 
             /* Lo elige el vendedor en el modal de cobro. Sin él decide el
-               documento del cliente (RUC → factura, resto → boleta). */
-            'tipo_comprobante'         => ['nullable', Rule::in(['boleta', 'factura'])],
+               documento del cliente (RUC → factura, resto → boleta). La nota
+               de venta es interna: se numera e imprime, pero no va a SUNAT. */
+            'tipo_comprobante'         => ['nullable', Rule::in(['boleta', 'factura', NotaVentaService::TIPO])],
 
             /* El cobro es opcional: sin datos se asume efectivo exacto, que es
                la venta típica de mostrador. */
@@ -354,6 +357,7 @@ class PosController extends Controller
                     'duplicada' => true,
                     'data'      => $this->formatearVenta($yaRegistrada),
                     'comprobante' => $this->formatearComprobante($yaRegistrada->comprobanteElectronico),
+                    'nota_venta'  => $this->notas->resumen($yaRegistrada),
                 ], 200);
             }
         }
@@ -401,6 +405,12 @@ class PosController extends Controller
                     ])->save();
                 }
 
+                /* Nota de venta: se numera dentro de la misma transacción y
+                   no se emite comprobante electrónico. */
+                if (($datos['tipo_comprobante'] ?? null) === NotaVentaService::TIPO) {
+                    return [$this->notas->asignar($venta), null];
+                }
+
                 /* El tipo se valida contra el total REAL de la venta, que con
                    entrega parcial puede ser menor que el del carrito. */
                 $tipo = $this->comprobantes->resolverTipo($venta, $datos['tipo_comprobante'] ?? null, estricto: true);
@@ -442,12 +452,15 @@ class PosController extends Controller
             }
         }
 
-        $comprobante = $this->enviarASunat($comprobante);
+        if ($comprobante !== null) {
+            $comprobante = $this->enviarASunat($comprobante);
+        }
 
         return response()->json([
             'message'       => 'Venta registrada.',
             'data'          => $this->formatearVenta($venta),
             'comprobante'   => $this->formatearComprobante($comprobante),
+            'nota_venta'    => $this->notas->resumen($venta),
             'caja_vinculada' => $cajaVinculada,
             'caja_aviso'    => $cajaAviso,
         ], 201);
@@ -521,6 +534,20 @@ class PosController extends Controller
         $pedido->load(['detalles.producto:id,nombre,concentracion,presentacion', 'detalles.lotesAsignados', 'incidencias', 'vendedor:id,nombre']);
 
         return response()->json(['data' => $this->formatearVenta($pedido)]);
+    }
+
+    /**
+     * Ticket térmico de una nota de venta (sin QR: no va a la SUNAT).
+     *
+     * GET /api/pos/ventas/{pedido}/nota-venta/ticket
+     */
+    public function ticketNotaVenta(Pedido $pedido): JsonResponse
+    {
+        if ($pedido->nota_venta_numero === null) {
+            return response()->json(['message' => 'Esta venta no tiene nota de venta.'], 404);
+        }
+
+        return response()->json($this->notas->ticket($pedido));
     }
 
     private function formatearVenta(Pedido $pedido): array

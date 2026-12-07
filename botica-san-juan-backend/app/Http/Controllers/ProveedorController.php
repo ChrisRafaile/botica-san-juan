@@ -108,7 +108,18 @@ class ProveedorController extends Controller
 
     public function destroy(string $id)
     {
-        $proveedor = Proveedor::findOrFail($id);
+        $proveedor = Proveedor::withCount('compras')->findOrFail($id);
+
+        /* compras.proveedor_id es restrictOnDelete: borrar un proveedor con
+           compras reventaba en la base con un 500. Se responde 409 y se
+           sugiere desactivarlo, que conserva el historial de compras. */
+        if ($proveedor->compras_count > 0) {
+            return response()->json([
+                'message' => "El proveedor tiene {$proveedor->compras_count} compra(s) registrada(s). Desactívalo en lugar de eliminarlo para conservar el historial.",
+                'compras' => $proveedor->compras_count,
+            ], 409);
+        }
+
         $proveedor->delete();
 
         return response()->json(['message' => 'Proveedor eliminado correctamente']);

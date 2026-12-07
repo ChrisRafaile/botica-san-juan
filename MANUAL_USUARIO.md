@@ -1,6 +1,6 @@
 # Manual de usuario · Botica San Juan
 
-Versión 1.0.4 · diciembre de 2026
+Versión 1.0.5 · diciembre de 2026
 
 Este manual es para el dueño y para el personal de mostrador. Está ordenado
 por tareas: busque lo que va a hacer y siga los pasos en orden.
@@ -238,12 +238,37 @@ Enter, escriba, Enter, sin tocar el mouse.
    - **Boleta** (código 03): es la opción por defecto.
    - **Factura** (código 01): solo con un RUC de 11 dígitos y la razón social
      del cliente.
+   - **Nota de venta**: documento interno, para el cliente que no necesita
+     boleta. Ver [Nota de venta](#nota-de-venta).
 4. Elija el **Medio de pago**: **Efectivo**, **Tarjeta**, **Yape**, **Plin**
    o **Transferencia**. Las teclas 1 a 5 los eligen en ese orden.
 5. En efectivo, escriba lo **Recibido** para ver el vuelto. Déjelo vacío si
    el cliente paga con el importe exacto.
 6. Si el cliente paga con dos medios, use **El cliente divide el pago**.
 7. Confirme con **Enter**. **Esc** cancela.
+
+### Nota de venta
+
+La **Nota de venta** está siempre disponible en el cobro, junto a Boleta y
+Factura, con o sin internet.
+
+- **Qué hace igual que una boleta:** descuenta el stock de los lotes (primero
+  el que vence antes) y suma el importe a la caja abierta.
+- **Qué no hace:** **no se envía a la SUNAT**. No tiene XML ni CDR, y no
+  aparece en **Facturación** como pendiente. No es un comprobante de pago.
+- **Número:** lleva su propio correlativo, **NV01-0000001**, **NV01-0000002**,
+  y así. No gasta números de la serie de boletas B001.
+- **Ticket:** sale en la POS-80C con el encabezado de la botica y el título
+  **NOTA DE VENTA**, sin código QR, con la leyenda «Documento interno. No es
+  comprobante de pago». Para reimprimirlo, pulse el botón de la impresora en el
+  aviso de la última venta.
+- **Cierre de caja:** el ticket de cierre lista el rango de notas del turno
+  (por ejemplo, NV01-0000001 a NV01-0000004) aparte de las boletas.
+- **Para el contador:** solo entran en el Registro de ventas si marca
+  **Incluir notas de venta**.
+
+Si el cliente pide comprobante o la venta pasa de S/ 700 con su documento,
+emita **Boleta** o **Factura**.
 
 ### Impresión del ticket
 
@@ -260,12 +285,13 @@ Enter, escriba, Enter, sin tocar el mouse.
 Si se cae el internet, el Punto de venta sigue vendiendo con el catálogo
 guardado en la caja. Verá el aviso **Stock sin verificar**.
 
-- Al cliente se le imprime una **Nota de venta interna** con el mensaje
-  «La boleta se emitirá cuando vuelva la red».
+- Al cliente se le imprime un **ticket de contingencia** (NV-000127, por
+  ejemplo) con el mensaje «La boleta se emitirá cuando vuelva la red».
 - Cuando vuelve la conexión, la venta se sube sola y se emite la boleta.
 
-El Punto de venta no emite la nota de venta como un tipo de comprobante aparte:
-solo existe para estas ventas sin internet.
+Ese ticket de contingencia no es la [Nota de venta](#nota-de-venta) del
+cobro: se convierte en boleta al volver la red. Si eligió **Nota de venta** sin
+internet, al volver la red recibe su número NV01 y no va a la SUNAT.
 
 ### Si no hay stock suficiente
 
@@ -281,11 +307,45 @@ la venta se registra solo por lo que el cliente se lleva.
 1. Menú **Productos → Nuevo producto**, o en **Catálogo** pulse el producto
    que quiere editar.
 2. Complete nombre, presentación, laboratorio, categoría, precio y stock
-   mínimo.
-3. **Código de barras:** escríbalo, léalo con la pistola o pulse **Escanear
+   mínimo. La **concentración** es opcional: déjela vacía en jabones, pañales,
+   cremas y demás productos que no la tienen.
+3. **Afectación IGV:** **Gravado (18 %)** es lo normal. Elija **Exonerado** o
+   **Inafecto** solo si el contador lo confirmó, porque cambia el IGV de la
+   boleta.
+4. **Código de barras:** escríbalo, léalo con la pistola o pulse **Escanear
    código del producto**. Si el código es conocido, el sistema sugiere el
-   nombre y la marca.
-4. Pulse **Guardar**.
+   nombre y la marca. Dos productos no pueden tener el mismo código.
+5. Pulse **Guardar**.
+
+El stock **no** se cambia desde esta ficha cuando el producto tiene lotes: se
+ajusta desde **Inventario** (ver abajo), para que quede registrado.
+
+### Ajustar el stock
+
+1. Menú **Inventario**. En la fila del producto, los botones **−** y **+**
+   restan o suman una unidad (quedan con el motivo «Ajuste rápido desde
+   Inventario»). El botón de los **controles deslizantes** abre **Ajustar
+   stock** para indicar otra cantidad.
+2. En **Ajustar stock**, escriba la cantidad: **positiva suma, negativa descuenta**.
+3. Escriba el **Motivo** (por ejemplo, «conteo físico», «producto dañado»,
+   «devolución»). Es obligatorio.
+4. Pulse **Guardar movimiento**.
+
+Lo que se descuenta sale primero del lote que vence antes; lo que se suma
+entra al lote que vence más tarde. Cada ajuste queda en el historial del
+producto con su motivo y quién lo hizo. Un producto sin lotes no se puede
+ajustar aquí: registre el ingreso como compra, con su lote y vencimiento.
+
+### Proveedores y compras
+
+Menú **Abastecimiento**:
+
+- **Proveedores:** crear, editar y buscar por nombre, RUC o contacto. El RUC no
+  se puede repetir.
+- **Órdenes de compra:** cada compra se vincula a un proveedor, con su número, fecha y
+  total.
+- Un proveedor **con compras no se puede eliminar**: el sistema lo impide para
+  conservar el historial. Desactívelo en su lugar.
 
 ### Fotos de productos
 

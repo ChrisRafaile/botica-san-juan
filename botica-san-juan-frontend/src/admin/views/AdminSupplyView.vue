@@ -1248,7 +1248,8 @@ const deleteSupplier = async (supplier: Supplier) => {
     await loadData()
   } catch (err) {
     console.error('Error deleting supplier:', err)
-    notifyError('Proveedores', 'No se pudo eliminar. Si tiene compras asociadas, elimina primero esas compras.')
+    const mensaje = (err as { response?: { data?: { message?: string } } })?.response?.data?.message
+    notifyError('Proveedores', mensaje || 'No se pudo eliminar. Si tiene compras asociadas, desactívalo en su lugar.')
   }
 }
 

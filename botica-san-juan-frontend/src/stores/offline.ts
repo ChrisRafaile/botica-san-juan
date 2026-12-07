@@ -5,7 +5,7 @@ import api from '@/services/api'
 import { obtenerAlmacen } from '@/offline/almacen'
 import { CODIGOS, bitacora } from '@/offline/bitacora'
 import { nombreDelEquipo } from '@/offline/dispositivo'
-import type { ComprobanteEmitido, VentaLocal } from '@/offline/tipos'
+import type { ComprobanteEmitido, NotaVentaEmitida, VentaLocal } from '@/offline/tipos'
 
 /**
  * Cola de ventas cobradas sin conexión.
@@ -174,6 +174,7 @@ export const useOfflineStore = defineStore('offline', () => {
     via: 'servidor' | 'cola'
     venta?: unknown
     comprobante?: ComprobanteEmitido | null
+    nota_venta?: NotaVentaEmitida | null
     local: VentaLocal
   }> {
     const local: VentaLocal = {
@@ -212,7 +213,13 @@ export const useOfflineStore = defineStore('offline', () => {
         timeout: 60_000,
       })
 
-      return { via: 'servidor', venta: data.data, comprobante: data.comprobante ?? null, local }
+      return {
+        via: 'servidor',
+        venta: data.data,
+        comprobante: data.comprobante ?? null,
+        nota_venta: data.nota_venta ?? null,
+        local,
+      }
     } catch (error) {
       if (tieneRespuestaHttp(error)) throw error
 

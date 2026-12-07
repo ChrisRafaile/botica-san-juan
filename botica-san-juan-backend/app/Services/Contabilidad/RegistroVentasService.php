@@ -140,8 +140,10 @@ class RegistroVentasService
         return [
             'fecha_emision' => $p->fecha?->format('d/m/Y'),
             'tipo_comprobante' => 'NV',
-            'serie' => '-',
-            'numero' => (int) $p->id,
+            /* Las ventas anteriores a la serie NV01 se listan con el número
+               del pedido, que es lo único que tenían. */
+            'serie' => $p->nota_venta_serie ?: '-',
+            'numero' => (int) ($p->nota_venta_numero ?? $p->id),
             'tipo_documento_cliente' => $this->tipoDocumento($p->cliente_tipo_documento, $documento),
             'numero_documento_cliente' => $documento !== '' ? $documento : '-',
             'cliente' => trim((string) $p->cliente_nombre) ?: 'CLIENTES VARIOS',

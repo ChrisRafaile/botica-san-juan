@@ -53,7 +53,7 @@ hr { border: 0; border-top: 1px solid #e2e8f0; margin: 2rem 0; }
 <button type="button" onclick="window.print()">Imprimir o guardar en PDF</button></div>
 <main>
 <h1 id="manual-de-usuario--botica-san-juan">Manual de usuario · Botica San Juan</h1>
-<p>Versión 1.0.4 · diciembre de 2026</p>
+<p>Versión 1.0.5 · diciembre de 2026</p>
 <p>Este manual es para el dueño y para el personal de mostrador. Está ordenado
 por tareas: busque lo que va a hacer y siga los pasos en orden.</p>
 <blockquote>
@@ -358,7 +358,9 @@ Enter, escriba, Enter, sin tocar el mouse.</p>
 <li>Elija el <strong>Comprobante</strong>:
    - <strong>Boleta</strong> (código 03): es la opción por defecto.
    - <strong>Factura</strong> (código 01): solo con un RUC de 11 dígitos y la razón social
-     del cliente.</li>
+     del cliente.
+   - <strong>Nota de venta</strong>: documento interno, para el cliente que no necesita
+     boleta. Ver <a href="#nota-de-venta">Nota de venta</a>.</li>
 <li>Elija el <strong>Medio de pago</strong>: <strong>Efectivo</strong>, <strong>Tarjeta</strong>, <strong>Yape</strong>, <strong>Plin</strong>
    o <strong>Transferencia</strong>. Las teclas 1 a 5 los eligen en ese orden.</li>
 <li>En efectivo, escriba lo <strong>Recibido</strong> para ver el vuelto. Déjelo vacío si
@@ -366,6 +368,27 @@ Enter, escriba, Enter, sin tocar el mouse.</p>
 <li>Si el cliente paga con dos medios, use <strong>El cliente divide el pago</strong>.</li>
 <li>Confirme con <strong>Enter</strong>. <strong>Esc</strong> cancela.</li>
 </ol>
+<h3 id="nota-de-venta">Nota de venta</h3>
+<p>La <strong>Nota de venta</strong> está siempre disponible en el cobro, junto a Boleta y
+Factura, con o sin internet.</p>
+<ul>
+<li><strong>Qué hace igual que una boleta:</strong> descuenta el stock de los lotes (primero
+  el que vence antes) y suma el importe a la caja abierta.</li>
+<li><strong>Qué no hace:</strong> <strong>no se envía a la SUNAT</strong>. No tiene XML ni CDR, y no
+  aparece en <strong>Facturación</strong> como pendiente. No es un comprobante de pago.</li>
+<li><strong>Número:</strong> lleva su propio correlativo, <strong>NV01-0000001</strong>, <strong>NV01-0000002</strong>,
+  y así. No gasta números de la serie de boletas B001.</li>
+<li><strong>Ticket:</strong> sale en la POS-80C con el encabezado de la botica y el título
+  <strong>NOTA DE VENTA</strong>, sin código QR, con la leyenda «Documento interno. No es
+  comprobante de pago». Para reimprimirlo, pulse el botón de la impresora en el
+  aviso de la última venta.</li>
+<li><strong>Cierre de caja:</strong> el ticket de cierre lista el rango de notas del turno
+  (por ejemplo, NV01-0000001 a NV01-0000004) aparte de las boletas.</li>
+<li><strong>Para el contador:</strong> solo entran en el Registro de ventas si marca
+  <strong>Incluir notas de venta</strong>.</li>
+</ul>
+<p>Si el cliente pide comprobante o la venta pasa de S/ 700 con su documento,
+emita <strong>Boleta</strong> o <strong>Factura</strong>.</p>
 <h3 id="impresión-del-ticket">Impresión del ticket</h3>
 <ul>
 <li><strong>En la app de escritorio</strong>, el ticket sale solo en la POS-80C.</li>
@@ -380,12 +403,13 @@ Enter, escriba, Enter, sin tocar el mouse.</p>
 <p>Si se cae el internet, el Punto de venta sigue vendiendo con el catálogo
 guardado en la caja. Verá el aviso <strong>Stock sin verificar</strong>.</p>
 <ul>
-<li>Al cliente se le imprime una <strong>Nota de venta interna</strong> con el mensaje
-  «La boleta se emitirá cuando vuelva la red».</li>
+<li>Al cliente se le imprime un <strong>ticket de contingencia</strong> (NV-000127, por
+  ejemplo) con el mensaje «La boleta se emitirá cuando vuelva la red».</li>
 <li>Cuando vuelve la conexión, la venta se sube sola y se emite la boleta.</li>
 </ul>
-<p>El Punto de venta no emite la nota de venta como un tipo de comprobante aparte:
-solo existe para estas ventas sin internet.</p>
+<p>Ese ticket de contingencia no es la <a href="#nota-de-venta">Nota de venta</a> del
+cobro: se convierte en boleta al volver la red. Si eligió <strong>Nota de venta</strong> sin
+internet, al volver la red recibe su número NV01 y no va a la SUNAT.</p>
 <h3 id="si-no-hay-stock-suficiente">Si no hay stock suficiente</h3>
 <p>El sistema avisa <strong>No hay stock para todo</strong>. Puede <strong>Cobrar lo disponible</strong>:
 la venta se registra solo por lo que el cliente se lleva.</p>
@@ -396,12 +420,43 @@ la venta se registra solo por lo que el cliente se lleva.</p>
 <li>Menú <strong>Productos → Nuevo producto</strong>, o en <strong>Catálogo</strong> pulse el producto
    que quiere editar.</li>
 <li>Complete nombre, presentación, laboratorio, categoría, precio y stock
-   mínimo.</li>
+   mínimo. La <strong>concentración</strong> es opcional: déjela vacía en jabones, pañales,
+   cremas y demás productos que no la tienen.</li>
+<li><strong>Afectación IGV:</strong> <strong>Gravado (18 %)</strong> es lo normal. Elija <strong>Exonerado</strong> o
+   <strong>Inafecto</strong> solo si el contador lo confirmó, porque cambia el IGV de la
+   boleta.</li>
 <li><strong>Código de barras:</strong> escríbalo, léalo con la pistola o pulse <strong>Escanear
    código del producto</strong>. Si el código es conocido, el sistema sugiere el
-   nombre y la marca.</li>
+   nombre y la marca. Dos productos no pueden tener el mismo código.</li>
 <li>Pulse <strong>Guardar</strong>.</li>
 </ol>
+<p>El stock <strong>no</strong> se cambia desde esta ficha cuando el producto tiene lotes: se
+ajusta desde <strong>Inventario</strong> (ver abajo), para que quede registrado.</p>
+<h3 id="ajustar-el-stock">Ajustar el stock</h3>
+<ol>
+<li>Menú <strong>Inventario</strong>. En la fila del producto, los botones <strong>−</strong> y <strong>+</strong>
+   restan o suman una unidad (quedan con el motivo «Ajuste rápido desde
+   Inventario»). El botón de los <strong>controles deslizantes</strong> abre <strong>Ajustar
+   stock</strong> para indicar otra cantidad.</li>
+<li>En <strong>Ajustar stock</strong>, escriba la cantidad: <strong>positiva suma, negativa descuenta</strong>.</li>
+<li>Escriba el <strong>Motivo</strong> (por ejemplo, «conteo físico», «producto dañado»,
+   «devolución»). Es obligatorio.</li>
+<li>Pulse <strong>Guardar movimiento</strong>.</li>
+</ol>
+<p>Lo que se descuenta sale primero del lote que vence antes; lo que se suma
+entra al lote que vence más tarde. Cada ajuste queda en el historial del
+producto con su motivo y quién lo hizo. Un producto sin lotes no se puede
+ajustar aquí: registre el ingreso como compra, con su lote y vencimiento.</p>
+<h3 id="proveedores-y-compras">Proveedores y compras</h3>
+<p>Menú <strong>Abastecimiento</strong>:</p>
+<ul>
+<li><strong>Proveedores:</strong> crear, editar y buscar por nombre, RUC o contacto. El RUC no
+  se puede repetir.</li>
+<li><strong>Órdenes de compra:</strong> cada compra se vincula a un proveedor, con su número, fecha y
+  total.</li>
+<li>Un proveedor <strong>con compras no se puede eliminar</strong>: el sistema lo impide para
+  conservar el historial. Desactívelo en su lugar.</li>
+</ul>
 <h3 id="fotos-de-productos">Fotos de productos</h3>
 <ol>
 <li>En la ficha del producto, arrastre una imagen al recuadro de la foto o

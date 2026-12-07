@@ -591,14 +591,14 @@ Route::middleware(['auth:sanctum', 'admin', 'throttle:api', 'audit.critical'])->
     Route::delete('subcategorias/{subcategoria}', [SubcategoriaController::class, 'destroy']);
 
     Route::post('proveedores', [ProveedorController::class, 'store']);
-    Route::put('proveedores/{proveedor}', [ProveedorController::class, 'update']);
-    Route::patch('proveedores/{proveedor}', [ProveedorController::class, 'update']);
-    Route::delete('proveedores/{proveedor}', [ProveedorController::class, 'destroy']);
+    Route::put('proveedores/{proveedor}', [ProveedorController::class, 'update'])->whereNumber('proveedor');
+    Route::patch('proveedores/{proveedor}', [ProveedorController::class, 'update'])->whereNumber('proveedor');
+    Route::delete('proveedores/{proveedor}', [ProveedorController::class, 'destroy'])->whereNumber('proveedor');
 
     Route::post('compras', [CompraController::class, 'store']);
-    Route::put('compras/{compra}', [CompraController::class, 'update']);
-    Route::patch('compras/{compra}', [CompraController::class, 'update']);
-    Route::delete('compras/{compra}', [CompraController::class, 'destroy']);
+    Route::put('compras/{compra}', [CompraController::class, 'update'])->whereNumber('compra');
+    Route::patch('compras/{compra}', [CompraController::class, 'update'])->whereNumber('compra');
+    Route::delete('compras/{compra}', [CompraController::class, 'destroy'])->whereNumber('compra');
 
     Route::post('digemid-catalogo/import', [DigemidCatalogoController::class, 'import']);
     Route::post('digemid-catalogo', [DigemidCatalogoController::class, 'store']);
@@ -661,6 +661,7 @@ Route::middleware(['auth:sanctum', 'admin', 'throttle:api'])->prefix('pos')->gro
     Route::post('/verificar', [PosController::class, 'verificar']);
     Route::post('/ventas', [PosController::class, 'registrarVenta']);
     Route::get('/ventas/{pedido}', [PosController::class, 'verVenta']);
+    Route::get('/ventas/{pedido}/nota-venta/ticket', [PosController::class, 'ticketNotaVenta']);
     /* La caja lo pide al abrirse para despertar al firmante en Render antes
        del primer cobro. Ver SunatClient::precalentar. */
     Route::get('/precalentar-sunat', [PosController::class, 'precalentarSunat']);
@@ -677,6 +678,12 @@ Route::middleware(['auth:sanctum', 'admin', 'throttle:api'])->prefix('configurac
 
 Route::middleware(['auth:sanctum', 'admin', 'throttle:api', 'audit.critical'])->prefix('pos')->group(function () {
     Route::post('/lotes/{lote}/ajustar', [PosController::class, 'ajustarLote']);
+});
+
+/* Ajuste desde Inventario: reparte la diferencia entre los lotes y deja un
+   movimiento por lote. Ver AjusteInventarioController. */
+Route::middleware(['auth:sanctum', 'admin', 'throttle:api', 'audit.critical'])->prefix('inventario')->group(function () {
+    Route::post('/productos/{producto}/ajustar', [\App\Http\Controllers\AjusteInventarioController::class, 'ajustar'])->whereNumber('producto');
 });
 
 

@@ -186,6 +186,8 @@ class CajaController extends Controller
                 'nombre_comercial' => $emisor['nombre_comercial'],
                 'direccion'        => $emisor['direccion'],
                 'telefono'         => $emisor['telefono'],
+                'email'            => $emisor['correo'],
+                'lema'             => DatosFiscales::LEMA,
             ],
             'ancho_ticket'      => $emisor['ancho_ticket'],
             'impresora_termica' => $emisor['impresora_termica'] !== '' ? $emisor['impresora_termica'] : null,

@@ -244,7 +244,9 @@ class ProductoController extends Controller
         $this->normalizarBooleanos($request);
         $request->validate([
             'nombre' => 'required|string|max:255',
-            'concentracion' => 'required|string|max:255',
+            /* Opcional: un tercio del catálogo (jabones, pañales, cremas) no
+               tiene concentración, y exigirla impedía editar esos productos. */
+            'concentracion' => 'nullable|string|max:255',
             'adicional' => 'nullable|string|max:255',
             'laboratorio' => 'required|string|max:255',
             'presentacion' => 'required|string|max:255',
@@ -266,11 +268,17 @@ class ProductoController extends Controller
             'principio_activo' => 'nullable|string|max:255',
             'requiere_receta' => 'nullable|boolean',
             'laboratorio_fabricante' => 'nullable|string|max:255',
+            /* Afectación IGV (catálogo 07): 10 gravado, 20 exonerado, 30
+               inafecto. El modelo mantiene afecto_igv en espejo. */
+            'tipo_afectacion_igv' => 'nullable|in:10,20,30',
+            'base_legal_exoneracion' => ['nullable', 'string', Rule::in(array_keys(Producto::BASES_LEGALES))],
+            'afecto_igv' => 'prohibited',
             'imagen' => $this->reglasImagen(),
             'quitar_imagen' => 'nullable|boolean',
         ]);
 
         $data = $request->except(['imagen', 'quitar_imagen', '_method']);
+        $data['concentracion'] = trim((string) ($data['concentracion'] ?? ''));
         $data['unidad_base'] = $data['unidad_base'] ?? 'unidad';
         $data['venta_fraccionada'] = (bool) ($data['venta_fraccionada'] ?? false);
 
@@ -311,7 +319,7 @@ class ProductoController extends Controller
         $this->normalizarBooleanos($request);
         $request->validate([
             'nombre' => 'sometimes|required|string|max:255',
-            'concentracion' => 'sometimes|required|string|max:255',
+            'concentracion' => 'nullable|string|max:255',
             'adicional' => 'nullable|string|max:255',
             'laboratorio' => 'sometimes|required|string|max:255',
             'presentacion' => 'sometimes|required|string|max:255',
@@ -333,11 +341,31 @@ class ProductoController extends Controller
             'principio_activo' => 'nullable|string|max:255',
             'requiere_receta' => 'nullable|boolean',
             'laboratorio_fabricante' => 'nullable|string|max:255',
+            /* Afectación IGV (catálogo 07): 10 gravado, 20 exonerado, 30
+               inafecto. El modelo mantiene afecto_igv en espejo. */
+            'tipo_afectacion_igv' => 'nullable|in:10,20,30',
+            'base_legal_exoneracion' => ['nullable', 'string', Rule::in(array_keys(Producto::BASES_LEGALES))],
+            'afecto_igv' => 'prohibited',
             'imagen' => $this->reglasImagen(),
             'quitar_imagen' => 'nullable|boolean',
         ]);
 
+        /* El stock de un producto con lotes es la suma de sus lotes: cambiarlo
+           aquí lo descuadraba sin dejar movimiento. Se ajusta por
+           POST /inventario/productos/{id}/ajustar. Reenviar el mismo valor
+           (lo hace el formulario de edición) sigue permitido. */
+        if ($request->has('stock') && (int) $request->input('stock') !== (int) $producto->stock
+            && $producto->lotes()->exists()) {
+            throw ValidationException::withMessages([
+                'stock' => 'Este producto tiene lotes: ajusta su stock desde Inventario para que quede registrado por lote.',
+            ]);
+        }
+
         $data = $request->except(['imagen', 'quitar_imagen', '_method']);
+        /* La columna no admite NULL: "sin concentración" se guarda vacío. */
+        if (array_key_exists('concentracion', $data)) {
+            $data['concentracion'] = trim((string) ($data['concentracion'] ?? ''));
+        }
         if (array_key_exists('venta_fraccionada', $data) && !$data['venta_fraccionada']) {
             $data['unidades_por_blister'] = null;
             $data['blisters_por_caja'] = null;
@@ -411,7 +439,7 @@ class ProductoController extends Controller
         $request->validate([
             'productos' => 'required|array',
             'productos.*.nombre' => 'required|string|max:255',
-            'productos.*.concentracion' => 'required|string|max:255',
+            'productos.*.concentracion' => 'nullable|string|max:255',
             'productos.*.adicional' => 'nullable|string|max:255',
             'productos.*.laboratorio' => 'required|string|max:255',
             'productos.*.presentacion' => 'required|string|max:255',
@@ -430,6 +458,7 @@ class ProductoController extends Controller
 
         foreach ($request->productos as $index => $productoData) {
             try {
+                $productoData['concentracion'] = trim((string) ($productoData['concentracion'] ?? ''));
                 $this->validateDigemidCompliance($productoData);
                 $producto = Producto::create($productoData);
                 $productos[] = $producto;

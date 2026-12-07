@@ -117,6 +117,9 @@ const stockFilter = ref<'all' | 'critical' | 'low' | 'normal'>('all')
 const showModal = ref(false)
 const selectedProductId = ref<number | null>(null)
 const stockDelta = ref(1)
+/* Todo ajuste queda en el kardex con su motivo (mínimo 5 caracteres). */
+const motivoAjuste = ref('')
+const MOTIVO_RAPIDO = 'Ajuste rápido desde Inventario'
 /** Ids con una operación de stock en curso, para bloquear sólo esa fila. */
 const enProceso = ref<Set<number>>(new Set())
 
@@ -291,6 +294,7 @@ const refreshInventory = async () => {
 const openAdjustModal = (product: InventoryProduct | null) => {
   selectedProductId.value = product?.id ?? visibleProducts.value[0]?.id ?? null
   stockDelta.value = 1
+  motivoAjuste.value = ''
   showModal.value = true
 }
 
@@ -300,36 +304,41 @@ const closeModal = () => {
 
 const saveStockAdjustment = async () => {
   if (!selectedProduct.value) return
-  await changeStock(selectedProduct.value, stockDelta.value)
-  showModal.value = false
+  const delta = Math.trunc(Number(stockDelta.value))
+  const motivo = motivoAjuste.value.trim()
+  if (!delta) {
+    notifyError('Ajuste de stock', 'Indica una cantidad distinta de cero.')
+    return
+  }
+  if (motivo.length < 5) {
+    notifyError('Ajuste de stock', 'Escribe el motivo del ajuste (al menos 5 caracteres).')
+    return
+  }
+  if (await changeStock(selectedProduct.value, delta, motivo)) showModal.value = false
 }
 
-const changeStock = async (product: InventoryProduct, delta: number) => {
-  if (enProceso.value.has(product.id)) return
+/**
+ * Ajuste por lotes (POST /inventario/productos/{id}/ajustar): el servidor
+ * descuenta por FEFO o suma al lote que vence más tarde, y deja un movimiento
+ * por lote. Ya no se reescribe `productos.stock` con un PUT, que descuadraba
+ * el stock de sus lotes sin dejar rastro.
+ */
+const changeStock = async (product: InventoryProduct, delta: number, motivo = MOTIVO_RAPIDO): Promise<boolean> => {
+  if (enProceso.value.has(product.id)) return false
   enProceso.value = new Set(enProceso.value).add(product.id)
   try {
-    const backendProduct = await api.get<BackendProduct>(`/productos/${product.id}`)
-    const nextStock = Math.max(0, (backendProduct.data.stock ?? product.stockActual) + delta)
-    await api.put(`/productos/${product.id}`, {
-      nombre: backendProduct.data.nombre,
-      concentracion: backendProduct.data.concentracion,
-      adicional: backendProduct.data.adicional || '',
-      laboratorio: backendProduct.data.laboratorio,
-      presentacion: backendProduct.data.presentacion,
-      tipo: backendProduct.data.tipo,
-      categoria_id: backendProduct.data.categoria_id,
-      subcategoria_id: backendProduct.data.subcategoria_id,
-      stock_minimo: backendProduct.data.stock_minimo,
-      stock_reposicion: backendProduct.data.stock_reposicion,
-      codigo_barras: backendProduct.data.codigo_barras,
-      stock: nextStock,
-      precio: backendProduct.data.precio,
+    const { data } = await api.post<{ data: { stock: number } }>(`/inventario/productos/${product.id}/ajustar`, {
+      diferencia: delta,
+      motivo,
     })
-    notifySuccess('Stock actualizado', `Nuevo stock para ${product.nombre}: ${nextStock}.`)
+    notifySuccess('Stock actualizado', `Nuevo stock para ${product.nombre}: ${data.data.stock}.`)
     await fetchInventory(currentPage.value)
+    return true
   } catch (error) {
     console.error('Error updating stock:', error)
-    notifyError('No se pudo actualizar', 'Error al guardar el stock del producto.')
+    const mensaje = (error as { response?: { data?: { message?: string } } })?.response?.data?.message
+    notifyError('No se pudo actualizar', mensaje || 'Error al guardar el stock del producto.')
+    return false
   } finally {
     const copia = new Set(enProceso.value)
     copia.delete(product.id)
@@ -979,24 +988,17 @@ onMounted(fetchInventory)
                     for="ajuste-movimiento"
                     class="mb-1.5 block text-sm font-medium text-texto-secundario"
                   >Movimiento</label>
-                  <select
+                  <input
                     id="ajuste-movimiento"
                     v-model.number="stockDelta"
-                    class="h-10 w-full rounded-lg border border-borde-base bg-superficie-hundida px-3 text-sm text-texto-primario outline-none focus:border-borde-marca focus:ring-2 focus:ring-botica-500/20"
-                  >
-                    <option :value="1">
-                      Entrada +1
-                    </option>
-                    <option :value="5">
-                      Entrada +5
-                    </option>
-                    <option :value="-1">
-                      Salida −1
-                    </option>
-                    <option :value="-5">
-                      Salida −5
-                    </option>
-                  </select>
+                    type="number"
+                    step="1"
+                    data-prueba="ajuste-cantidad"
+                    class="cifras-tabulares h-10 w-full rounded-lg border border-borde-base bg-superficie-hundida px-3 text-sm text-texto-primario outline-none focus:border-borde-marca focus:ring-2 focus:ring-botica-500/20"
+                  />
+                  <p class="mt-1 text-xs text-texto-secundario">
+                    Positivo suma, negativo descuenta (por FEFO).
+                  </p>
                 </div>
                 <div>
                   <label
@@ -1011,6 +1013,23 @@ onMounted(fetchInventory)
                     class="cifras-tabulares h-10 w-full rounded-lg border border-borde-sutil bg-superficie-hundida px-3 text-sm font-semibold text-texto-primario"
                   />
                 </div>
+              </div>
+
+              <div>
+                <label
+                  for="ajuste-motivo"
+                  class="mb-1.5 block text-sm font-medium text-texto-secundario"
+                >Motivo</label>
+                <input
+                  id="ajuste-motivo"
+                  v-model="motivoAjuste"
+                  type="text"
+                  maxlength="255"
+                  required
+                  data-prueba="ajuste-motivo"
+                  placeholder="Ej.: conteo físico, producto dañado, devolución"
+                  class="h-10 w-full rounded-lg border border-borde-base bg-superficie-hundida px-3 text-sm text-texto-primario outline-none focus:border-borde-marca focus:ring-2 focus:ring-botica-500/20"
+                />
               </div>
 
               <div class="flex flex-col-reverse gap-2 pt-1 sm:flex-row sm:justify-end">

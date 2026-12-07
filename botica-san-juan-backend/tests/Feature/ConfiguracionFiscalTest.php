@@ -103,11 +103,11 @@ class ConfiguracionFiscalTest extends TestCase
             ->assertJsonPath('nombre_comercial', 'BOTICAS SAN JUAN')
             ->assertJsonPath('ancho_ticket', '80mm')
             ->assertJsonPath('igv', 18)
-            ->assertJsonPath('direccion', 'Av. Santa Rosa 103, San Juan de Lurigancho, Lima')
+            ->assertJsonPath('direccion', 'AV. SANTA ROSA 103 URB. LOS PINOS S.J.L. LIMA LIMA')
             ->assertJsonPath('impresora_termica', 'F_ELECT METRITO')
             /* No se inventan: vienen de COMPANY_* hasta que el dueño los escriba. */
             ->assertJsonPath('telefono', '963341343')
-            ->assertJsonPath('correo', 'entorno@botica.test')
+            ->assertJsonPath('correo', 'boticassanjuan16@gmail.com')
             ->assertJsonPath('horario', '');
     }
 
@@ -293,7 +293,7 @@ class ConfiguracionFiscalTest extends TestCase
             'ruc'              => self::RUC_REAL,
             'razon_social'     => self::RAZON_REAL,
             'nombre_comercial' => 'BOTICAS SAN JUAN',
-            'direccion'        => 'Av. Santa Rosa 103, San Juan de Lurigancho, Lima',
+            'direccion'        => 'AV. SANTA ROSA 103 URB. LOS PINOS S.J.L. LIMA LIMA',
         ], $payload['emisor']);
     }
 

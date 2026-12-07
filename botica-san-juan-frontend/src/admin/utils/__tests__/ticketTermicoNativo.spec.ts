@@ -16,6 +16,15 @@ import {
   type DatosTicketTermico,
 } from '../comprobante'
 
+const QR = {
+  campos: {
+    ruc: '10075148297', tipo: '03', serie: 'B001', correlativo: '00000007', igv: '3.60',
+    total: '23.60', fecha: '2026-12-05', tipo_doc_cliente: '1', num_doc_cliente: '45678912',
+    hash: 'abc123hash=',
+  },
+  cadena: '10075148297|03|B001|00000007|3.60|23.60|2026-12-05|1|45678912|abc123hash=',
+}
+
 const datos: DatosTicketTermico = {
   emisor: {
     ruc: '10075148297',
@@ -44,14 +53,8 @@ const datos: DatosTicketTermico = {
   ],
   totales: { gravada: 20, exonerada: 0, inafecta: 0, igv: 3.6, porcentaje_igv: 18, total: 23.6 },
   importe_en_letras: 'SON: VEINTITRÉS CON 60/100 SOLES',
-  qr: {
-    campos: {
-      ruc: '10075148297', tipo: '03', serie: 'B001', correlativo: '00000007', igv: '3.60',
-      total: '23.60', fecha: '2026-12-05', tipo_doc_cliente: '1', num_doc_cliente: '45678912',
-      hash: 'abc123hash=',
-    },
-    cadena: '10075148297|03|B001|00000007|3.60|23.60|2026-12-05|1|45678912|abc123hash=',
-  },
+  qr: QR,
+
   consulta: 'Consulte su comprobante en www.sunat.gob.pe',
   ancho_ticket: '80mm',
   impresora_termica: 'TICKET METRITO',
@@ -78,19 +81,19 @@ describe('ticketTermicoNativo', () => {
     for (const l of [...t.lineas, ...(t.pie ?? [])]) {
       expect(l.texto.length).toBeLessThanOrEqual(l.doble ? 24 : 48)
     }
-    expect(t.qr).toBe(datos.qr.cadena)
+    expect(t.qr).toBe(QR.cadena)
     expect(t.cortar).toBe(true)
     expect(t.lineas[0]).toMatchObject({ texto: 'BOTICAS SAN JUAN', doble: true, alineacion: 'centro' })
-    expect(t.lineas.some((l) => l.texto.includes('RUC 10075148297'))).toBe(true)
+    expect(t.lineas.some((l) => l.texto.includes('R.U.C.: 10075148297'))).toBe(true)
     expect(t.lineas.some((l) => l.texto.startsWith('TOTAL') && l.texto.endsWith('S/ 23.60') && l.negrita)).toBe(true)
     expect(t.pie?.at(-1)?.texto).toBe('¡Gracias por su preferencia!')
   })
 
   it('usa 32 columnas en 58 mm y arma la cadena QR si no llega', () => {
-    const t = ticketTermicoNativo({ ...datos, qr: { campos: datos.qr.campos } }, { ancho: '58mm' })
+    const t = ticketTermicoNativo({ ...datos, qr: { campos: QR.campos } }, { ancho: '58mm' })
     expect(t.columnas).toBe(32)
     expect(t.lineas.every((l) => l.texto.length <= 32)).toBe(true)
-    expect(t.qr).toBe(datos.qr.cadena)
+    expect(t.qr).toBe(QR.cadena)
   })
 })
 
@@ -142,7 +145,7 @@ describe('paridad con el ticket del sistema anterior (ITICKET_FAC1)', () => {
 
   it('lleva teléfono, lema, cajero, código por línea e ítems', () => {
     const t = textos(venta)
-    expect(t).toContain('Tel: 963341343')
+    expect(t.some((l) => l.startsWith('Telefono: 963341343'))).toBe(true)
     expect(t.join(' ')).toContain('Venta de Productos Farmacéuticos y de Tocador de Calidad y Garantía')
     expect(t.some((l) => l.startsWith('Cajero:') && l.endsWith('Rutherford Rafaile'))).toBe(true)
     expect(t.some((l) => l.startsWith('7750182000123 PARACETAMOL'))).toBe(true)

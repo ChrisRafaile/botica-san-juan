@@ -41,8 +41,8 @@ class DatosFiscales
     public const LEMA = 'Venta de Productos Farmacéuticos y de Tocador de Calidad y Garantía';
 
     /**
-     * Valores oficiales del emisor. Los que no se conocen (correo, horario)
-     * no se inventan: quedan nulos, caen al entorno y el dueño los
+     * Valores oficiales del emisor, tal como los imprime el sistema anterior.
+     * Los que no se conocen (horario) no se inventan: quedan nulos, caen al entorno y el dueño los
      * completa desde Configuración. La impresora es la cola de comprobantes
      * de la POS-80C del local.
      */
@@ -50,9 +50,9 @@ class DatosFiscales
         'ruc'               => '10075148297',
         'razon_social'      => 'RAFAILE ORUE RUTHERFORD LINCOLN',
         'nombre_comercial'  => 'BOTICAS SAN JUAN',
-        'direccion'         => 'Av. Santa Rosa 103, San Juan de Lurigancho, Lima',
+        'direccion'         => 'AV. SANTA ROSA 103 URB. LOS PINOS S.J.L. LIMA LIMA',
         'telefono'          => '963341343',
-        'correo'            => null,
+        'correo'            => 'boticassanjuan16@gmail.com',
         'horario'           => null,
         'igv'               => 18,
         'ancho_ticket'      => '80mm',

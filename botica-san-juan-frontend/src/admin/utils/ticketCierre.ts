@@ -9,9 +9,11 @@
  */
 import {
   COLUMNAS_TICKET,
-  EMISOR_OFICIAL_TICKET,
   ESPECIFICACIONES_TICKET,
   filaDosColumnas,
+  encabezadoEmisor,
+  htmlEncabezadoEmisor,
+  lineasEncabezadoNativo,
   partirTexto,
   type AnchoTicketTermico,
 } from './comprobante'
@@ -64,6 +66,8 @@ export interface DatosCierreCaja {
     nombre_comercial: string
     direccion?: string
     telefono?: string
+    email?: string
+    lema?: string
   }
   ancho_ticket?: AnchoTicketTermico | string
   impresora_termica?: string | null
@@ -73,6 +77,7 @@ export interface DatosCierreCaja {
 const DENOMINACION: Record<string, string> = {
   boleta: 'Boletas',
   factura: 'Facturas',
+  nota_venta: 'Notas de venta',
   nota_credito: 'Notas de crédito',
 }
 
@@ -162,32 +167,16 @@ export function filasCierre(datos: DatosCierreCaja): Fila[] {
   return filas
 }
 
-function emisorDe(datos: DatosCierreCaja) {
-  return {
-    nombre: (datos.emisor.nombre_comercial || EMISOR_OFICIAL_TICKET.nombre_comercial).trim(),
-    ruc: (datos.emisor.ruc || EMISOR_OFICIAL_TICKET.ruc).trim(),
-    direccion: (datos.emisor.direccion ?? '').trim(),
-    telefono: (datos.emisor.telefono ?? '').trim(),
-  }
-}
-
 /** El cierre en el contrato ESC/POS de Rust (sin QR). */
 export function ticketCierreNativo(datos: DatosCierreCaja, opciones?: { ancho?: AnchoTicketTermico }): TicketTermico {
   const ancho = resolverAncho(opciones?.ancho ?? datos.ancho_ticket)
   const columnas = COLUMNAS_TICKET[ancho]
   const centro = { alineacion: 'centro' as const }
-  const emisor = emisorDe(datos)
 
   const texto = (valor: string, extra: Omit<LineaTicket, 'texto'> = {}): LineaTicket[] =>
     partirTexto(valor, columnas).map((t) => ({ texto: t, ...extra }))
 
-  const lineas: LineaTicket[] = [
-    ...partirTexto(emisor.nombre.toUpperCase(), Math.floor(columnas / 2))
-      .map((t) => ({ texto: t, ...centro, negrita: true, doble: true })),
-    ...texto(`RUC ${emisor.ruc}`, centro),
-  ]
-  if (emisor.direccion) lineas.push(...texto(emisor.direccion, centro))
-  if (emisor.telefono) lineas.push(...texto(`Tel: ${emisor.telefono}`, centro))
+  const lineas: LineaTicket[] = lineasEncabezadoNativo(datos.emisor, columnas)
   lineas.push({ texto: '='.repeat(columnas) })
 
   for (const fila of filasCierre(datos)) {
@@ -218,7 +207,7 @@ function escaparHtml(texto: unknown): string {
 export function htmlTicketCierre(datos: DatosCierreCaja, opciones?: { ancho?: AnchoTicketTermico }): string {
   const ancho = resolverAncho(opciones?.ancho ?? datos.ancho_ticket)
   const spec = ESPECIFICACIONES_TICKET[ancho]
-  const emisor = emisorDe(datos)
+  const nombre = encabezadoEmisor(datos.emisor)[0]?.texto ?? ''
 
   const cuerpo = filasCierre(datos).map((fila) => {
     if (fila === 'separador') return '<div class="sep"></div>'
@@ -231,14 +220,16 @@ export function htmlTicketCierre(datos: DatosCierreCaja, opciones?: { ancho?: An
 <html lang="es">
 <head>
   <meta charset="utf-8" />
-  <title>Cierre de caja #${escaparHtml(datos.sesion.id)} · ${escaparHtml(emisor.nombre)}</title>
+  <title>Cierre de caja #${escaparHtml(datos.sesion.id)} · ${escaparHtml(nombre)}</title>
   <style>
     @page { size: ${spec.papelMm}mm auto; margin: 0; }
     * { box-sizing: border-box; }
     html, body { margin: 0; padding: 0; background: #fff; color: #000; font-family: "Courier New", Courier, monospace; font-size: ${spec.fuentePt}pt; line-height: 1.25; }
     .ticket { width: ${spec.imprimibleMm}mm; margin: 0 auto; padding: 2mm 0; }
     .centro { text-align: center; }
-    .nombre { font-size: ${spec.fuentePt + 2}pt; font-weight: 700; text-transform: uppercase; }
+    .nombre-comercial { font-size: ${spec.fuentePt + 2}pt; font-weight: 700; text-transform: uppercase; }
+    .lema { font-size: ${spec.fuentePt - 1.5}pt; font-style: italic; }
+    .razon-social, .ruc { font-weight: 700; }
     .titulo { text-align: center; font-weight: 700; margin: 3px 0; }
     .fila { display: flex; justify-content: space-between; gap: 6px; }
     .negrita { font-weight: 700; }
@@ -250,10 +241,7 @@ export function htmlTicketCierre(datos: DatosCierreCaja, opciones?: { ancho?: An
 <body>
   <article class="ticket" data-ancho="${ancho}">
     <header class="centro">
-      <div class="nombre">${escaparHtml(emisor.nombre)}</div>
-      <div>RUC ${escaparHtml(emisor.ruc)}</div>
-      ${emisor.direccion ? `<div>${escaparHtml(emisor.direccion)}</div>` : ''}
-      ${emisor.telefono ? `<div>Tel: ${escaparHtml(emisor.telefono)}</div>` : ''}
+      ${htmlEncabezadoEmisor(datos.emisor)}
     </header>
     <div class="sep"></div>
     ${cuerpo}

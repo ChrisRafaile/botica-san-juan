@@ -143,17 +143,24 @@ class SincronizacionVentasService
                 /* Tolerante: la venta ya ocurrió sin red y no puede
                    deshacerse. Si lo elegido en la caja no es emitible, se
                    aplica la regla del documento en vez de rechazar la venta. */
-                $comprobante = $this->comprobantes->emitir(
-                    $pedido,
-                    $this->comprobantes->resolverTipo($pedido, $venta['tipo_comprobante'] ?? null, estricto: false),
-                    ['fecha_emision' => $momentoVenta],
-                );
+                /* Una nota de venta elegida sin red se numera al llegar y no
+                   va a la SUNAT. */
+                if (($venta['tipo_comprobante'] ?? null) === NotaVentaService::TIPO) {
+                    app(NotaVentaService::class)->asignar($pedido);
+                    $comprobante = null;
+                } else {
+                    $comprobante = $this->comprobantes->emitir(
+                        $pedido,
+                        $this->comprobantes->resolverTipo($pedido, $venta['tipo_comprobante'] ?? null, estricto: false),
+                        ['fecha_emision' => $momentoVenta],
+                    );
 
-                /* El envío a SUNAT no entra en esta transacción ni en la
-                   respuesta: un lote de 50 ventas esperando a SUNAT una por
-                   una no cabe en el tiempo de Render. Se encola tras el commit
-                   y lo atiende el planificador (cola `default`). */
-                EnviarComprobanteASunat::dispatch($comprobante->id)->afterCommit();
+                    /* El envío a SUNAT no entra en esta transacción ni en la
+                       respuesta: un lote de 50 ventas esperando a SUNAT una por
+                       una no cabe en el tiempo de Render. Se encola tras el commit
+                       y lo atiende el planificador (cola `default`). */
+                    EnviarComprobanteASunat::dispatch($comprobante->id)->afterCommit();
+                }
 
                 $incidencias = $pedido->incidencias()->get()
                     ->map(fn ($i) => [
@@ -173,7 +180,7 @@ class SincronizacionVentasService
                         'usuario_id'  => $operador->id,
                         'pedido_id'   => $pedido->id,
                         'contexto'    => [
-                            'comprobante'    => $this->identificador($comprobante),
+                            'comprobante'    => $this->identificador($comprobante) ?? NotaVentaService::identificador($pedido->nota_venta_serie, $pedido->nota_venta_numero),
                             'vendida_el'     => $momentoVenta->toIso8601String(),
                             'horas_de_atraso' => $momentoVenta->diffInHours(now()),
                         ],
@@ -198,7 +205,7 @@ class SincronizacionVentasService
                     'uuid_local'  => $uuid,
                     'estado'      => self::ESTADO_CREADA,
                     'pedido_id'   => $pedido->id,
-                    'comprobante' => $this->identificador($comprobante),
+                    'comprobante' => $this->identificador($comprobante) ?? NotaVentaService::identificador($pedido->nota_venta_serie, $pedido->nota_venta_numero),
                     'incidencias' => $incidencias,
                 ];
             });

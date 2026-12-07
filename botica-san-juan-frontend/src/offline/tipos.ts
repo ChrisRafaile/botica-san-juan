@@ -42,7 +42,8 @@ export interface PagoLocal {
   referencia?: string
 }
 
-export type TipoComprobante = 'boleta' | 'factura'
+/** La nota de venta es interna: se numera e imprime, pero no va a la SUNAT. */
+export type TipoComprobante = 'boleta' | 'factura' | 'nota_venta'
 
 /** Comprobante emitido por el servidor al cobrar en línea. */
 export interface ComprobanteEmitido {
@@ -54,6 +55,15 @@ export interface ComprobanteEmitido {
   estado_sunat: 'pendiente' | 'aceptada' | 'observada' | 'rechazada'
   codigo_sunat?: string | null
   mensaje_sunat?: string | null
+  total: number
+}
+
+/** Nota de venta numerada por el servidor (NV01-0000001). */
+export interface NotaVentaEmitida {
+  tipo: 'nota_venta'
+  serie: string
+  numero: string
+  identificador: string
   total: number
 }
 

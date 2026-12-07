@@ -500,6 +500,43 @@
                     </label>
                   </div>
 
+                  <!-- Afectación del IGV (catálogo 07 de la SUNAT) -->
+                  <div>
+                    <label
+                      for="producto-igv"
+                      class="block text-sm font-medium text-texto-secundario mb-2"
+                    >Afectación IGV</label>
+                    <select
+                      id="producto-igv"
+                      v-model="form.tipo_afectacion_igv"
+                      data-prueba="producto-igv"
+                      :disabled="props.readonly"
+                      class="w-full px-4 py-3 border border-borde-base rounded-lg focus:ring-2 focus:ring-botica-500/20 focus:border-transparent transition-all disabled:bg-superficie-interactiva disabled:cursor-not-allowed"
+                    >
+                      <option value="10">
+                        Gravado (18 %)
+                      </option>
+                      <option value="20">
+                        Exonerado
+                      </option>
+                      <option value="30">
+                        Inafecto
+                      </option>
+                    </select>
+                    <p
+                      v-if="errors.tipo_afectacion_igv"
+                      class="mt-1 text-sm text-peligro-600"
+                    >
+                      {{ errors.tipo_afectacion_igv }}
+                    </p>
+                    <p
+                      v-if="form.tipo_afectacion_igv !== '10'"
+                      class="mt-1 text-xs text-texto-secundario"
+                    >
+                      Confírmalo con el contador: cambia el IGV de la boleta.
+                    </p>
+                  </div>
+
                   <!-- Stock -->
                   <div>
                     <label class="block text-sm font-medium text-texto-secundario mb-2">
@@ -817,6 +854,8 @@ interface Product {
   principio_activo?: string | null
   requiere_receta?: boolean
   laboratorio_fabricante?: string | null
+  tipo_afectacion_igv?: '10' | '20' | '30' | null
+  base_legal_exoneracion?: string | null
   unidad_base?: 'unidad' | 'blister' | 'caja'
   venta_fraccionada?: boolean
   unidades_por_blister?: number | null
@@ -856,6 +895,8 @@ const form = ref({
   principio_activo: '',
   requiere_receta: false,
   laboratorio_fabricante: '',
+  tipo_afectacion_igv: '10',
+  base_legal_exoneracion: '',
   unidad_base: 'unidad',
   venta_fraccionada: false,
   unidades_por_blister: 1,
@@ -921,6 +962,8 @@ const resetForm = () => {
     principio_activo: '',
     requiere_receta: false,
     laboratorio_fabricante: '',
+    tipo_afectacion_igv: '10',
+    base_legal_exoneracion: '',
     unidad_base: 'unidad',
     venta_fraccionada: false,
     unidades_por_blister: 1,
@@ -955,6 +998,8 @@ const loadProduct = () => {
       principio_activo: props.product.principio_activo || '',
       requiere_receta: Boolean(props.product.requiere_receta),
       laboratorio_fabricante: props.product.laboratorio_fabricante || '',
+      tipo_afectacion_igv: props.product.tipo_afectacion_igv || '10',
+      base_legal_exoneracion: props.product.base_legal_exoneracion || '',
       unidad_base: props.product.unidad_base || 'unidad',
       venta_fraccionada: Boolean(props.product.venta_fraccionada),
       unidades_por_blister: props.product.unidades_por_blister || 1,
@@ -1193,6 +1238,11 @@ const handleSubmit = async () => {
       Object.entries(serverErrors).forEach(([campo, mensaje]) => {
         normalizados[campo] = (Array.isArray(mensaje) ? mensaje[0] : mensaje) ?? ''
       })
+      /* Un campo sin mensaje propio en el formulario (p. ej. una regla
+         nueva del servidor) no puede fallar en silencio. */
+      const conMensaje = ['nombre', 'laboratorio', 'presentacion', 'tipo', 'precio', 'codigo_barras', 'stock', 'imagen', 'tipo_afectacion_igv']
+      const sinLugar = Object.entries(normalizados).find(([campo]) => !conMensaje.includes(campo))
+      if (sinLugar) normalizados.general = sinLugar[1]
       errors.value = normalizados
     } else {
       errors.value = { general: 'No se pudo guardar el producto. Inténtalo de nuevo.' }

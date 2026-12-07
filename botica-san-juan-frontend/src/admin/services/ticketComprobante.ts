@@ -22,3 +22,17 @@ export async function imprimirTicketDeComprobante(
 ): Promise<ViaImpresion> {
   return imprimirComprobanteTermico(await obtenerDatosTicket(comprobanteId), opciones)
 }
+
+/** Ticket térmico de una nota de venta (GET /pos/ventas/{id}/nota-venta/ticket). Sin QR. */
+export async function obtenerDatosTicketNotaVenta(pedidoId: number): Promise<DatosTicketTermico> {
+  const { data } = await api.get<DatosTicketTermico>(`/pos/ventas/${pedidoId}/nota-venta/ticket`)
+  return data
+}
+
+export async function imprimirTicketDeNotaVenta(
+  pedidoId: number,
+  // eslint-disable-next-line no-unused-vars
+  opciones?: { alUsarRespaldo?: (motivo: string) => void },
+): Promise<ViaImpresion> {
+  return imprimirComprobanteTermico(await obtenerDatosTicketNotaVenta(pedidoId), opciones)
+}

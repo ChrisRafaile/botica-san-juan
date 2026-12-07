@@ -105,6 +105,23 @@ class SincronizacionVentasOfflineTest extends TestCase
 
     // ------------------------------------------------------------ registro
 
+    public function test_una_nota_de_venta_offline_se_numera_al_llegar_y_no_va_a_sunat(): void
+    {
+        $this->operador();
+        $producto = $this->producto(stock: 20, precio: 5.00);
+
+        $respuesta = $this->postJson(self::RUTA, [
+            'dispositivo' => 'caja-01',
+            'ventas'      => [$this->venta($producto, ['tipo_comprobante' => 'nota_venta'])],
+        ]);
+
+        $respuesta->assertOk()
+            ->assertJsonPath('resultados.0.estado', 'creada')
+            ->assertJsonPath('resultados.0.comprobante', 'NV01-0000001');
+        $this->assertSame(0, \App\Models\ComprobanteElectronico::count());
+        $this->assertSame(18, (int) $producto->fresh()->stock);
+    }
+
     public function test_una_venta_offline_se_registra_con_su_correlativo_oficial(): void
     {
         $this->operador();

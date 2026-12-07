@@ -38,6 +38,15 @@ describe('ticket térmico de cierre de caja', () => {
     esEscritorio.mockReturnValue(true)
   })
 
+  it('lleva el mismo encabezado que el comprobante, en el orden de SYSVGES', () => {
+    const datos = { ...cierre, emisor: { ...cierre.emisor, email: 'boticassanjuan16@gmail.com' } }
+    const texto = ticketCierreNativo(datos).lineas.map((l) => l.texto)
+    expect(texto[0]).toBe('BOTICAS SAN JUAN')
+    expect(texto).toContain('R.U.C.: 10075148297')
+    expect(texto.join(' ')).toContain('Telefono: 963341343 Correo: boticassanjuan16@gmail.com')
+    expect(htmlTicketCierre(datos)).toContain('Venta de Productos Farmacéuticos')
+  })
+
   it('arma el ESC/POS sin QR, con turno, rango, totales, medios y arqueo', () => {
     const t = ticketCierreNativo(cierre)
     const texto = t.lineas.map((l) => l.texto)
