@@ -1,14 +1,22 @@
 {
     "sistema": "API Botica San Juan",
-    "version": "0.10.0",
-    "generado": "2026-12-07T18:12:24+00:00",
+    "version": "0.11.0",
+    "generado": "2026-12-07T23:05:44+00:00",
     "resumen": {
-        "dominios": 40,
-        "operaciones": 179,
-        "operaciones_con_token": 148,
+        "dominios": 41,
+        "operaciones": 182,
+        "operaciones_con_token": 151,
         "operaciones_publicas": 31
     },
     "dominios": {
+        "AjusteInventario": [
+            {
+                "operacion": "POST /api/inventario/productos/{producto}/ajustar",
+                "metodo": "POST",
+                "ruta": "/api/inventario/productos/{producto}/ajustar",
+                "acceso": "token Bearer"
+            }
+        ],
         "AlertaVencimiento": [
             {
                 "operacion": "GET /api/inventario/vencimientos?bucket=<=30",
@@ -227,7 +235,7 @@
         ],
         "Compra": [
             {
-                "operacion": "compras.index",
+                "operacion": "GET /api/compras?page=1&per_page=25&proveedor_id=&estado=&desde=&hasta=&q=",
                 "metodo": "GET",
                 "ruta": "/api/compras",
                 "acceso": "token Bearer"
@@ -239,7 +247,7 @@
                 "acceso": "token Bearer"
             },
             {
-                "operacion": "compras.show",
+                "operacion": "GET /api/compras/{id}: cabecera, ítems y, si no tiene ítems, sus lotes",
                 "metodo": "GET",
                 "ruta": "/api/compras/{id}",
                 "acceso": "token Bearer"
@@ -260,6 +268,12 @@
                 "operacion": "compra.destroy",
                 "metodo": "DELETE",
                 "ruta": "/api/compras/{id}",
+                "acceso": "token Bearer"
+            },
+            {
+                "operacion": "POST /api/compras/{id}/recibir: ingresa los ítems al inventario",
+                "metodo": "POST",
+                "ruta": "/api/compras/{id}/recibir",
                 "acceso": "token Bearer"
             }
         ],
@@ -407,13 +421,13 @@
                 "acceso": "publico"
             },
             {
-                "operacion": "digemidCatalogo.update_141",
+                "operacion": "digemidCatalogo.update_142",
                 "metodo": "PUT",
                 "ruta": "/api/digemid-catalogo/{id}",
                 "acceso": "token Bearer"
             },
             {
-                "operacion": "digemidCatalogo.update_142",
+                "operacion": "digemidCatalogo.update_143",
                 "metodo": "PATCH",
                 "ruta": "/api/digemid-catalogo/{id}",
                 "acceso": "token Bearer"
@@ -788,6 +802,12 @@
                 "operacion": "Detalle de una venta, con su desglose por lotes",
                 "metodo": "GET",
                 "ruta": "/api/pos/ventas/{pedido}",
+                "acceso": "token Bearer"
+            },
+            {
+                "operacion": "Ticket térmico de una nota de venta (sin QR: no va a la SUNAT)",
+                "metodo": "GET",
+                "ruta": "/api/pos/ventas/{pedido}/nota-venta/ticket",
                 "acceso": "token Bearer"
             },
             {

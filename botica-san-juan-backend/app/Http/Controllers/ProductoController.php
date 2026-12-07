@@ -5,6 +5,8 @@ namespace App\Http\Controllers;
 use App\Models\DigemidCatalogo;
 use App\Models\Producto;
 use App\Services\Catalogo\AlmacenImagenesProductos;
+use App\Services\InventarioService;
+use Illuminate\Support\Facades\DB;
 use App\Services\Catalogo\SugeridorDatosCodigoBarras;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -275,9 +277,14 @@ class ProductoController extends Controller
             'afecto_igv' => 'prohibited',
             'imagen' => $this->reglasImagen(),
             'quitar_imagen' => 'nullable|boolean',
+            /* Lote del stock inicial: sin él, el stock del producto nuevo no
+               cuadraba con ningún lote ni tenía vencimiento. */
+            'lote_inicial_codigo' => 'nullable|string|max:60',
+            'lote_inicial_vencimiento' => 'nullable|date',
+            'lote_inicial_costo' => 'nullable|numeric|min:0',
         ]);
 
-        $data = $request->except(['imagen', 'quitar_imagen', '_method']);
+        $data = $request->except(['imagen', 'quitar_imagen', '_method', 'lote_inicial_codigo', 'lote_inicial_vencimiento', 'lote_inicial_costo']);
         $data['concentracion'] = trim((string) ($data['concentracion'] ?? ''));
         $data['unidad_base'] = $data['unidad_base'] ?? 'unidad';
         $data['venta_fraccionada'] = (bool) ($data['venta_fraccionada'] ?? false);
@@ -295,7 +302,13 @@ class ProductoController extends Controller
             $data['imagen'] = $this->guardarImagenSubida($request);
         }
 
-        $producto = Producto::create($data);
+        $producto = DB::transaction(function () use ($data, $request) {
+            return $this->crearConLoteInicial($data, [
+                'codigo' => $request->input('lote_inicial_codigo'),
+                'vencimiento' => $request->input('lote_inicial_vencimiento'),
+                'costo' => $request->input('lote_inicial_costo'),
+            ], $request->user()?->id);
+        });
 
         return response()->json($producto->load(['categoria:id,nombre', 'subcategoria:id,nombre', 'digemidCatalogo:id,codigo_digemid,nombre_producto,precio_maximo_regulado']), 201);
     }
@@ -460,7 +473,7 @@ class ProductoController extends Controller
             try {
                 $productoData['concentracion'] = trim((string) ($productoData['concentracion'] ?? ''));
                 $this->validateDigemidCompliance($productoData);
-                $producto = Producto::create($productoData);
+                $producto = DB::transaction(fn () => $this->crearConLoteInicial($productoData, [], $request->user()?->id));
                 $productos[] = $producto;
             } catch (\Exception $e) {
                 $errors[] = [
@@ -517,6 +530,39 @@ class ProductoController extends Controller
     /**
      * Reglas de validación compartidas entre alta y edición: formato seguro, ≤ 2 MB y ≤ 4000×4000 px.
      */
+    /**
+     * Crea el producto y, si trae stock, lo ingresa en su lote inicial con
+     * InventarioService::ingresar(): así el stock siempre es la suma de sus
+     * lotes y el ingreso queda en el historial de movimientos.
+     *
+     * @param  array<string, mixed>  $data
+     * @param  array{codigo?: ?string, vencimiento?: ?string, costo?: mixed}  $lote
+     */
+    private function crearConLoteInicial(array $data, array $lote, ?int $usuarioId): Producto
+    {
+        $stock = (int) ($data['stock'] ?? 0);
+        $data['stock'] = 0;
+        $producto = Producto::create($data);
+
+        if ($stock > 0) {
+            $codigo = mb_strtoupper(trim((string) ($lote['codigo'] ?? ''))) ?: 'LOTE-INICIAL';
+            app(InventarioService::class)->ingresar(
+                producto: $producto,
+                unidades: $stock,
+                codigoLote: $codigo,
+                fechaVencimiento: $lote['vencimiento'] ?? null ?: null,
+                costoUnitario: isset($lote['costo']) && $lote['costo'] !== '' ? (float) $lote['costo'] : null,
+                usuarioId: $usuarioId,
+                tipoMovimiento: 'ajuste',
+                motivo: 'Stock inicial al crear el producto',
+                referenciaTipo: 'alta_producto',
+                referenciaId: $producto->id,
+            );
+        }
+
+        return $producto->fresh();
+    }
+
     private function reglasImagen(): array
     {
         return [

@@ -1,6 +1,6 @@
 # Manual de usuario · Botica San Juan
 
-Versión 1.0.5 · diciembre de 2026
+Versión 1.0.6 · diciembre de 2026
 
 Este manual es para el dueño y para el personal de mostrador. Está ordenado
 por tareas: busque lo que va a hacer y siga los pasos en orden.
@@ -315,7 +315,13 @@ la venta se registra solo por lo que el cliente se lleva.
 4. **Código de barras:** escríbalo, léalo con la pistola o pulse **Escanear
    código del producto**. Si el código es conocido, el sistema sugiere el
    nombre y la marca. Dos productos no pueden tener el mismo código.
-5. Pulse **Guardar**.
+5. **Solo al crear: Lote y vencimiento inicial.** Si escribe un **Stock**
+   mayor que 0, llene debajo el **N° Lote**, la **Fecha de vencimiento** y el
+   **Costo unitario** tal como vienen en la caja. Ese stock entra en ese lote y
+   queda en el historial como «Stock inicial al crear el producto». Si deja
+   vacío el número, el lote se llama **LOTE-INICIAL**. Con stock 0 no se crea
+   ningún lote.
+6. Pulse **Guardar**.
 
 El stock **no** se cambia desde esta ficha cuando el producto tiene lotes: se
 ajusta desde **Inventario** (ver abajo), para que quede registrado.
@@ -342,10 +348,57 @@ Menú **Abastecimiento**:
 
 - **Proveedores:** crear, editar y buscar por nombre, RUC o contacto. El RUC no
   se puede repetir.
-- **Órdenes de compra:** cada compra se vincula a un proveedor, con su número, fecha y
-  total.
+- **Órdenes de compra:** el registro de las facturas de los proveedores (ver
+  los pasos abajo).
 - Un proveedor **con compras no se puede eliminar**: el sistema lo impide para
   conservar el historial. Desactívelo en su lugar.
+
+#### Buscar una compra
+
+El listado muestra 10 compras por página; abajo puede elegir **25** o **50** y
+pasar de página con **Anterior** y **Siguiente**. Arriba puede filtrar por
+**proveedor**, **estado** (Borrador, Recibida, Anulada) y **fechas**, y buscar
+por **N° de orden**, **N° de factura** o **guía de remisión**.
+
+El botón del **ojo** abre el detalle. Las compras traídas de SYSVGES no tienen
+renglones: el detalle muestra los lotes que entraron con ellas.
+
+#### Registrar una factura de compra
+
+1. Pulse **Nueva compra**.
+2. **Cabecera**, tal como dice la factura:
+    - **Proveedor**, **N° factura** (por ejemplo `F002-00018744`) y **Guía de
+      remisión** (por ejemplo `T002-00020763`).
+    - **Fecha de emisión** y **Vencimiento del pago**.
+    - **Condición de pago:** Contra entrega, Contado o Crédito.
+    - **Los costos vienen Con IGV o Sin IGV:** mire si los precios de la factura
+      ya incluyen el IGV. Si elige **Sin IGV**, el sistema le suma el 18 %. Los
+      productos exonerados o inafectos nunca llevan IGV.
+3. **Productos:** en **Agregar producto** escriba el nombre, el código interno
+   o lea el código de barras, y elija el producto. Por cada renglón llene:
+    - **Cant.:** cuántas cajas (o unidades) dice la factura.
+    - **Und/caja:** cuántas unidades trae cada caja. Por ejemplo, 1 caja × 28 =
+      **28 unidades** que entran al inventario. Debajo se ve el total («= 28
+      und»). Si compra por unidad, deje 1.
+    - **N° lote** y **Vence**, como vienen impresos en la caja.
+    - **Costo** de cada caja y **Dto %** si hay descuento. El sistema calcula el
+      **Importe** del renglón y el costo de cada unidad.
+    - **P. venta:** debajo se ve el precio actual. Cámbielo solo si el precio
+      al público sube o baja con esta compra.
+4. Revise que el **Total** de abajo coincida con el de la factura.
+5. Elija cómo guardar:
+    - **Guardar borrador:** no toca el inventario. Sirve para completarla
+      después; se puede editar.
+    - **Guardar y recibir:** los productos **entran al inventario** en su lote
+      con su vencimiento, queda el movimiento con el número de factura y se
+      actualiza el precio de venta si lo cambió.
+
+Un borrador se recibe después con el botón **Marcar como recibida** (la caja
+con el visto). Si el lote ya existe, las unidades se suman a ese lote.
+
+Una compra **recibida** ya no se puede editar ni eliminar, porque sus productos
+ya están en el inventario. Si fue un error, corrija el stock con **Ajustar
+stock**. Un borrador equivocado se **anula** o se **elimina**.
 
 ### Fotos de productos
 

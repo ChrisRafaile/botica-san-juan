@@ -1,5 +1,13 @@
 <template>
-  <div class="space-y-6 p-4 sm:p-6 lg:p-8">
+  <!-- Órdenes de compra: componente propio con paginación en el servidor. -->
+  <GestionCompras
+    v-if="isPurchasesRoute"
+    :proveedores="suppliers"
+  />
+  <div
+    v-else
+    class="space-y-6 p-4 sm:p-6 lg:p-8"
+  >
     <div class="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
       <div>
         <h1 class="text-3xl font-bold text-texto-primario">
@@ -32,7 +40,7 @@
           Compras registradas
         </p>
         <p class="mt-2 text-3xl font-bold">
-          {{ purchases.length }}
+          {{ totalCompras }}
         </p>
       </div>
       <div class="rounded-2xl bg-exito-700 p-5 text-white">
@@ -61,28 +69,6 @@
           :placeholder="searchPlaceholder"
           class="w-full rounded-xl border border-borde-sutil px-4 py-3 outline-none transition focus:border-borde-marca focus:ring-4 focus:ring-botica-500/20"
         />
-
-        <select
-          v-if="isPurchasesRoute"
-          v-model="purchaseStatusFilter"
-          class="w-full rounded-xl border border-borde-sutil px-4 py-3 outline-none transition focus:border-borde-marca focus:ring-4 focus:ring-botica-500/20"
-        >
-          <option value="all">
-            Todos los estados
-          </option>
-          <option value="borrador">
-            Borrador
-          </option>
-          <option value="emitida">
-            Emitida
-          </option>
-          <option value="recibida">
-            Recibida
-          </option>
-          <option value="anulada">
-            Anulada
-          </option>
-        </select>
 
         <select
           v-if="isDigemidRoute"
@@ -226,88 +212,6 @@
                 class="px-6 py-8 text-center text-texto-terciario"
               >
                 No hay proveedores con esos filtros.
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </div>
-
-    <div
-      v-else-if="isPurchasesRoute"
-      class="overflow-hidden rounded-2xl bg-superficie-elevada shadow-lg ring-1 ring-borde-sutil/80"
-    >
-      <div class="overflow-x-auto">
-        <table class="min-w-full divide-y divide-borde-sutil">
-          <thead class="bg-superficie-hundida">
-            <tr>
-              <th class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-texto-terciario">
-                Compra
-              </th>
-              <th class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-texto-terciario">
-                Proveedor
-              </th>
-              <th class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-texto-terciario">
-                Fecha
-              </th>
-              <th class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-texto-terciario">
-                Estado
-              </th>
-              <th class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-texto-terciario">
-                Total
-              </th>
-              <th class="px-6 py-3 text-right text-xs font-semibold uppercase tracking-wider text-texto-terciario">
-                Acciones
-              </th>
-            </tr>
-          </thead>
-          <tbody class="divide-y divide-borde-sutil">
-            <tr
-              v-for="purchase in filteredPurchases"
-              :key="purchase.id"
-              class="hover:bg-superficie-hundida"
-            >
-              <td class="px-6 py-4 text-sm font-semibold text-texto-primario">
-                {{ purchase.numero_compra }}
-              </td>
-              <td class="px-6 py-4 text-sm text-texto-secundario">
-                {{ purchase.proveedor?.nombre || 'Sin proveedor' }}
-              </td>
-              <td class="px-6 py-4 text-sm text-texto-secundario">
-                {{ formatDate(purchase.fecha_compra) }}
-              </td>
-              <td class="px-6 py-4">
-                <span
-                  class="inline-flex rounded-full px-3 py-1 text-xs font-semibold uppercase"
-                  :class="purchaseStatusClass(purchase.estado)"
-                >
-                  {{ purchase.estado }}
-                </span>
-              </td>
-              <td class="px-6 py-4 text-sm font-semibold text-texto-primario">
-                S/ {{ Number(purchase.total || 0).toFixed(2) }}
-              </td>
-              <td class="px-6 py-4 text-right">
-                <button
-                  class="rounded-lg p-2 text-texto-marca transition hover:bg-botica-50"
-                  @click="openPurchaseForm(purchase)"
-                >
-                  <Pencil class="h-4 w-4" />
-                </button>
-                <button
-                  class="rounded-lg p-2 text-peligro-700 transition hover:bg-peligro-50"
-                  @click="deletePurchase(purchase)"
-                >
-                  <Trash2 class="h-4 w-4" />
-                </button>
-              </td>
-            </tr>
-            <tr v-if="filteredPurchases.length === 0">
-              <td
-                colspan="6"
-                class="px-6 py-8 text-center text-texto-terciario"
-              >
-                No hay compras con esos filtros.
               </td>
             </tr>
           </tbody>
@@ -652,91 +556,6 @@
     </div>
 
     <div
-      v-if="isPurchaseFormOpen"
-      class="fixed inset-0 z-50 flex items-center justify-center bg-neutro-950/60 p-4"
-      @click.self="closePurchaseForm"
-    >
-      <div class="w-full max-w-xl rounded-2xl bg-superficie-elevada p-6 shadow-2xl">
-        <h2 class="text-xl font-semibold text-texto-primario">
-          {{ purchaseForm.id ? 'Editar compra' : 'Nueva compra' }}
-        </h2>
-        <div class="mt-4 grid gap-4 md:grid-cols-2">
-          <select
-            v-model.number="purchaseForm.proveedor_id"
-            class="rounded-xl border border-borde-sutil px-4 py-2.5"
-          >
-            <option :value="0">
-              Selecciona proveedor
-            </option>
-            <option
-              v-for="supplier in suppliers"
-              :key="supplier.id"
-              :value="supplier.id"
-            >
-              {{ supplier.nombre }}
-            </option>
-          </select>
-          <input
-            v-model="purchaseForm.numero_compra"
-            type="text"
-            placeholder="Numero compra"
-            class="rounded-xl border border-borde-sutil px-4 py-2.5"
-          />
-          <input
-            v-model="purchaseForm.fecha_compra"
-            type="date"
-            class="rounded-xl border border-borde-sutil px-4 py-2.5"
-          />
-          <select
-            v-model="purchaseForm.estado"
-            class="rounded-xl border border-borde-sutil px-4 py-2.5"
-          >
-            <option value="borrador">
-              Borrador
-            </option>
-            <option value="emitida">
-              Emitida
-            </option>
-            <option value="recibida">
-              Recibida
-            </option>
-            <option value="anulada">
-              Anulada
-            </option>
-          </select>
-          <input
-            v-model.number="purchaseForm.total"
-            type="number"
-            min="0"
-            step="0.01"
-            placeholder="Total"
-            class="rounded-xl border border-borde-sutil px-4 py-2.5"
-          />
-          <textarea
-            v-model="purchaseForm.observaciones"
-            rows="3"
-            placeholder="Observaciones"
-            class="md:col-span-2 rounded-xl border border-borde-sutil px-4 py-2.5"
-          />
-        </div>
-        <div class="mt-6 flex justify-end gap-2">
-          <button
-            class="rounded-xl bg-superficie-interactiva px-4 py-2 text-texto-secundario"
-            @click="closePurchaseForm"
-          >
-            Cancelar
-          </button>
-          <button
-            class="rounded-xl bg-botica-700 px-4 py-2 text-white"
-            @click="savePurchase"
-          >
-            Guardar
-          </button>
-        </div>
-      </div>
-    </div>
-
-    <div
       v-if="isDigemidFormOpen"
       class="fixed inset-0 z-50 flex items-center justify-center bg-neutro-950/60 p-4"
       @click.self="closeDigemidForm"
@@ -825,6 +644,7 @@ import { computed, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { Pencil, Plus, Trash2 } from 'lucide-vue-next'
 import api from '@/services/api'
+import GestionCompras from '../components/GestionCompras.vue'
 import { useAdminToast } from '../composables/useAdminToast'
 
 interface Supplier {
@@ -837,21 +657,6 @@ interface Supplier {
   direccion: string | null
   dias_credito: number
   activo: boolean
-}
-
-interface Purchase {
-  id: number
-  proveedor_id: number
-  numero_compra: string
-  fecha_compra: string
-  estado: 'borrador' | 'emitida' | 'recibida' | 'anulada'
-  total: number
-  observaciones: string | null
-  proveedor?: {
-    id: number
-    nombre: string
-    ruc: string | null
-  }
 }
 
 interface DigemidRecord {
@@ -898,13 +703,13 @@ const { notifyError, notifySuccess } = useAdminToast()
 const loading = ref(false)
 const error = ref('')
 const search = ref('')
-const purchaseStatusFilter = ref<'all' | Purchase['estado']>('all')
 const digemidActiveFilter = ref<'all' | 'active' | 'inactive'>('all')
 const overwriteImport = ref(false)
 const digemidImportInput = ref<HTMLInputElement>()
 
 const suppliers = ref<Supplier[]>([])
-const purchases = ref<Purchase[]>([])
+/* Solo el conteo: el listado lo pagina GestionCompras. */
+const totalCompras = ref(0)
 const digemidRecords = ref<DigemidRecord[]>([])
 const digemidAlerts = ref<DigemidAlertsPayload>({
   summary: {
@@ -922,7 +727,6 @@ const digemidAlerts = ref<DigemidAlertsPayload>({
 })
 
 const isSupplierFormOpen = ref(false)
-const isPurchaseFormOpen = ref(false)
 const isDigemidFormOpen = ref(false)
 
 const supplierForm = ref({
@@ -935,16 +739,6 @@ const supplierForm = ref({
   direccion: '',
   dias_credito: 0,
   activo: true
-})
-
-const purchaseForm = ref({
-  id: 0,
-  proveedor_id: 0,
-  numero_compra: '',
-  fecha_compra: new Date().toISOString().slice(0, 10),
-  estado: 'borrador' as Purchase['estado'],
-  total: 0,
-  observaciones: ''
 })
 
 const digemidForm = ref({
@@ -964,25 +758,21 @@ const isDigemidRoute = computed(() => route.path.endsWith('/supply/digemid'))
 
 const pageTitle = computed(() => {
   if (isDigemidRoute.value) return 'Gestion DIGEMID'
-  if (isPurchasesRoute.value) return 'Gestion de Compras'
   return 'Gestion de Proveedores'
 })
 
 const pageDescription = computed(() => {
   if (isDigemidRoute.value) return 'Catalogo regulatorio local, importaciones y alertas de cumplimiento.'
-  if (isPurchasesRoute.value) return 'Controla compras, estados y trazabilidad de abastecimiento.'
   return 'Registra y mantiene tus proveedores para operar con un solo local.'
 })
 
 const primaryActionLabel = computed(() => {
   if (isDigemidRoute.value) return 'Nuevo registro DIGEMID'
-  if (isPurchasesRoute.value) return 'Nueva compra'
   return 'Nuevo proveedor'
 })
 
 const searchPlaceholder = computed(() => {
   if (isDigemidRoute.value) return 'Buscar por codigo, producto, principio activo o laboratorio'
-  if (isPurchasesRoute.value) return 'Buscar por numero de compra o proveedor'
   return 'Buscar por proveedor, RUC o contacto'
 })
 
@@ -1001,18 +791,6 @@ const filteredSuppliers = computed(() => {
     (item.ruc || '').toLowerCase().includes(q) ||
     (item.contacto || '').toLowerCase().includes(q)
   ))
-})
-
-const filteredPurchases = computed(() => {
-  const q = search.value.toLowerCase().trim()
-  return purchases.value.filter(item => {
-    const searchMatch = !q ||
-      item.numero_compra.toLowerCase().includes(q) ||
-      (item.proveedor?.nombre || '').toLowerCase().includes(q)
-
-    const statusMatch = purchaseStatusFilter.value === 'all' || item.estado === purchaseStatusFilter.value
-    return searchMatch && statusMatch
-  })
 })
 
 const filteredDigemidRecords = computed(() => {
@@ -1038,13 +816,6 @@ const formatDate = (dateValue: string) => {
   return Number.isNaN(date.getTime()) ? '-' : date.toLocaleDateString('es-PE')
 }
 
-const purchaseStatusClass = (status: Purchase['estado']) => {
-  if (status === 'recibida') return 'bg-exito-50 text-exito-700'
-  if (status === 'emitida') return 'bg-botica-50 text-botica-800'
-  if (status === 'anulada') return 'bg-peligro-50 text-peligro-700'
-  return 'bg-alerta-50 text-alerta-700'
-}
-
 const missingFieldLabel = (item: DigemidAlertItem) => {
   const missing: string[] = []
   if (!item.principio_activo) missing.push('principio activo')
@@ -1058,12 +829,12 @@ const loadData = async () => {
   try {
     const [suppliersRes, purchasesRes, digemidRes] = await Promise.all([
       api.get('/proveedores'),
-      api.get('/compras'),
+      api.get('/compras', { params: { per_page: 1 } }),
       api.get('/digemid-catalogo')
     ])
 
     suppliers.value = Array.isArray(suppliersRes.data) ? suppliersRes.data : (suppliersRes.data.data || [])
-    purchases.value = Array.isArray(purchasesRes.data) ? purchasesRes.data : (purchasesRes.data.data || [])
+    totalCompras.value = Number(purchasesRes.data?.total ?? 0)
     digemidRecords.value = Array.isArray(digemidRes.data) ? digemidRes.data : (digemidRes.data.data || [])
 
     await loadDigemidAlerts()
@@ -1087,11 +858,6 @@ const loadDigemidAlerts = async () => {
 const openPrimaryForm = () => {
   if (isDigemidRoute.value) {
     openDigemidForm()
-    return
-  }
-
-  if (isPurchasesRoute.value) {
-    openPurchaseForm()
     return
   }
 
@@ -1166,78 +932,6 @@ const saveSupplier = async () => {
   }
 }
 
-const nextPurchaseNumber = () => {
-  const next = purchases.value.length + 1
-  return `CP-${new Date().getFullYear()}-${String(next).padStart(5, '0')}`
-}
-
-const openPurchaseForm = (purchase?: Purchase) => {
-  if (purchase) {
-    purchaseForm.value = {
-      id: purchase.id,
-      proveedor_id: purchase.proveedor_id,
-      numero_compra: purchase.numero_compra,
-      fecha_compra: purchase.fecha_compra,
-      estado: purchase.estado,
-      total: Number(purchase.total || 0),
-      observaciones: purchase.observaciones || ''
-    }
-  } else {
-    purchaseForm.value = {
-      id: 0,
-      proveedor_id: 0,
-      numero_compra: nextPurchaseNumber(),
-      fecha_compra: new Date().toISOString().slice(0, 10),
-      estado: 'borrador',
-      total: 0,
-      observaciones: ''
-    }
-  }
-
-  isPurchaseFormOpen.value = true
-}
-
-const closePurchaseForm = () => {
-  isPurchaseFormOpen.value = false
-}
-
-const savePurchase = async () => {
-  if (!purchaseForm.value.proveedor_id) {
-    notifyError('Compras', 'Selecciona un proveedor para la compra.')
-    return
-  }
-
-  if (!purchaseForm.value.numero_compra.trim()) {
-    notifyError('Compras', 'El numero de compra es obligatorio.')
-    return
-  }
-
-  const payload = {
-    proveedor_id: purchaseForm.value.proveedor_id,
-    numero_compra: purchaseForm.value.numero_compra.trim(),
-    fecha_compra: purchaseForm.value.fecha_compra,
-    estado: purchaseForm.value.estado,
-    total: purchaseForm.value.total,
-    observaciones: purchaseForm.value.observaciones.trim() || null
-  }
-
-  try {
-    if (purchaseForm.value.id) {
-      await api.put(`/compras/${purchaseForm.value.id}`, payload)
-      notifySuccess('Compras', 'Compra actualizada correctamente.')
-    } else {
-      await api.post('/compras', payload)
-      notifySuccess('Compras', 'Compra registrada correctamente.')
-    }
-
-    closePurchaseForm()
-    await loadData()
-  } catch (err) {
-    console.error('Error saving purchase:', err)
-    notifyError('Compras', 'No se pudo guardar la compra.')
-  }
-}
-
 const deleteSupplier = async (supplier: Supplier) => {
   const confirmed = window.confirm(`Eliminar proveedor ${supplier.nombre}? Esta accion no se puede deshacer.`)
   if (!confirmed) return
@@ -1250,20 +944,6 @@ const deleteSupplier = async (supplier: Supplier) => {
     console.error('Error deleting supplier:', err)
     const mensaje = (err as { response?: { data?: { message?: string } } })?.response?.data?.message
     notifyError('Proveedores', mensaje || 'No se pudo eliminar. Si tiene compras asociadas, desactívalo en su lugar.')
-  }
-}
-
-const deletePurchase = async (purchase: Purchase) => {
-  const confirmed = window.confirm(`Eliminar compra ${purchase.numero_compra}? Esta accion no se puede deshacer.`)
-  if (!confirmed) return
-
-  try {
-    await api.delete(`/compras/${purchase.id}`)
-    notifySuccess('Compras', 'Compra eliminada correctamente.')
-    await loadData()
-  } catch (err) {
-    console.error('Error deleting purchase:', err)
-    notifyError('Compras', 'No se pudo eliminar la compra.')
   }
 }
 

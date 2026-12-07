@@ -2,7 +2,7 @@
     "openapi": "3.1.0",
     "info": {
         "title": "API Botica San Juan",
-        "version": "0.10.0",
+        "version": "0.11.0",
         "description": "Servicios del sistema de gesti\u00f3n de la Botica San Juan: cat\u00e1logo, inventario, punto de venta, pedidos del portal, sincronizaci\u00f3n de ventas en contingencia y facturaci\u00f3n electr\u00f3nica. Las rutas protegidas esperan un token Bearer emitido por /api/login."
     },
     "servers": [
@@ -184,6 +184,150 @@
                     }
                 },
                 "security": []
+            }
+        },
+        "/inventario/productos/{producto}/ajustar": {
+            "post": {
+                "operationId": "ajusteInventario.ajustar",
+                "summary": "POST /api/inventario/productos/{producto}/ajustar",
+                "tags": [
+                    "AjusteInventario"
+                ],
+                "parameters": [
+                    {
+                        "name": "producto",
+                        "in": "path",
+                        "required": true,
+                        "description": "The producto ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "diferencia": {
+                                        "type": "integer",
+                                        "minimum": -100000,
+                                        "maximum": 100000
+                                    },
+                                    "motivo": {
+                                        "type": "string",
+                                        "minLength": 5,
+                                        "maxLength": 255
+                                    },
+                                    "lote_id": {
+                                        "type": [
+                                            "integer",
+                                            "null"
+                                        ]
+                                    }
+                                },
+                                "required": [
+                                    "diferencia",
+                                    "motivo"
+                                ]
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "const": "Stock ajustado y registrado."
+                                        },
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "producto_id": {
+                                                    "type": "integer"
+                                                },
+                                                "stock": {
+                                                    "type": "integer"
+                                                },
+                                                "lotes": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "anyOf": [
+                                                            {
+                                                                "type": "object",
+                                                                "properties": {
+                                                                    "lote_id": {
+                                                                        "type": "integer"
+                                                                    },
+                                                                    "codigo_lote": {
+                                                                        "type": "string"
+                                                                    },
+                                                                    "diferencia": {
+                                                                        "type": "integer"
+                                                                    }
+                                                                },
+                                                                "required": [
+                                                                    "lote_id",
+                                                                    "codigo_lote",
+                                                                    "diferencia"
+                                                                ]
+                                                            },
+                                                            {
+                                                                "type": "object",
+                                                                "properties": {
+                                                                    "lote_id": {
+                                                                        "type": "integer"
+                                                                    },
+                                                                    "codigo_lote": {
+                                                                        "type": "string"
+                                                                    },
+                                                                    "diferencia": {
+                                                                        "type": "string"
+                                                                    }
+                                                                },
+                                                                "required": [
+                                                                    "lote_id",
+                                                                    "codigo_lote",
+                                                                    "diferencia"
+                                                                ]
+                                                            }
+                                                        ]
+                                                    }
+                                                }
+                                            },
+                                            "required": [
+                                                "producto_id",
+                                                "stock",
+                                                "lotes"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
             }
         },
         "/inventario/vencimientos": {
@@ -3956,8 +4100,73 @@
         "/compras": {
             "get": {
                 "operationId": "compras.index",
+                "description": "`q` busca en el N\u00b0 de orden, el N\u00b0 de factura, la gu\u00eda de remisi\u00f3n, las\nobservaciones (ah\u00ed est\u00e1 el documento de las compras de SYSVGES) y el\nproveedor. Sin `page` ni `per_page` devuelve la lista completa, como antes.",
+                "summary": "GET /api/compras?page=1&per_page=25&proveedor_id=&estado=&desde=&hasta=&q=",
                 "tags": [
                     "Compra"
+                ],
+                "parameters": [
+                    {
+                        "name": "per_page",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "integer",
+                                "null"
+                            ],
+                            "minimum": 1,
+                            "maximum": 100
+                        }
+                    },
+                    {
+                        "name": "estado",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "enum": [
+                                "borrador",
+                                "emitida",
+                                "recibida",
+                                "anulada",
+                                null
+                            ]
+                        }
+                    },
+                    {
+                        "name": "desde",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "format": "date-time"
+                        }
+                    },
+                    {
+                        "name": "hasta",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "format": "date-time"
+                        }
+                    },
+                    {
+                        "name": "proveedor_id",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "integer",
+                                "null"
+                            ]
+                        }
+                    }
                 ],
                 "responses": {
                     "200": {
@@ -4049,6 +4258,9 @@
                             }
                         }
                     },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
                     }
@@ -4070,12 +4282,54 @@
                                         "type": "integer"
                                     },
                                     "numero_compra": {
-                                        "type": "string",
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
                                         "maxLength": 32
+                                    },
+                                    "numero_factura": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "maxLength": 30
+                                    },
+                                    "guia_remision": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "maxLength": 30
                                     },
                                     "fecha_compra": {
                                         "type": "string",
                                         "format": "date-time"
+                                    },
+                                    "fecha_vencimiento_pago": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "format": "date-time"
+                                    },
+                                    "condicion_pago": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "enum": [
+                                            "contra_entrega",
+                                            "contado",
+                                            "credito",
+                                            null
+                                        ]
+                                    },
+                                    "precios_incluyen_igv": {
+                                        "type": [
+                                            "boolean",
+                                            "null"
+                                        ]
                                     },
                                     "estado": {
                                         "type": [
@@ -4091,7 +4345,11 @@
                                         ]
                                     },
                                     "total": {
-                                        "type": "number",
+                                        "type": [
+                                            "number",
+                                            "null"
+                                        ],
+                                        "description": "Sin \u00edtems (como las compras de antes) el total se digita.",
                                         "minimum": 0
                                     },
                                     "observaciones": {
@@ -4100,13 +4358,79 @@
                                             "null"
                                         ],
                                         "maxLength": 1000
+                                    },
+                                    "items": {
+                                        "type": [
+                                            "array",
+                                            "null"
+                                        ],
+                                        "items": {
+                                            "type": "object",
+                                            "properties": {
+                                                "producto_id": {
+                                                    "type": "integer"
+                                                },
+                                                "cantidad": {
+                                                    "type": "integer",
+                                                    "minimum": 1,
+                                                    "maximum": 100000
+                                                },
+                                                "factor": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ],
+                                                    "minimum": 1,
+                                                    "maximum": 10000
+                                                },
+                                                "codigo_lote": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ],
+                                                    "maxLength": 60
+                                                },
+                                                "fecha_vencimiento": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ],
+                                                    "format": "date-time"
+                                                },
+                                                "costo_unitario": {
+                                                    "type": "number",
+                                                    "minimum": 0,
+                                                    "maximum": 1000000
+                                                },
+                                                "descuento_pct": {
+                                                    "type": [
+                                                        "number",
+                                                        "null"
+                                                    ],
+                                                    "minimum": 0,
+                                                    "maximum": 100
+                                                },
+                                                "precio_venta": {
+                                                    "type": [
+                                                        "number",
+                                                        "null"
+                                                    ],
+                                                    "minimum": 0,
+                                                    "maximum": 100000
+                                                }
+                                            },
+                                            "required": [
+                                                "producto_id",
+                                                "cantidad",
+                                                "costo_unitario"
+                                            ]
+                                        },
+                                        "maxItems": 200
                                     }
                                 },
                                 "required": [
                                     "proveedor_id",
-                                    "numero_compra",
-                                    "fecha_compra",
-                                    "total"
+                                    "fecha_compra"
                                 ]
                             }
                         }
@@ -4135,6 +4459,7 @@
         "/compras/{id}": {
             "get": {
                 "operationId": "compras.show",
+                "summary": "GET /api/compras/{id}: cabecera, \u00edtems y, si no tiene \u00edtems, sus lotes",
                 "tags": [
                     "Compra"
                 ],
@@ -4150,11 +4475,112 @@
                 ],
                 "responses": {
                     "200": {
-                        "description": "`Compra`",
+                        "description": "",
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "$ref": "#/components/schemas/Compra"
+                                    "type": "object",
+                                    "properties": {
+                                        "id": {
+                                            "type": "integer"
+                                        },
+                                        "proveedor_id": {
+                                            "type": "integer"
+                                        },
+                                        "numero_compra": {
+                                            "type": "string"
+                                        },
+                                        "fecha_compra": {
+                                            "type": "string",
+                                            "format": "date"
+                                        },
+                                        "estado": {
+                                            "type": "string"
+                                        },
+                                        "total": {
+                                            "type": "string"
+                                        },
+                                        "observaciones": {
+                                            "type": [
+                                                "string",
+                                                "null"
+                                            ]
+                                        },
+                                        "created_at": {
+                                            "type": [
+                                                "string",
+                                                "null"
+                                            ],
+                                            "format": "date-time"
+                                        },
+                                        "updated_at": {
+                                            "type": [
+                                                "string",
+                                                "null"
+                                            ],
+                                            "format": "date-time"
+                                        },
+                                        "editable": {
+                                            "type": "boolean"
+                                        },
+                                        "lotes": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "id": {
+                                                        "type": "integer"
+                                                    },
+                                                    "producto": {
+                                                        "$ref": "#/components/schemas/Producto"
+                                                    },
+                                                    "codigo_lote": {
+                                                        "type": "string"
+                                                    },
+                                                    "fecha_vencimiento": {
+                                                        "type": [
+                                                            "string",
+                                                            "null"
+                                                        ]
+                                                    },
+                                                    "cantidad_inicial": {
+                                                        "type": "integer"
+                                                    },
+                                                    "cantidad_actual": {
+                                                        "type": "integer"
+                                                    },
+                                                    "costo_unitario": {
+                                                        "type": [
+                                                            "number",
+                                                            "null"
+                                                        ]
+                                                    }
+                                                },
+                                                "required": [
+                                                    "id",
+                                                    "producto",
+                                                    "codigo_lote",
+                                                    "fecha_vencimiento",
+                                                    "cantidad_inicial",
+                                                    "cantidad_actual",
+                                                    "costo_unitario"
+                                                ]
+                                            }
+                                        }
+                                    },
+                                    "required": [
+                                        "id",
+                                        "proveedor_id",
+                                        "numero_compra",
+                                        "fecha_compra",
+                                        "estado",
+                                        "total",
+                                        "observaciones",
+                                        "created_at",
+                                        "updated_at",
+                                        "editable",
+                                        "lotes"
+                                    ]
                                 }
                             }
                         }
@@ -4183,6 +4609,7 @@
                     }
                 ],
                 "requestBody": {
+                    "required": true,
                     "content": {
                         "application/json": {
                             "schema": {
@@ -4192,12 +4619,54 @@
                                         "type": "integer"
                                     },
                                     "numero_compra": {
-                                        "type": "string",
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
                                         "maxLength": 32
+                                    },
+                                    "numero_factura": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "maxLength": 30
+                                    },
+                                    "guia_remision": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "maxLength": 30
                                     },
                                     "fecha_compra": {
                                         "type": "string",
                                         "format": "date-time"
+                                    },
+                                    "fecha_vencimiento_pago": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "format": "date-time"
+                                    },
+                                    "condicion_pago": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "enum": [
+                                            "contra_entrega",
+                                            "contado",
+                                            "credito",
+                                            null
+                                        ]
+                                    },
+                                    "precios_incluyen_igv": {
+                                        "type": [
+                                            "boolean",
+                                            "null"
+                                        ]
                                     },
                                     "estado": {
                                         "type": [
@@ -4213,7 +4682,11 @@
                                         ]
                                     },
                                     "total": {
-                                        "type": "number",
+                                        "type": [
+                                            "number",
+                                            "null"
+                                        ],
+                                        "description": "Sin \u00edtems (como las compras de antes) el total se digita.",
                                         "minimum": 0
                                     },
                                     "observaciones": {
@@ -4222,8 +4695,80 @@
                                             "null"
                                         ],
                                         "maxLength": 1000
+                                    },
+                                    "items": {
+                                        "type": [
+                                            "array",
+                                            "null"
+                                        ],
+                                        "items": {
+                                            "type": "object",
+                                            "properties": {
+                                                "producto_id": {
+                                                    "type": "integer"
+                                                },
+                                                "cantidad": {
+                                                    "type": "integer",
+                                                    "minimum": 1,
+                                                    "maximum": 100000
+                                                },
+                                                "factor": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ],
+                                                    "minimum": 1,
+                                                    "maximum": 10000
+                                                },
+                                                "codigo_lote": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ],
+                                                    "maxLength": 60
+                                                },
+                                                "fecha_vencimiento": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ],
+                                                    "format": "date-time"
+                                                },
+                                                "costo_unitario": {
+                                                    "type": "number",
+                                                    "minimum": 0,
+                                                    "maximum": 1000000
+                                                },
+                                                "descuento_pct": {
+                                                    "type": [
+                                                        "number",
+                                                        "null"
+                                                    ],
+                                                    "minimum": 0,
+                                                    "maximum": 100
+                                                },
+                                                "precio_venta": {
+                                                    "type": [
+                                                        "number",
+                                                        "null"
+                                                    ],
+                                                    "minimum": 0,
+                                                    "maximum": 100000
+                                                }
+                                            },
+                                            "required": [
+                                                "producto_id",
+                                                "cantidad",
+                                                "costo_unitario"
+                                            ]
+                                        },
+                                        "maxItems": 200
                                     }
-                                }
+                                },
+                                "required": [
+                                    "proveedor_id",
+                                    "fecha_compra"
+                                ]
                             }
                         }
                     }
@@ -4263,6 +4808,7 @@
                     }
                 ],
                 "requestBody": {
+                    "required": true,
                     "content": {
                         "application/json": {
                             "schema": {
@@ -4272,12 +4818,54 @@
                                         "type": "integer"
                                     },
                                     "numero_compra": {
-                                        "type": "string",
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
                                         "maxLength": 32
+                                    },
+                                    "numero_factura": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "maxLength": 30
+                                    },
+                                    "guia_remision": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "maxLength": 30
                                     },
                                     "fecha_compra": {
                                         "type": "string",
                                         "format": "date-time"
+                                    },
+                                    "fecha_vencimiento_pago": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "format": "date-time"
+                                    },
+                                    "condicion_pago": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "enum": [
+                                            "contra_entrega",
+                                            "contado",
+                                            "credito",
+                                            null
+                                        ]
+                                    },
+                                    "precios_incluyen_igv": {
+                                        "type": [
+                                            "boolean",
+                                            "null"
+                                        ]
                                     },
                                     "estado": {
                                         "type": [
@@ -4293,7 +4881,11 @@
                                         ]
                                     },
                                     "total": {
-                                        "type": "number",
+                                        "type": [
+                                            "number",
+                                            "null"
+                                        ],
+                                        "description": "Sin \u00edtems (como las compras de antes) el total se digita.",
                                         "minimum": 0
                                     },
                                     "observaciones": {
@@ -4302,8 +4894,80 @@
                                             "null"
                                         ],
                                         "maxLength": 1000
+                                    },
+                                    "items": {
+                                        "type": [
+                                            "array",
+                                            "null"
+                                        ],
+                                        "items": {
+                                            "type": "object",
+                                            "properties": {
+                                                "producto_id": {
+                                                    "type": "integer"
+                                                },
+                                                "cantidad": {
+                                                    "type": "integer",
+                                                    "minimum": 1,
+                                                    "maximum": 100000
+                                                },
+                                                "factor": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ],
+                                                    "minimum": 1,
+                                                    "maximum": 10000
+                                                },
+                                                "codigo_lote": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ],
+                                                    "maxLength": 60
+                                                },
+                                                "fecha_vencimiento": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ],
+                                                    "format": "date-time"
+                                                },
+                                                "costo_unitario": {
+                                                    "type": "number",
+                                                    "minimum": 0,
+                                                    "maximum": 1000000
+                                                },
+                                                "descuento_pct": {
+                                                    "type": [
+                                                        "number",
+                                                        "null"
+                                                    ],
+                                                    "minimum": 0,
+                                                    "maximum": 100
+                                                },
+                                                "precio_venta": {
+                                                    "type": [
+                                                        "number",
+                                                        "null"
+                                                    ],
+                                                    "minimum": 0,
+                                                    "maximum": 100000
+                                                }
+                                            },
+                                            "required": [
+                                                "producto_id",
+                                                "cantidad",
+                                                "costo_unitario"
+                                            ]
+                                        },
+                                        "maxItems": 200
                                     }
-                                }
+                                },
+                                "required": [
+                                    "proveedor_id",
+                                    "fecha_compra"
+                                ]
                             }
                         }
                     }
@@ -4357,6 +5021,66 @@
                                     },
                                     "required": [
                                         "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "const": "Esta compra ya ingres\u00f3 al inventario y no se puede eliminar."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/compras/{id}/recibir": {
+            "post": {
+                "operationId": "compra.recibir",
+                "summary": "POST /api/compras/{id}/recibir: ingresa los \u00edtems al inventario",
+                "tags": [
+                    "Compra"
+                ],
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "anyOf": [
+                                        {
+                                            "$ref": "#/components/schemas/Compra"
+                                        },
+                                        {
+                                            "type": "null"
+                                        }
                                     ]
                                 }
                             }
@@ -6273,7 +6997,7 @@
                 "security": []
             },
             "put": {
-                "operationId": "digemidCatalogo.update_141",
+                "operationId": "digemidCatalogo.update_142",
                 "tags": [
                     "DigemidCatalogo"
                 ],
@@ -6359,7 +7083,7 @@
                 }
             },
             "patch": {
-                "operationId": "digemidCatalogo.update_142",
+                "operationId": "digemidCatalogo.update_143",
                 "tags": [
                     "DigemidCatalogo"
                 ],
@@ -9000,7 +9724,7 @@
                                                 "type": "object",
                                                 "properties": {
                                                     "id": {
-                                                        "type": "integer"
+                                                        "type": "string"
                                                     },
                                                     "tipo": {
                                                         "type": "string"
@@ -9012,10 +9736,7 @@
                                                         "type": "string"
                                                     },
                                                     "enlace": {
-                                                        "type": [
-                                                            "string",
-                                                            "null"
-                                                        ]
+                                                        "type": "string"
                                                     },
                                                     "nivel": {
                                                         "type": "string"
@@ -12352,10 +13073,11 @@
                                             "string",
                                             "null"
                                         ],
-                                        "description": "Lo elige el vendedor en el modal de cobro. Sin \u00e9l decide el\ndocumento del cliente (RUC \u2192 factura, resto \u2192 boleta).",
+                                        "description": "Lo elige el vendedor en el modal de cobro. Sin \u00e9l decide el\ndocumento del cliente (RUC \u2192 factura, resto \u2192 boleta). La nota\nde venta es interna: se numera e imprime, pero no va a SUNAT.",
                                         "enum": [
                                             "boleta",
                                             "factura",
+                                            "nota_venta",
                                             null
                                         ]
                                     },
@@ -12690,6 +13412,43 @@
                                                 "total"
                                             ]
                                         },
+                                        "nota_venta": {
+                                            "type": [
+                                                "object",
+                                                "null"
+                                            ],
+                                            "properties": {
+                                                "tipo": {
+                                                    "type": "string",
+                                                    "const": "nota_venta"
+                                                },
+                                                "serie": {
+                                                    "type": "string"
+                                                },
+                                                "numero": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "identificador": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "total": {
+                                                    "type": "number"
+                                                }
+                                            },
+                                            "required": [
+                                                "tipo",
+                                                "serie",
+                                                "numero",
+                                                "identificador",
+                                                "total"
+                                            ]
+                                        },
                                         "caja_vinculada": {
                                             "type": "boolean"
                                         },
@@ -12702,6 +13461,7 @@
                                         "message",
                                         "data",
                                         "comprobante",
+                                        "nota_venta",
                                         "caja_vinculada",
                                         "caja_aviso"
                                     ]
@@ -13106,13 +13866,51 @@
                                                 "mensaje_sunat",
                                                 "total"
                                             ]
+                                        },
+                                        "nota_venta": {
+                                            "type": [
+                                                "object",
+                                                "null"
+                                            ],
+                                            "properties": {
+                                                "tipo": {
+                                                    "type": "string",
+                                                    "const": "nota_venta"
+                                                },
+                                                "serie": {
+                                                    "type": "string"
+                                                },
+                                                "numero": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "identificador": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "total": {
+                                                    "type": "number"
+                                                }
+                                            },
+                                            "required": [
+                                                "tipo",
+                                                "serie",
+                                                "numero",
+                                                "identificador",
+                                                "total"
+                                            ]
                                         }
                                     },
                                     "required": [
                                         "message",
                                         "duplicada",
                                         "data",
-                                        "comprobante"
+                                        "comprobante",
+                                        "nota_venta"
                                     ]
                                 }
                             }
@@ -13370,6 +14168,302 @@
                                     },
                                     "required": [
                                         "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/pos/ventas/{pedido}/nota-venta/ticket": {
+            "get": {
+                "operationId": "pos.ticketNotaVenta",
+                "description": "GET /api/pos/ventas/{pedido}/nota-venta/ticket",
+                "summary": "Ticket t\u00e9rmico de una nota de venta (sin QR: no va a la SUNAT)",
+                "tags": [
+                    "Pos"
+                ],
+                "parameters": [
+                    {
+                        "name": "pedido",
+                        "in": "path",
+                        "required": true,
+                        "description": "The pedido ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "emisor": {
+                                            "type": "object",
+                                            "properties": {
+                                                "ruc": {
+                                                    "type": "string"
+                                                },
+                                                "razon_social": {
+                                                    "type": "string"
+                                                },
+                                                "nombre_comercial": {
+                                                    "type": "string"
+                                                },
+                                                "direccion": {
+                                                    "type": "string"
+                                                },
+                                                "telefono": {
+                                                    "type": "string"
+                                                },
+                                                "email": {
+                                                    "type": "string"
+                                                },
+                                                "horario": {
+                                                    "type": "string"
+                                                },
+                                                "lema": {
+                                                    "type": "string",
+                                                    "const": "Venta de Productos Farmac\u00e9uticos y de Tocador de Calidad y Garant\u00eda"
+                                                }
+                                            },
+                                            "required": [
+                                                "ruc",
+                                                "razon_social",
+                                                "nombre_comercial",
+                                                "direccion",
+                                                "telefono",
+                                                "email",
+                                                "horario",
+                                                "lema"
+                                            ]
+                                        },
+                                        "comprobante": {
+                                            "type": "object",
+                                            "properties": {
+                                                "tipo": {
+                                                    "type": "string",
+                                                    "const": "nota_venta"
+                                                },
+                                                "denominacion": {
+                                                    "type": "string",
+                                                    "const": "NOTA DE VENTA"
+                                                },
+                                                "serie": {
+                                                    "type": "string"
+                                                },
+                                                "numero": {
+                                                    "type": "string"
+                                                },
+                                                "identificador": {
+                                                    "type": "string"
+                                                },
+                                                "fecha_emision": {
+                                                    "type": "string"
+                                                },
+                                                "hora_emision": {
+                                                    "type": "string"
+                                                },
+                                                "medio_pago": {
+                                                    "type": "string"
+                                                }
+                                            },
+                                            "required": [
+                                                "tipo",
+                                                "denominacion",
+                                                "serie",
+                                                "numero",
+                                                "identificador",
+                                                "fecha_emision",
+                                                "hora_emision",
+                                                "medio_pago"
+                                            ]
+                                        },
+                                        "cliente": {
+                                            "type": "object",
+                                            "properties": {
+                                                "tipo_documento": {
+                                                    "type": "string"
+                                                },
+                                                "etiqueta_documento": {
+                                                    "type": "string",
+                                                    "enum": [
+                                                        "DNI",
+                                                        "RUC",
+                                                        "CARN\u00c9 DE EXTRANJER\u00cdA",
+                                                        "SIN DOCUMENTO",
+                                                        "DOCUMENTO"
+                                                    ]
+                                                },
+                                                "numero_documento": {
+                                                    "type": "string"
+                                                },
+                                                "nombre": {
+                                                    "type": "string"
+                                                }
+                                            },
+                                            "required": [
+                                                "tipo_documento",
+                                                "etiqueta_documento",
+                                                "numero_documento",
+                                                "nombre"
+                                            ]
+                                        },
+                                        "items": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "codigo": {
+                                                        "type": "string"
+                                                    },
+                                                    "descripcion": {
+                                                        "type": "string"
+                                                    },
+                                                    "cantidad": {
+                                                        "type": "integer"
+                                                    },
+                                                    "unidad": {
+                                                        "type": "string"
+                                                    },
+                                                    "precio_unitario": {
+                                                        "type": "number"
+                                                    },
+                                                    "importe": {
+                                                        "type": "number"
+                                                    }
+                                                },
+                                                "required": [
+                                                    "codigo",
+                                                    "descripcion",
+                                                    "cantidad",
+                                                    "unidad",
+                                                    "precio_unitario",
+                                                    "importe"
+                                                ]
+                                            }
+                                        },
+                                        "totales": {
+                                            "type": "object",
+                                            "properties": {
+                                                "gravada": {
+                                                    "type": "number"
+                                                },
+                                                "exonerada": {
+                                                    "type": "number"
+                                                },
+                                                "inafecta": {
+                                                    "type": "number"
+                                                },
+                                                "igv": {
+                                                    "type": "number"
+                                                },
+                                                "porcentaje_igv": {
+                                                    "type": "number"
+                                                },
+                                                "total": {
+                                                    "type": "number"
+                                                }
+                                            },
+                                            "required": [
+                                                "gravada",
+                                                "exonerada",
+                                                "inafecta",
+                                                "igv",
+                                                "porcentaje_igv",
+                                                "total"
+                                            ]
+                                        },
+                                        "importe_en_letras": {
+                                            "type": "string"
+                                        },
+                                        "qr": {
+                                            "type": "null"
+                                        },
+                                        "leyenda": {
+                                            "type": "string",
+                                            "const": "Documento interno. No es comprobante de pago."
+                                        },
+                                        "consulta": {
+                                            "type": "null"
+                                        },
+                                        "cajero": {
+                                            "type": [
+                                                "string",
+                                                "null"
+                                            ]
+                                        },
+                                        "pagos": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "medio": {
+                                                        "type": "string"
+                                                    },
+                                                    "etiqueta": {
+                                                        "type": "string"
+                                                    },
+                                                    "monto": {
+                                                        "type": "number"
+                                                    },
+                                                    "recibido": {
+                                                        "type": [
+                                                            "number",
+                                                            "null"
+                                                        ]
+                                                    },
+                                                    "vuelto": {
+                                                        "type": [
+                                                            "number",
+                                                            "null"
+                                                        ]
+                                                    }
+                                                },
+                                                "required": [
+                                                    "medio",
+                                                    "etiqueta",
+                                                    "monto",
+                                                    "recibido",
+                                                    "vuelto"
+                                                ]
+                                            }
+                                        },
+                                        "ancho_ticket": {
+                                            "type": "string"
+                                        },
+                                        "impresora_termica": {
+                                            "type": [
+                                                "string",
+                                                "null"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "emisor",
+                                        "comprobante",
+                                        "cliente",
+                                        "items",
+                                        "totales",
+                                        "importe_en_letras",
+                                        "qr",
+                                        "leyenda",
+                                        "consulta",
+                                        "cajero",
+                                        "pagos",
+                                        "ancho_ticket",
+                                        "impresora_termica"
                                     ]
                                 }
                             }
@@ -13850,7 +14944,11 @@
                                         "maxLength": 255
                                     },
                                     "concentracion": {
-                                        "type": "string",
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "description": "Opcional: un tercio del cat\u00e1logo (jabones, pa\u00f1ales, cremas) no\ntiene concentraci\u00f3n, y exigirla imped\u00eda editar esos productos.",
                                         "maxLength": 255
                                     },
                                     "adicional": {
@@ -13986,6 +15084,35 @@
                                         ],
                                         "maxLength": 255
                                     },
+                                    "tipo_afectacion_igv": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "description": "Afectaci\u00f3n IGV (cat\u00e1logo 07): 10 gravado, 20 exonerado, 30\ninafecto. El modelo mantiene afecto_igv en espejo.",
+                                        "enum": [
+                                            "10",
+                                            "20",
+                                            "30",
+                                            null
+                                        ]
+                                    },
+                                    "base_legal_exoneracion": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "enum": [
+                                            "apendice_i",
+                                            "ley_27450",
+                                            "ley_28553",
+                                            "otra",
+                                            null
+                                        ]
+                                    },
+                                    "afecto_igv": {
+                                        "type": "string"
+                                    },
                                     "imagen": {
                                         "type": [
                                             "string",
@@ -14000,11 +15127,32 @@
                                             "boolean",
                                             "null"
                                         ]
+                                    },
+                                    "lote_inicial_codigo": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "description": "Lote del stock inicial: sin \u00e9l, el stock del producto nuevo no\ncuadraba con ning\u00fan lote ni ten\u00eda vencimiento.",
+                                        "maxLength": 60
+                                    },
+                                    "lote_inicial_vencimiento": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "format": "date-time"
+                                    },
+                                    "lote_inicial_costo": {
+                                        "type": [
+                                            "number",
+                                            "null"
+                                        ],
+                                        "minimum": 0
                                     }
                                 },
                                 "required": [
                                     "nombre",
-                                    "concentracion",
                                     "laboratorio",
                                     "presentacion",
                                     "tipo",
@@ -14096,7 +15244,10 @@
                                         "maxLength": 255
                                     },
                                     "concentracion": {
-                                        "type": "string",
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
                                         "maxLength": 255
                                     },
                                     "adicional": {
@@ -14231,6 +15382,35 @@
                                             "null"
                                         ],
                                         "maxLength": 255
+                                    },
+                                    "tipo_afectacion_igv": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "description": "Afectaci\u00f3n IGV (cat\u00e1logo 07): 10 gravado, 20 exonerado, 30\ninafecto. El modelo mantiene afecto_igv en espejo.",
+                                        "enum": [
+                                            "10",
+                                            "20",
+                                            "30",
+                                            null
+                                        ]
+                                    },
+                                    "base_legal_exoneracion": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "enum": [
+                                            "apendice_i",
+                                            "ley_27450",
+                                            "ley_28553",
+                                            "otra",
+                                            null
+                                        ]
+                                    },
+                                    "afecto_igv": {
+                                        "type": "string"
                                     },
                                     "imagen": {
                                         "type": [
@@ -14298,7 +15478,10 @@
                                         "maxLength": 255
                                     },
                                     "concentracion": {
-                                        "type": "string",
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
                                         "maxLength": 255
                                     },
                                     "adicional": {
@@ -14433,6 +15616,35 @@
                                             "null"
                                         ],
                                         "maxLength": 255
+                                    },
+                                    "tipo_afectacion_igv": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "description": "Afectaci\u00f3n IGV (cat\u00e1logo 07): 10 gravado, 20 exonerado, 30\ninafecto. El modelo mantiene afecto_igv en espejo.",
+                                        "enum": [
+                                            "10",
+                                            "20",
+                                            "30",
+                                            null
+                                        ]
+                                    },
+                                    "base_legal_exoneracion": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "enum": [
+                                            "apendice_i",
+                                            "ley_27450",
+                                            "ley_28553",
+                                            "otra",
+                                            null
+                                        ]
+                                    },
+                                    "afecto_igv": {
+                                        "type": "string"
                                     },
                                     "imagen": {
                                         "type": [
@@ -14578,7 +15790,10 @@
                                                     "maxLength": 255
                                                 },
                                                 "concentracion": {
-                                                    "type": "string",
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ],
                                                     "maxLength": 255
                                                 },
                                                 "adicional": {
@@ -14645,7 +15860,6 @@
                                             },
                                             "required": [
                                                 "nombre",
-                                                "concentracion",
                                                 "laboratorio",
                                                 "presentacion",
                                                 "tipo",
@@ -15151,6 +16365,28 @@
                                     },
                                     "required": [
                                         "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "compras": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "required": [
+                                        "message",
+                                        "compras"
                                     ]
                                 }
                             }
@@ -16564,6 +17800,7 @@
                                                     "enum": [
                                                         "boleta",
                                                         "factura",
+                                                        "nota_venta",
                                                         null
                                                     ]
                                                 },
@@ -18598,7 +19835,7 @@
                     },
                     "fecha_compra": {
                         "type": "string",
-                        "format": "date-time"
+                        "format": "date"
                     },
                     "estado": {
                         "type": "string"
@@ -18779,19 +20016,6 @@
                             "string",
                             "null"
                         ]
-                    },
-                    "xml_firmado_sha256": {
-                        "type": [
-                            "string",
-                            "null"
-                        ]
-                    },
-                    "envio_en_curso_desde": {
-                        "type": [
-                            "string",
-                            "null"
-                        ],
-                        "format": "date-time"
                     }
                 },
                 "required": [
@@ -18821,9 +20045,7 @@
                     "cdr_recibido_en",
                     "cdr_hash",
                     "anulado_en",
-                    "motivo_anulacion",
-                    "xml_firmado_sha256",
-                    "envio_en_curso_desde"
+                    "motivo_anulacion"
                 ],
                 "title": "ComprobanteElectronico"
             },

@@ -1,6 +1,6 @@
 [package]
 name = "boticas-san-juan-pos"
-version = "1.0.5"
+version = "1.0.6"
 description = "Punto de venta de escritorio de Boticas San Juan"
 authors = ["Boticas San Juan"]
 edition = "2021"

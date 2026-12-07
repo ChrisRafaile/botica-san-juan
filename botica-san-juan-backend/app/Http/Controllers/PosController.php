@@ -96,6 +96,10 @@ class PosController extends Controller
                 $consulta->where(function ($q) use ($termino) {
                     $q->buscar($termino, ['nombre', 'principio_activo'])
                       ->orWhere('codigo_barras', '=', $termino);
+                    /* Código interno: el id del producto (p. ej. 4020). */
+                    if (ctype_digit($termino) && strlen($termino) <= 9) {
+                        $q->orWhere('id', (int) $termino);
+                    }
                 });
             })
             ->when(! empty($datos['categoria_id']), fn ($consulta) => $consulta->where('categoria_id', $datos['categoria_id']))

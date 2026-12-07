@@ -599,6 +599,8 @@ Route::middleware(['auth:sanctum', 'admin', 'throttle:api', 'audit.critical'])->
     Route::put('compras/{compra}', [CompraController::class, 'update'])->whereNumber('compra');
     Route::patch('compras/{compra}', [CompraController::class, 'update'])->whereNumber('compra');
     Route::delete('compras/{compra}', [CompraController::class, 'destroy'])->whereNumber('compra');
+    /* Recibir ingresa los ítems al inventario por lote. Ver CompraService. */
+    Route::post('compras/{compra}/recibir', [CompraController::class, 'recibir'])->whereNumber('compra');
 
     Route::post('digemid-catalogo/import', [DigemidCatalogoController::class, 'import']);
     Route::post('digemid-catalogo', [DigemidCatalogoController::class, 'store']);

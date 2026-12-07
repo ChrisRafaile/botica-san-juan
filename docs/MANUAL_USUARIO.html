@@ -53,7 +53,7 @@ hr { border: 0; border-top: 1px solid #e2e8f0; margin: 2rem 0; }
 <button type="button" onclick="window.print()">Imprimir o guardar en PDF</button></div>
 <main>
 <h1 id="manual-de-usuario--botica-san-juan">Manual de usuario · Botica San Juan</h1>
-<p>Versión 1.0.5 · diciembre de 2026</p>
+<p>Versión 1.0.6 · diciembre de 2026</p>
 <p>Este manual es para el dueño y para el personal de mostrador. Está ordenado
 por tareas: busque lo que va a hacer y siga los pasos en orden.</p>
 <blockquote>
@@ -428,6 +428,12 @@ la venta se registra solo por lo que el cliente se lleva.</p>
 <li><strong>Código de barras:</strong> escríbalo, léalo con la pistola o pulse <strong>Escanear
    código del producto</strong>. Si el código es conocido, el sistema sugiere el
    nombre y la marca. Dos productos no pueden tener el mismo código.</li>
+<li><strong>Solo al crear: Lote y vencimiento inicial.</strong> Si escribe un <strong>Stock</strong>
+   mayor que 0, llene debajo el <strong>N° Lote</strong>, la <strong>Fecha de vencimiento</strong> y el
+   <strong>Costo unitario</strong> tal como vienen en la caja. Ese stock entra en ese lote y
+   queda en el historial como «Stock inicial al crear el producto». Si deja
+   vacío el número, el lote se llama <strong>LOTE-INICIAL</strong>. Con stock 0 no se crea
+   ningún lote.</li>
 <li>Pulse <strong>Guardar</strong>.</li>
 </ol>
 <p>El stock <strong>no</strong> se cambia desde esta ficha cuando el producto tiene lotes: se
@@ -452,11 +458,59 @@ ajustar aquí: registre el ingreso como compra, con su lote y vencimiento.</p>
 <ul>
 <li><strong>Proveedores:</strong> crear, editar y buscar por nombre, RUC o contacto. El RUC no
   se puede repetir.</li>
-<li><strong>Órdenes de compra:</strong> cada compra se vincula a un proveedor, con su número, fecha y
-  total.</li>
+<li><strong>Órdenes de compra:</strong> el registro de las facturas de los proveedores (ver
+  los pasos abajo).</li>
 <li>Un proveedor <strong>con compras no se puede eliminar</strong>: el sistema lo impide para
   conservar el historial. Desactívelo en su lugar.</li>
 </ul>
+<h4 id="buscar-una-compra">Buscar una compra</h4>
+<p>El listado muestra 10 compras por página; abajo puede elegir <strong>25</strong> o <strong>50</strong> y
+pasar de página con <strong>Anterior</strong> y <strong>Siguiente</strong>. Arriba puede filtrar por
+<strong>proveedor</strong>, <strong>estado</strong> (Borrador, Recibida, Anulada) y <strong>fechas</strong>, y buscar
+por <strong>N° de orden</strong>, <strong>N° de factura</strong> o <strong>guía de remisión</strong>.</p>
+<p>El botón del <strong>ojo</strong> abre el detalle. Las compras traídas de SYSVGES no tienen
+renglones: el detalle muestra los lotes que entraron con ellas.</p>
+<h4 id="registrar-una-factura-de-compra">Registrar una factura de compra</h4>
+<ol>
+<li>Pulse <strong>Nueva compra</strong>.</li>
+<li><strong>Cabecera</strong>, tal como dice la factura:<ul>
+<li><strong>Proveedor</strong>, <strong>N° factura</strong> (por ejemplo <code>F002-00018744</code>) y <strong>Guía de
+  remisión</strong> (por ejemplo <code>T002-00020763</code>).</li>
+<li><strong>Fecha de emisión</strong> y <strong>Vencimiento del pago</strong>.</li>
+<li><strong>Condición de pago:</strong> Contra entrega, Contado o Crédito.</li>
+<li><strong>Los costos vienen Con IGV o Sin IGV:</strong> mire si los precios de la factura
+  ya incluyen el IGV. Si elige <strong>Sin IGV</strong>, el sistema le suma el 18 %. Los
+  productos exonerados o inafectos nunca llevan IGV.</li>
+</ul>
+</li>
+<li><strong>Productos:</strong> en <strong>Agregar producto</strong> escriba el nombre, el código interno
+   o lea el código de barras, y elija el producto. Por cada renglón llene:<ul>
+<li><strong>Cant.:</strong> cuántas cajas (o unidades) dice la factura.</li>
+<li><strong>Und/caja:</strong> cuántas unidades trae cada caja. Por ejemplo, 1 caja × 28 =
+  <strong>28 unidades</strong> que entran al inventario. Debajo se ve el total («= 28
+  und»). Si compra por unidad, deje 1.</li>
+<li><strong>N° lote</strong> y <strong>Vence</strong>, como vienen impresos en la caja.</li>
+<li><strong>Costo</strong> de cada caja y <strong>Dto %</strong> si hay descuento. El sistema calcula el
+  <strong>Importe</strong> del renglón y el costo de cada unidad.</li>
+<li><strong>P. venta:</strong> debajo se ve el precio actual. Cámbielo solo si el precio
+  al público sube o baja con esta compra.</li>
+</ul>
+</li>
+<li>Revise que el <strong>Total</strong> de abajo coincida con el de la factura.</li>
+<li>Elija cómo guardar:<ul>
+<li><strong>Guardar borrador:</strong> no toca el inventario. Sirve para completarla
+  después; se puede editar.</li>
+<li><strong>Guardar y recibir:</strong> los productos <strong>entran al inventario</strong> en su lote
+  con su vencimiento, queda el movimiento con el número de factura y se
+  actualiza el precio de venta si lo cambió.</li>
+</ul>
+</li>
+</ol>
+<p>Un borrador se recibe después con el botón <strong>Marcar como recibida</strong> (la caja
+con el visto). Si el lote ya existe, las unidades se suman a ese lote.</p>
+<p>Una compra <strong>recibida</strong> ya no se puede editar ni eliminar, porque sus productos
+ya están en el inventario. Si fue un error, corrija el stock con <strong>Ajustar
+stock</strong>. Un borrador equivocado se <strong>anula</strong> o se <strong>elimina</strong>.</p>
 <h3 id="fotos-de-productos">Fotos de productos</h3>
 <ol>
 <li>En la ficha del producto, arrastre una imagen al recuadro de la foto o

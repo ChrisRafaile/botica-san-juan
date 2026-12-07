@@ -544,6 +544,7 @@
                     </label>
                     <input
                       v-model.number="form.stock"
+                      data-prueba="producto-stock"
                       type="number"
                       min="0"
                       required
@@ -558,6 +559,76 @@
                       {{ errors.stock }}
                     </p>
                   </div>
+
+                  <!-- Lote del stock inicial (solo al crear). Sin lote, el
+                       stock no tenía vencimiento ni cuadraba con los lotes. -->
+                  <fieldset
+                    v-if="!isEditing && !props.readonly"
+                    class="rounded-lg border border-borde-sutil p-4"
+                    data-prueba="lote-inicial"
+                  >
+                    <legend class="px-1 text-sm font-medium text-texto-secundario">
+                      Lote y vencimiento inicial
+                      <span class="font-normal text-texto-terciario">(opcional)</span>
+                    </legend>
+                    <div class="grid gap-3 sm:grid-cols-3">
+                      <div>
+                        <label
+                          for="lote-inicial-codigo"
+                          class="mb-1 block text-xs font-medium text-texto-secundario"
+                        >N° Lote</label>
+                        <input
+                          id="lote-inicial-codigo"
+                          v-model="loteInicial.codigo"
+                          type="text"
+                          maxlength="60"
+                          data-prueba="lote-inicial-codigo"
+                          placeholder="LOTE-INICIAL"
+                          class="w-full rounded-lg border border-borde-base px-3 py-2 uppercase focus:border-transparent focus:ring-2 focus:ring-botica-500/20"
+                        />
+                      </div>
+                      <div>
+                        <label
+                          for="lote-inicial-vencimiento"
+                          class="mb-1 block text-xs font-medium text-texto-secundario"
+                        >Fecha de vencimiento</label>
+                        <input
+                          id="lote-inicial-vencimiento"
+                          v-model="loteInicial.vencimiento"
+                          type="date"
+                          data-prueba="lote-inicial-vencimiento"
+                          class="w-full rounded-lg border border-borde-base px-3 py-2 focus:border-transparent focus:ring-2 focus:ring-botica-500/20"
+                        />
+                      </div>
+                      <div>
+                        <label
+                          for="lote-inicial-costo"
+                          class="mb-1 block text-xs font-medium text-texto-secundario"
+                        >Costo unitario (S/)</label>
+                        <input
+                          id="lote-inicial-costo"
+                          v-model="loteInicial.costo"
+                          type="number"
+                          min="0"
+                          step="0.0001"
+                          data-prueba="lote-inicial-costo"
+                          placeholder="0.00"
+                          class="w-full rounded-lg border border-borde-base px-3 py-2 focus:border-transparent focus:ring-2 focus:ring-botica-500/20"
+                        />
+                      </div>
+                    </div>
+                    <p class="mt-2 text-xs text-texto-terciario">
+                      Si registra stock, entra en este lote. Sin número se usa «LOTE-INICIAL».
+                    </p>
+                    <p
+                      v-for="campo in ['lote_inicial_codigo', 'lote_inicial_vencimiento', 'lote_inicial_costo']"
+                      v-show="errors[campo]"
+                      :key="campo"
+                      class="mt-1 text-sm text-peligro-600"
+                    >
+                      {{ errors[campo] }}
+                    </p>
+                  </fieldset>
 
                   <!-- Imagen -->
                   <div>
@@ -908,6 +979,9 @@ const form = ref({
 })
 
 const errors = ref<Record<string, string>>({})
+/* Lote del stock inicial: va aparte del formulario porque solo se envía al
+   crear un producto con stock. */
+const loteInicial = ref({ codigo: '', vencimiento: '', costo: '' as string | number })
 const loading = ref(false)
 const fileInput = ref<HTMLInputElement>()
 const selectedFile = ref<File | null>(null)
@@ -974,6 +1048,7 @@ const resetForm = () => {
     precio: ''
   }
   errors.value = {}
+  loteInicial.value = { codigo: '', vencimiento: '', costo: '' }
   selectedFile.value = null
   currentImage.value = ''
   removingImage.value = false
@@ -1209,6 +1284,13 @@ const handleSubmit = async () => {
       }
     })
 
+    if (!isEditing.value && Number(form.value.stock) > 0) {
+      const { codigo, vencimiento, costo } = loteInicial.value
+      if (codigo.trim()) formData.append('lote_inicial_codigo', codigo.trim().toUpperCase())
+      if (vencimiento) formData.append('lote_inicial_vencimiento', vencimiento)
+      if (costo !== '' && costo !== null) formData.append('lote_inicial_costo', String(costo))
+    }
+
     // Agregar imagen o señal de eliminación para PUT multipart en Laravel
     if (selectedFile.value) {
       formData.append('imagen', selectedFile.value)
@@ -1240,7 +1322,7 @@ const handleSubmit = async () => {
       })
       /* Un campo sin mensaje propio en el formulario (p. ej. una regla
          nueva del servidor) no puede fallar en silencio. */
-      const conMensaje = ['nombre', 'laboratorio', 'presentacion', 'tipo', 'precio', 'codigo_barras', 'stock', 'imagen', 'tipo_afectacion_igv']
+      const conMensaje = ['nombre', 'laboratorio', 'presentacion', 'tipo', 'precio', 'codigo_barras', 'stock', 'imagen', 'tipo_afectacion_igv', 'lote_inicial_codigo', 'lote_inicial_vencimiento', 'lote_inicial_costo']
       const sinLugar = Object.entries(normalizados).find(([campo]) => !conMensaje.includes(campo))
       if (sinLugar) normalizados.general = sinLugar[1]
       errors.value = normalizados
