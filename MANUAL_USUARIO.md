@@ -1,0 +1,383 @@
+# Manual de usuario · Botica San Juan
+
+Versión 1.0.4 · diciembre de 2026
+
+Este manual es para el dueño y para el personal de mostrador. Está ordenado
+por tareas: busque lo que va a hacer y siga los pasos en orden.
+
+> **Importante mientras dure la etapa de prueba.** La facturación está en
+> **modo beta** de la SUNAT. Las boletas y facturas que se emiten ahora sirven
+> para probar, pero **no tienen validez tributaria**. El sistema pasará a
+> producción cuando llegue el certificado digital definitivo; hasta entonces,
+> la boleta oficial sigue saliendo del sistema anterior (SYSVGES).
+
+---
+
+## Contenido
+
+1. [App de escritorio y web en la nube](#1-app-de-escritorio-y-web-en-la-nube)
+2. [Entrar, moverse y salir](#2-entrar-moverse-y-salir)
+3. [Control de caja](#3-control-de-caja)
+4. [Punto de venta](#4-punto-de-venta)
+5. [Productos, inventario y escáner](#5-productos-inventario-y-escáner)
+6. [Notificaciones y Asistente](#6-notificaciones-y-asistente)
+7. [Facturación SUNAT y reportes para el contador](#7-facturación-sunat-y-reportes-para-el-contador)
+8. [Problemas frecuentes](#8-problemas-frecuentes)
+
+---
+
+## 1. App de escritorio y web en la nube
+
+El sistema se puede usar de dos formas: la **app de escritorio** instalada en
+la PC de caja y la **web** que se abre en el navegador. Las dos trabajan sobre
+**los mismos datos y al mismo tiempo**: una venta hecha en la app aparece en la
+web al instante, y un producto editado en la web ya está en la caja.
+
+| | App de escritorio | Web en la nube |
+|---|---|---|
+| Dónde | PC de caja de la botica | Cualquier laptop, tablet o celular |
+| Cómo se abre | Icono **Boticas San Juan POS** en el escritorio | `https://botica-san-juan.vercel.app` |
+| Impresión | Directa a la ticketera POS-80C, sin ventanas, con corte de papel | Por la ventana de impresión del navegador |
+| Lector de códigos | Pistola USB y cámara | Cámara del equipo (y pistola USB si se conecta) |
+
+### Cuándo usar la app de escritorio
+
+Es la forma normal de trabajar en el mostrador:
+
+- Vender todo el día en la PC de caja.
+- Leer códigos de barras con la pistola USB: el producto entra al carrito sin
+  tocar el mouse.
+- Imprimir el ticket directo en la ticketera **POS-80C** (cola de Windows
+  **F_ELECT METRITO**): sale rápido, con el QR nítido y cortado.
+
+### Cuándo usar la web
+
+- **La PC de caja no está disponible:** se apagó a la hora de almuerzo, falló
+  el disco o Windows, o está en mantenimiento. Abra la web en una laptop o
+  celular, entre con su usuario y siga vendiendo. Todo queda en la misma base.
+- **Supervisión del dueño:** ver ventas, caja, stock y alertas desde casa.
+- **Fotos de productos:** tomar la foto con el celular desde la ficha del
+  producto.
+- **Reportes para el contador:** descargar el Excel o el paquete del mes desde
+  cualquier lugar.
+
+---
+
+## 2. Entrar, moverse y salir
+
+### Entrar
+
+1. Abra la app de escritorio o la web.
+2. Pulse **Iniciar sesión** y escriba su correo y su contraseña.
+3. Si su cuenta tiene doble factor, escriba el código que le llega.
+4. El personal entra al **Panel administrativo**. Los clientes entran a su
+   **Portal**, donde ven sus pedidos y comprobantes.
+
+### Moverse por el panel
+
+El menú de la izquierda tiene tres grupos:
+
+- **Operación:** Punto de venta, Control de caja, Tablero, Indicadores,
+  Productos, Inventario y Facturación.
+- **Gestión:** Clientes, Abastecimiento (proveedores, órdenes de compra y
+  catálogo DIGEMID) y Reportes.
+- **Sistema:** Bitácora y Configuración.
+
+Arriba a la derecha están la **campanita** de notificaciones, el indicador
+**En línea / Sin conexión** y su nombre.
+
+### Salir
+
+1. Pulse su nombre arriba a la derecha.
+2. Elija **Cerrar sesión**.
+
+Cierre sesión siempre que deje la caja a otra persona: cada venta y cada
+movimiento de caja queda registrado con el usuario que lo hizo.
+
+---
+
+## 3. Control de caja
+
+Menú **Control de caja**. Sin un turno abierto, el Punto de venta no cobra en
+efectivo.
+
+### Abrir el turno
+
+1. Cuente el sencillo que deja en la gaveta.
+2. Escriba ese importe en **Monto inicial (S/)**.
+3. Si quiere, anote algo en **Observación de apertura**.
+4. Pulse **Abrir caja**.
+
+### Registrar ingresos y egresos manuales
+
+Para dinero que entra o sale de la gaveta sin ser una venta (por ejemplo, pago
+a un proveedor o cambio que trae el dueño):
+
+1. En **Registrar movimiento manual**, elija **Ingreso** o **Egreso**.
+2. Escriba el **Monto (S/)** y el **Motivo** (obligatorio).
+3. Pulse **Registrar movimiento**.
+
+### Corregir el monto inicial
+
+Si se equivocó al escribir el monto de apertura:
+
+1. Pulse **Corregir monto inicial**.
+2. Escriba el **Nuevo monto inicial (S/)**.
+3. Explique el error en **Motivo (obligatorio)**.
+4. Pulse **Guardar**. El cambio queda registrado con su usuario y el motivo.
+
+### Anular una apertura vacía
+
+Si abrió la caja por error y todavía no hay ventas ni movimientos:
+
+1. Pulse **Anular apertura**.
+2. Escriba el motivo y confirme.
+
+Si el turno ya tiene ventas, no se puede anular: ciérrelo normalmente.
+
+### Cerrar el turno (arqueo)
+
+1. Cuente todo el efectivo de la gaveta.
+2. En **Arqueo y cierre de turno**, escriba el importe en **Efectivo contado
+   en gaveta (S/)**.
+3. El sistema muestra lo **Esperado** (monto inicial + ventas en efectivo +
+   ingresos − egresos) y la **Diferencia**.
+4. Si hay diferencia, explíquela en **Observación de cierre**.
+5. Pulse **Cerrar caja**.
+6. Pulse **Imprimir cierre térmico** para sacar el resumen en la ticketera.
+
+Durante el día puede imprimir un **cierre térmico parcial** sin cerrar el turno.
+Los turnos anteriores están en **Historial**.
+
+---
+
+## 4. Punto de venta
+
+Menú **Punto de venta**.
+
+### Buscar productos
+
+Use la forma que le sea más rápida:
+
+- **Pistola USB:** apunte al código de barras. El producto entra solo al
+  carrito.
+- **Cámara:** pulse **Escanear con cámara** y acerque el código.
+- **Por nombre o principio activo:** escriba en el buscador, por ejemplo
+  `paracetamol` o `amoxicilina 500`.
+
+Para cada producto, el sistema toma primero el lote que **vence antes** (FEFO).
+Si ese lote está por vencer, aparece un aviso con los días que le quedan. No
+hace falta elegir el lote a mano.
+
+Pulse **F1** para ver los atajos de teclado: permiten atender sin soltar el
+teclado.
+
+### Cobrar
+
+1. Revise el carrito y las cantidades.
+2. Pulse **Cobrar**.
+3. Elija el **Comprobante**:
+   - **Boleta** (código 03): es la opción por defecto.
+   - **Factura** (código 01): solo con un RUC de 11 dígitos y la razón social
+     del cliente.
+4. Elija el **Medio de pago**: **Efectivo**, **Yape**, **Plin** o **Tarjeta**.
+   En la pantalla de cobro, las teclas 1 a 5 eligen el medio de pago.
+5. En efectivo, escriba lo **Recibido** para ver el vuelto. Déjelo vacío si
+   el cliente paga con el importe exacto.
+6. Si el cliente paga con dos medios, use **El cliente divide el pago**.
+7. Confirme con **Enter**. **Esc** cancela.
+
+### Impresión del ticket
+
+- **En la app de escritorio**, el ticket sale solo en la POS-80C.
+- **En la web**, se abre la ventana de impresión del navegador.
+- **Si la ticketera está apagada o sin papel**, la venta **no se pierde**: ya
+  quedó guardada. Encienda la impresora y pulse **Imprimir ticket** en el
+  aviso de la última venta. Para una venta anterior, entre a **Facturación →
+  Comprobantes** y pulse **Descargar PDF**: el PDF se imprime en cualquier
+  impresora.
+
+### Venta sin internet
+
+Si se cae el internet, el Punto de venta sigue vendiendo con el catálogo
+guardado en la caja. Verá el aviso **Stock sin verificar**.
+
+- Al cliente se le imprime una **Nota de venta interna** con el mensaje
+  «La boleta se emitirá cuando vuelva la red».
+- Cuando vuelve la conexión, la venta se sube sola y se emite la boleta.
+
+El Punto de venta no emite la nota de venta como un tipo de comprobante aparte:
+solo existe para estas ventas sin internet.
+
+### Si no hay stock suficiente
+
+El sistema avisa **No hay stock para todo**. Puede **Cobrar lo disponible**:
+la venta se registra solo por lo que el cliente se lleva.
+
+---
+
+## 5. Productos, inventario y escáner
+
+### Crear o editar un producto
+
+1. Menú **Productos → Nuevo producto**, o en **Catálogo** pulse el producto
+   que quiere editar.
+2. Complete nombre, presentación, laboratorio, categoría, precio y stock
+   mínimo.
+3. **Código de barras:** escríbalo, léalo con la pistola o pulse **Escanear
+   código del producto**. Si el código es conocido, el sistema sugiere el
+   nombre y la marca.
+4. Pulse **Guardar**.
+
+### Fotos de productos
+
+1. En la ficha del producto, arrastre una imagen al recuadro de la foto o
+   pulse **Capturar foto del producto** para usar la cámara (el celular sirve
+   muy bien para esto).
+2. El sistema la convierte sola a **WebP de 600 × 600** sobre fondo blanco.
+3. Si la foto tiene un fondo que estorba, pulse **Quitar fondo**. Si no le
+   gusta el resultado, pulse **Restaurar fondo**.
+
+### Stock mínimo y vencimientos
+
+- Menú **Inventario → Alertas**: productos por debajo de su stock mínimo y
+  lotes por vencer.
+- Los lotes se agrupan en **vencidos**, **vencen en 30 días o menos**,
+  **en 60 o menos** y **en 90 o menos**. Para un plazo más corto, pregúntele al
+  Asistente, por ejemplo: «¿Qué lotes vencen en 15 días?».
+- **Reportes → Inventario** muestra el mismo detalle con filtros y una
+  descarga en CSV.
+- **Inventario → Conteo por ciclos** sirve para contar físicamente una parte
+  del almacén y ajustar diferencias.
+
+Revise las alertas una vez al día, de preferencia al abrir.
+
+---
+
+## 6. Notificaciones y Asistente
+
+### La campanita
+
+La campanita de arriba muestra un número cuando hay avisos sin leer:
+
+- pedidos web nuevos y recetas por revisar,
+- comprobantes que la SUNAT rechazó o que siguen pendientes,
+- productos con stock bajo o lotes por vencer,
+- avisos de caja.
+
+Pulse la campanita y luego cada aviso para ir a la pantalla que corresponde.
+**Marcar todas como leídas** las limpia.
+
+### El Asistente de Botica
+
+Es el botón de ayuda que aparece en el panel. Responde preguntas en lenguaje
+normal. Por ejemplo:
+
+- «¿Tienen paracetamol 500 mg disponible?»
+- «¿Qué productos están agotados o bajo stock mínimo?»
+- «¿Qué lotes vencen en los próximos 30 días?» (también en 15 o 60 días)
+- «¿Cómo están los envíos a SUNAT?»
+- «¿Cómo hago el cierre de caja?» o «¿Cómo edito el monto inicial?»
+- «¿Paracetamol requiere receta médica?»
+- «¿Hay interacción entre ibuprofeno y omeprazol?»
+
+Sus respuestas son una ayuda. En dudas de salud manda el criterio del químico
+farmacéutico.
+
+---
+
+## 7. Facturación SUNAT y reportes para el contador
+
+### Revisar el estado de los comprobantes
+
+Menú **Facturación → Comprobantes** (o **Envíos SUNAT**). Cada comprobante
+tiene un estado:
+
+| Estado | Qué significa | Qué hacer |
+|---|---|---|
+| **Aceptada** | La SUNAT lo recibió y lo aprobó | Nada |
+| **Pendiente** | Todavía no se envió o se cortó el internet | Pulsar **Enviar a SUNAT** |
+| **Rechazada** | La SUNAT encontró un error | Revisar el mensaje y avisar al encargado |
+
+Si hubo un corte de internet:
+
+1. Filtre por **Pendientes**.
+2. Pulse **Enviar a SUNAT** en cada comprobante. Volver a enviarlo es seguro:
+   el sistema no lo duplica.
+3. Pulse **Actualizar documentos** y confirme que pasaron a **Aceptada**.
+
+En cada comprobante puede descargar su **PDF** y su **XML**, y ver su
+**código QR**. Las constancias de la SUNAT (**CDR**) se descargan todas juntas
+en el paquete contable del mes (siguiente apartado).
+
+### Registro de ventas y paquete para el contador
+
+Está en **Reportes** y también al final de **Facturación → Comprobantes**,
+en el bloque **Registro de ventas para el contador**.
+
+1. En **Periodo**, elija **Mes** (por ejemplo, noviembre de 2026) o **Rango de
+   fechas**.
+2. Si quiere ver las ventas sin comprobante electrónico, marque **Incluir
+   notas de venta**.
+3. Pulse **Revisar** para ver los totales y los avisos antes de descargar.
+4. Descargue lo que necesite:
+   - **Excel (.xlsx):** el registro de ventas.
+   - **CSV:** el mismo registro, para otros programas.
+   - **Descargar paquete contable (ZIP):** el Excel, el CSV, todos los XML
+     firmados y las constancias CDR del periodo, más un archivo **LEEME.txt**
+     que dice si falta algún archivo y por qué.
+
+El registro trae, por cada comprobante: fecha, tipo (01 factura, 03 boleta,
+07 nota de crédito, 08 nota de débito), serie, número, tipo y número de
+documento del cliente (DNI o RUC), razón social, base gravada, exonerado,
+inafecto, IGV, total y estado SUNAT.
+
+Antes de mandar el paquete al contador, lea los avisos de **Revisar**: dicen
+si hay comprobantes pendientes o rechazados, facturas sin RUC o boletas de
+S/ 700 o más sin documento del cliente.
+
+---
+
+## 8. Problemas frecuentes
+
+### La ticketera no imprime
+
+1. Revise que la POS-80C esté encendida, con papel y con la tapa bien cerrada.
+2. Revise el cable USB.
+3. En **Configuración → Impresora térmica y ticket**, confirme que la **Cola de
+   impresora térmica** diga **F_ELECT METRITO** y el **Ancho del papel** sea
+   **80 mm**.
+4. Pulse **Imprimir ticket** en la última venta, o use **Descargar PDF** en
+   **Facturación → Comprobantes**.
+
+La venta ya está guardada aunque el ticket no haya salido: no la cobre de
+nuevo.
+
+### Me equivoqué en el monto de apertura
+
+Use **Control de caja → Corregir monto inicial** y escriba el motivo. Si la caja
+no tiene ninguna venta, también puede **Anular apertura** y abrirla otra vez.
+
+### ¿Estoy conectado?
+
+Mire el indicador de arriba:
+
+- **En línea · sincronizado:** todo está al día.
+- **En línea:** hay conexión y se están subiendo ventas guardadas.
+- **Sin conexión:** puede seguir vendiendo; las ventas se suben solas al
+  volver internet.
+
+Si sigue **Sin conexión** por varios minutos, revise el internet del local. Si
+la PC de caja no responde, siga vendiendo desde la web en otro equipo
+(sección 1).
+
+### Un comprobante quedó pendiente
+
+Vaya a **Facturación**, filtre **Pendientes** y pulse **Enviar a SUNAT**. Si
+vuelve a fallar, anote el número y avise al encargado.
+
+### Olvidé mi contraseña
+
+En la pantalla de inicio de sesión pulse **¿Olvidaste tu contraseña?** y siga
+el enlace que llega a su correo. Desde **Mi perfil** puede cambiarla cuando
+quiera.
