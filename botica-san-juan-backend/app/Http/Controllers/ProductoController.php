@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\DigemidCatalogo;
 use App\Models\Producto;
 use App\Services\Catalogo\AlmacenImagenesProductos;
+use App\Services\Catalogo\SugeridorDatosCodigoBarras;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\File;
@@ -60,6 +61,16 @@ class ProductoController extends Controller
             'total'         => Producto::count(),
             'sin_stock'     => Producto::where('stock', '<=', 0)->count(),
         ]);
+    }
+
+    /**
+     * Sugerencia de nombre y marca para un código de barras nuevo, tomada de
+     * bases públicas (Open Food/Beauty/Products Facts, UPCitemdb). El panel la
+     * pide sin bloquear el formulario y deja todo editable antes de guardar.
+     */
+    public function sugerenciaCodigo(string $codigo, SugeridorDatosCodigoBarras $sugeridor)
+    {
+        return response()->json($sugeridor->sugerir($codigo));
     }
 
     /**

@@ -36,6 +36,8 @@ describe('ProductModal: arrastrar y soltar la imagen', () => {
     const imagen = new File(['webp'], 'roxtil-b.webp', { type: 'image/webp' })
     await zona.trigger('drop', { dataTransfer: { files: [imagen] } })
     expect(zona.classes()).not.toContain('border-botica-500')
+    /* En jsdom no hay canvas: se envía el original y el servidor lo estandariza. */
+    await flushPromises()
 
     await w.find('form#formulario-producto').trigger('submit.prevent')
     await flushPromises()

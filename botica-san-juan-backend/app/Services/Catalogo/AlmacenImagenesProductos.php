@@ -3,8 +3,11 @@
 namespace App\Services\Catalogo;
 
 use App\Models\Producto;
+use App\Services\Catalogo\Imagenes\EstandarizadorImagenProducto;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use InvalidArgumentException;
 use RuntimeException;
 
@@ -40,10 +43,17 @@ class AlmacenImagenesProductos
         return $this->disco() !== 'public';
     }
 
-    /** Guarda la foto y devuelve el valor que va en `productos.imagen`. */
+    /**
+     * Guarda la foto y devuelve el valor que va en `productos.imagen`.
+     *
+     * Antes de guardarla la lleva al estándar del catálogo (600×600, fondo
+     * blanco, WebP). Si este PHP no tiene GD con WebP, o la imagen no se deja
+     * procesar, se guarda el original: una foto sin estandarizar es mejor que
+     * un producto que no se puede guardar.
+     */
     public function guardar(UploadedFile $archivo): string
     {
-        $ruta = $archivo->store(self::CARPETA, $this->disco());
+        $ruta = $this->guardarEstandarizada($archivo) ?? $archivo->store(self::CARPETA, $this->disco());
         if (! is_string($ruta) || $ruta === '') {
             throw new RuntimeException('No se pudo guardar la imagen del producto.');
         }
@@ -51,6 +61,29 @@ class AlmacenImagenesProductos
         return $this->enNube()
             ? Storage::disk($this->disco())->url($ruta)
             : 'storage/'.$ruta;
+    }
+
+    /** Ruta en el disco de la versión estandarizada, o null si no se pudo. */
+    private function guardarEstandarizada(UploadedFile $archivo): ?string
+    {
+        $binario = @file_get_contents($archivo->getRealPath());
+        if (! is_string($binario) || $binario === '') {
+            return null;
+        }
+
+        try {
+            $webp = app(EstandarizadorImagenProducto::class)->estandarizar($binario);
+        } catch (RuntimeException $e) {
+            Log::warning('No se pudo estandarizar la foto del producto; se guarda el original.', [
+                'error' => $e->getMessage(),
+            ]);
+
+            return null;
+        }
+
+        $ruta = self::CARPETA.'/'.Str::random(40).'.webp';
+
+        return Storage::disk($this->disco())->put($ruta, $webp) ? $ruta : null;
     }
 
     /**

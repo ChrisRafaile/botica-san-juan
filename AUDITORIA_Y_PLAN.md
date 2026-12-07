@@ -4,7 +4,7 @@
 
 La auditoría original (25 de agosto) se conserva más abajo tal como se
 escribió. Esta tabla dice qué pasó con cada hallazgo, comprobado contra el
-código de `main` (v1.0.1).
+código de `main` (v1.0.2).
 
 | ID | Hallazgo de agosto | Estado | Evidencia hoy |
 |---|---|---|---|

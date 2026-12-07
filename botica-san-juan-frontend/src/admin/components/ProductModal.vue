@@ -72,6 +72,27 @@
               >
                 {{ errors.general }}
               </div>
+              <div
+                v-if="sugerencia.estado !== 'inactiva'"
+                role="status"
+                data-prueba="sugerencia-codigo"
+                class="mb-4 flex items-start gap-2 rounded-xl border px-4 py-3 text-sm"
+                :class="sugerencia.estado === 'aplicada'
+                  ? 'border-botica-500/30 bg-botica-50 text-botica-800 dark:bg-botica-500/10 dark:text-botica-300'
+                  : 'border-borde-sutil bg-superficie-hundida text-texto-secundario'"
+              >
+                <Sparkles class="mt-0.5 size-4 shrink-0" />
+                <span v-if="sugerencia.estado === 'buscando'">
+                  Buscando el código {{ sugerencia.codigo }} en bases públicas de productos…
+                </span>
+                <span v-else-if="sugerencia.estado === 'aplicada'">
+                  Datos sugeridos por {{ nombreFuente(sugerencia.fuente) }} para el código {{ sugerencia.codigo }}.
+                  Revísalos y corrígelos antes de guardar.
+                </span>
+                <span v-else>
+                  El código {{ sugerencia.codigo }} no aparece en bases públicas: completa los datos a mano.
+                </span>
+              </div>
               <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <!-- Columna Izquierda -->
                 <div class="space-y-6">
@@ -406,7 +427,9 @@
                     <EscanerCamara
                       :abierto="escanerAbierto"
                       titulo="Escanear código del producto"
+                      permitir-foto
                       @leido="asignarCodigo"
+                      @foto="aceptarArchivo"
                       @close="escanerAbierto = false"
                     />
                   </div>
@@ -520,6 +543,42 @@
                         >
                           <X class="w-4 h-4" />
                         </button>
+                        <div
+                          v-if="procesandoImagen"
+                          class="absolute inset-0 flex items-center justify-center rounded-lg bg-superficie-elevada/70 text-sm text-texto-secundario"
+                          role="status"
+                        >
+                          <div class="mr-2 size-4 animate-spin rounded-full border-b-2 border-botica-600"></div>
+                          Preparando imagen…
+                        </div>
+                      </div>
+
+                      <!-- Quitar fondo: solo sobre una foto nueva (se trabaja
+                           con el original, así se puede deshacer). -->
+                      <div
+                        v-if="imagenOriginal && !props.readonly"
+                        class="flex flex-wrap items-center gap-2"
+                      >
+                        <button
+                          type="button"
+                          data-prueba="quitar-fondo"
+                          class="inline-flex items-center gap-2 rounded-lg border border-borde-base px-3 py-1.5 text-sm font-medium text-texto-secundario hover:bg-superficie-interactiva disabled:opacity-50"
+                          :disabled="procesandoImagen"
+                          @click="alternarFondo"
+                        >
+                          <Eraser
+                            v-if="!fondoQuitado"
+                            class="size-4"
+                          />
+                          <Undo2
+                            v-else
+                            class="size-4"
+                          />
+                          {{ fondoQuitado ? 'Restaurar fondo' : 'Quitar fondo' }}
+                        </button>
+                        <span class="text-xs text-texto-terciario">
+                          Se guardará en WebP de 600×600 px sobre fondo blanco.
+                        </span>
                       </div>
 
                       <!-- Botones de carga de imagen -->
@@ -566,7 +625,7 @@
                         </button>
                       </div>
                       <p class="text-xs text-texto-terciario">
-                        JPG, PNG o WebP hasta 2 MB
+                        JPG, PNG o WebP hasta 10 MB: se ajusta solo a 600×600 px sobre fondo blanco.
                       </p>
                       <p
                         v-if="errors.imagen"
@@ -626,7 +685,7 @@
                 type="submit"
                 form="formulario-producto"
                 class="px-6 py-2 bg-botica-700 text-white rounded-lg hover:bg-botica-800 disabled:opacity-50 disabled:cursor-not-allowed transition-colors font-medium flex items-center gap-2"
-                :disabled="loading || !isFormValid"
+                :disabled="loading || procesandoImagen || !isFormValid"
               >
                 <Save
                   v-if="!loading"
@@ -690,7 +749,7 @@
 
 <script setup lang="ts">
 import { ref, computed, watch, nextTick } from 'vue'
-import { X, Upload, Save, Camera, ScanBarcode } from 'lucide-vue-next'
+import { X, Upload, Save, Camera, ScanBarcode, Eraser, Undo2, Sparkles } from 'lucide-vue-next'
 import EscanerCamara from './EscanerCamara.vue'
 import { useLectorCodigoBarras } from '../composables/useLectorCodigoBarras'
 
@@ -698,6 +757,8 @@ import ImagenConRespaldo from '@/components/ImagenConRespaldo.vue'
 import api from '@/services/api'
 import PhotoCapture from '@/components/PhotoCapture.vue'
 import { urlDeMedia } from '@/utils/media'
+import { estandarizarImagen } from '../utils/imagenProducto'
+import { buscarSugerenciaCodigo, type SugerenciaCodigo } from '../utils/sugerenciaCodigo'
 
 // Props
 interface Props {
@@ -708,12 +769,15 @@ interface Props {
   readonly?: boolean
   /** Código leído en el catálogo para asignarlo a un producto que no lo tiene. */
   codigoInicial?: string | null
+  /** Foto tomada desde el escáner, para precargarla como imagen del producto. */
+  fotoInicial?: File | null
 }
 
 const props = withDefaults(defineProps<Props>(), {
   product: null,
   readonly: false,
-  codigoInicial: null
+  codigoInicial: null,
+  fotoInicial: null
 })
 
 // Emits
@@ -855,6 +919,8 @@ const resetForm = () => {
   selectedFile.value = null
   currentImage.value = ''
   removingImage.value = false
+  imagenOriginal.value = null
+  fondoQuitado.value = false
 }
 
 const loadProduct = () => {
@@ -889,6 +955,8 @@ const loadProduct = () => {
     }
     currentImage.value = props.product.imagen || ''
     removingImage.value = false
+    imagenOriginal.value = null
+    fondoQuitado.value = false
     nextTick(() => {
       hydratingForm.value = false
     })
@@ -927,11 +995,60 @@ const validateForm = () => {
 
 const TIPOS_IMAGEN_PERMITIDOS = new Set(['image/jpeg', 'image/png', 'image/webp'])
 const EXTENSIONES_PERMITIDAS = /\.(jpe?g|png|webp)$/i
+/** Lo que acepta el servidor. */
 const MAX_TAMANO_IMAGEN_BYTES = 2 * 1024 * 1024
+/** Lo que se acepta para estandarizar en el navegador (fotos de celular). */
+const MAX_TAMANO_ORIGINAL_BYTES = 10 * 1024 * 1024
 
 const arrastrandoImagen = ref(0)
+/** Foto tal como llegó: «Quitar fondo» y «Restaurar fondo» parten de ella. */
+const imagenOriginal = ref<File | null>(null)
+const fondoQuitado = ref(false)
+const procesandoImagen = ref(false)
+/** Proceso de imagen en curso; guardar lo espera para no enviar a medias. */
+let imagenEnProceso: Promise<void> | null = null
 
-/** Valida y deja lista la imagen, venga del selector o de soltarla. */
+function mostrarVistaPrevia(archivo: Blob): void {
+  const reader = new FileReader()
+  reader.onload = (e) => {
+    currentImage.value = (e.target?.result as string) || ''
+  }
+  reader.readAsDataURL(archivo)
+}
+
+/**
+ * Lleva la foto al estándar del catálogo (WebP 600×600 sobre blanco) y la deja
+ * lista para enviar. Si el navegador no puede procesarla, se envía el
+ * original y el servidor la estandariza (siempre que no pase de 2 MB).
+ */
+async function prepararImagen(original: File, quitarFondo: boolean): Promise<void> {
+  procesandoImagen.value = true
+  try {
+    const { archivo, fondoQuitado: quitado } = await estandarizarImagen(original, { quitarFondo, nombre: original.name })
+    selectedFile.value = archivo
+    fondoQuitado.value = quitado
+    if (quitarFondo && !quitado) {
+      errors.value.imagen = 'No se encontró un fondo uniforme que quitar: la foto se deja como está.'
+    }
+    mostrarVistaPrevia(archivo)
+  } catch {
+    if (original.size > MAX_TAMANO_IMAGEN_BYTES) {
+      errors.value.imagen = 'La imagen no puede superar los 2 MB en este equipo.'
+      selectedFile.value = null
+      imagenOriginal.value = null
+      currentImage.value = props.product?.imagen || ''
+      return
+    }
+    selectedFile.value = original
+    fondoQuitado.value = false
+    if (quitarFondo) errors.value.imagen = 'Este equipo no puede quitar el fondo de la imagen.'
+    mostrarVistaPrevia(original)
+  } finally {
+    procesandoImagen.value = false
+  }
+}
+
+/** Valida y deja lista la imagen, venga del selector, de soltarla o de la cámara. */
 function aceptarArchivo(file: File | undefined | null): boolean {
   if (!file || props.readonly) return false
 
@@ -943,22 +1060,22 @@ function aceptarArchivo(file: File | undefined | null): boolean {
     return false
   }
 
-  if (file.size > MAX_TAMANO_IMAGEN_BYTES) {
-    errors.value.imagen = 'La imagen no puede superar los 2 MB.'
+  if (file.size > MAX_TAMANO_ORIGINAL_BYTES) {
+    errors.value.imagen = 'La imagen no puede superar los 10 MB.'
     return false
   }
 
   delete errors.value.imagen
-  selectedFile.value = file
+  imagenOriginal.value = file
   removingImage.value = false
-
-  // Vista previa inmediata antes de enviar al servidor
-  const reader = new FileReader()
-  reader.onload = (e) => {
-    currentImage.value = (e.target?.result as string) || ''
-  }
-  reader.readAsDataURL(file)
+  imagenEnProceso = prepararImagen(file, false)
   return true
+}
+
+function alternarFondo(): void {
+  if (!imagenOriginal.value || procesandoImagen.value) return
+  delete errors.value.imagen
+  imagenEnProceso = prepararImagen(imagenOriginal.value, !fondoQuitado.value)
 }
 
 const handleFileChange = (event: Event) => {
@@ -973,6 +1090,8 @@ const alSoltarImagen = (event: DragEvent) => {
 
 const removeImage = () => {
   selectedFile.value = null
+  imagenOriginal.value = null
+  fondoQuitado.value = false
   currentImage.value = ''
   removingImage.value = isEditing.value
   delete errors.value.imagen
@@ -982,16 +1101,12 @@ const removeImage = () => {
 }
 
 const onPhotoCaptured = (photoData: string) => {
-  // Convertir data URL a File
+  // Convertir data URL a File y pasarlo por el mismo camino que un archivo
   fetch(photoData)
     .then(res => res.blob())
     .then(blob => {
-      const file = new File([blob], 'captured-photo.jpg', { type: 'image/jpeg' })
-      selectedFile.value = file
-      currentImage.value = photoData
-      removingImage.value = false
-      delete errors.value.imagen
       showPhotoCapture.value = false
+      aceptarArchivo(new File([blob], 'captured-photo.jpg', { type: blob.type || 'image/jpeg' }))
     })
     .catch(err => {
       console.error('Error converting photo data:', err)
@@ -1010,7 +1125,10 @@ const openPhotoCapture = () => {
 }
 
 const handleSubmit = async () => {
+  if (imagenEnProceso) await imagenEnProceso
+  const errorImagen = errors.value.imagen
   if (!validateForm()) return
+  if (errorImagen && !selectedFile.value) errors.value.imagen = errorImagen
 
   loading.value = true
 
@@ -1070,6 +1188,7 @@ const handleSubmit = async () => {
 }
 
 const closeModal = () => {
+  cancelarSugerencia()
   emit('close')
 }
 
@@ -1113,10 +1232,81 @@ useLectorCodigoBarras(asignarCodigo, {
 
 watch(() => props.isOpen, (abierto) => {
   codigoRecienLeido.value = Boolean(abierto && props.codigoInicial)
-  if (abierto && !isEditing.value && props.codigoInicial) {
-    nextTick(() => { form.value.codigo_barras = props.codigoInicial ?? '' })
+  if (!abierto) {
+    cancelarSugerencia()
+    return
+  }
+  if (!isEditing.value && props.codigoInicial) {
+    nextTick(() => {
+      form.value.codigo_barras = props.codigoInicial ?? ''
+      if (!props.readonly) void sugerirDatos(props.codigoInicial ?? '')
+    })
+  }
+  if (props.fotoInicial && !props.readonly) {
+    nextTick(() => aceptarArchivo(props.fotoInicial))
   }
 })
+
+/* ---- Sugerencia de nombre y marca para un código nuevo ----
+   No bloquea: el formulario se puede llenar mientras tanto, y solo se
+   completan los campos que siguen vacíos cuando llega la respuesta. */
+const sugerencia = ref<{
+  estado: 'inactiva' | 'buscando' | 'aplicada' | 'sin-datos'
+  codigo: string
+  fuente?: string
+}>({ estado: 'inactiva', codigo: '' })
+let controladorSugerencia: AbortController | null = null
+
+function cancelarSugerencia(): void {
+  controladorSugerencia?.abort()
+  controladorSugerencia = null
+  sugerencia.value = { estado: 'inactiva', codigo: '' }
+}
+
+async function sugerirDatos(codigo: string): Promise<void> {
+  cancelarSugerencia()
+  const limpio = codigo.trim()
+  if (!/^\d{8,14}$/.test(limpio)) return
+
+  const controlador = new AbortController()
+  controladorSugerencia = controlador
+  sugerencia.value = { estado: 'buscando', codigo: limpio }
+
+  let datos: SugerenciaCodigo | null = null
+  try {
+    datos = await buscarSugerenciaCodigo(limpio, controlador.signal)
+  } catch {
+    datos = null
+  }
+  if (controlador.signal.aborted || !props.isOpen) return
+  controladorSugerencia = null
+
+  if (!datos?.encontrado) {
+    sugerencia.value = { estado: 'sin-datos', codigo: limpio }
+    return
+  }
+
+  let aplicada = false
+  if (datos.nombre && !form.value.nombre.trim()) {
+    form.value.nombre = datos.nombre
+    aplicada = true
+  }
+  if (datos.marca && !form.value.laboratorio.trim()) {
+    form.value.laboratorio = datos.marca
+    aplicada = true
+  }
+  sugerencia.value = aplicada
+    ? { estado: 'aplicada', codigo: limpio, fuente: datos.fuente }
+    : { estado: 'inactiva', codigo: '' }
+}
+
+const FUENTES: Record<string, string> = {
+  open_food_facts: 'Open Food Facts',
+  open_beauty_facts: 'Open Beauty Facts',
+  open_products_facts: 'Open Products Facts',
+  upcitemdb: 'UPCitemdb',
+}
+const nombreFuente = (fuente?: string) => (fuente && FUENTES[fuente]) || 'una base pública'
 
 watch(() => props.product, () => {
   if (props.isOpen && isEditing.value) {

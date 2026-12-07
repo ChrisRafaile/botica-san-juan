@@ -1,7 +1,7 @@
-# Despliegue a producción · v1.0.1
+# Despliegue a producción · v1.0.2
 
 Arquitectura del entorno desplegado, procedimiento y decisiones. Actualizado
-al 6 de diciembre de 2026 (commit en `main`, etiqueta `v1.0.1`). Fue también
+al 6 de diciembre de 2026 (commit en `main`, etiqueta `v1.0.2`). Fue también
 la evidencia del punto 20 de la guía del APF2.
 
 ---
@@ -30,7 +30,7 @@ la API quiere estar cerca de la base de datos y no replicarse.
 | API | **Desplegada** | `GET /api/salud` → `{"ok":true,"base":true}` en botica-san-juan-api.onrender.com; despliegue automático desde `main` |
 | Firma SUNAT | **Desplegada · beta** | `GET https://botica-san-juan-sunat.onrender.com/salud` → `{"ok":true,"ambiente":"beta"}`; B001-12 a B001-15 aceptadas con CDR código 0 |
 | Front-End | **Desplegado** | botica-san-juan.vercel.app responde 200 sin exigir autenticación |
-| App de escritorio | **v1.0.1** | `Boticas San Juan POS_1.0.1_x64-setup.exe` (NSIS), instalada en la laptop de desarrollo; aún no en la PC de la botica |
+| App de escritorio | **v1.0.2** | `Boticas San Juan POS_1.0.2_x64-setup.exe` (NSIS), instalada en la laptop de desarrollo; aún no en la PC de la botica |
 | Control de acceso | **Verificado** | `/api/productos` → 200; `/api/tablero`, `/api/pedidos` y `/api/caja/{id}/cierre` → 401 sin token |
 
 ### Cuatro fallos que solo aparecieron al desplegar

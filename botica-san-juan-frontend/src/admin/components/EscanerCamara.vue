@@ -6,18 +6,26 @@
  * Analiza la vista previa unas siete veces por segundo con `BarcodeDetector`
  * o, donde no existe (Windows), con ZXing (ver `decodificadorCodigos`). Si la
  * cámara no está disponible, se puede leer el código desde una foto.
+ *
+ * Con `permitirFoto`, mientras la cámara está abierta se puede capturar una
+ * foto del envase («Capturar foto del producto»): se emite como `foto` y el
+ * escaneo sigue, así la misma pasada sirve para leer el código y fotografiar
+ * la caja.
  */
 import { nextTick, onUnmounted, ref, watch } from 'vue'
-import { Camera, ImageUp, X } from 'lucide-vue-next'
+import { Aperture, Camera, ImageUp, X } from 'lucide-vue-next'
 import { crearDecodificador, type Decodificador } from '../utils/decodificadorCodigos'
 
-const props = defineProps<{ abierto: boolean; titulo?: string }>()
-const emit = defineEmits<{ leido: [codigo: string]; close: [] }>()
+const props = defineProps<{ abierto: boolean; titulo?: string; permitirFoto?: boolean }>()
+const emit = defineEmits<{ leido: [codigo: string]; foto: [archivo: File]; close: [] }>()
 
 const video = ref<HTMLVideoElement | null>(null)
 const estado = ref<'iniciando' | 'escaneando' | 'error'>('iniciando')
 const mensajeError = ref('')
 const motor = ref<Decodificador['motor'] | null>(null)
+/** Miniatura de la última foto capturada (URL de objeto). */
+const miniaturaFoto = ref<string | null>(null)
+const capturando = ref(false)
 
 let flujo: MediaStream | null = null
 let decodificador: Decodificador | null = null
@@ -26,6 +34,33 @@ let analizando = false
 let activo = false
 
 const PAUSA_MS = 150
+
+function soltarMiniatura(): void {
+  if (miniaturaFoto.value) URL.revokeObjectURL(miniaturaFoto.value)
+  miniaturaFoto.value = null
+}
+
+/** Toma el fotograma actual del video como JPEG y lo emite; el escaneo sigue. */
+async function capturarFoto(): Promise<void> {
+  const v = video.value
+  if (!v || !v.videoWidth || capturando.value) return
+  capturando.value = true
+  try {
+    const canvas = document.createElement('canvas')
+    canvas.width = v.videoWidth
+    canvas.height = v.videoHeight
+    const ctx = canvas.getContext('2d')
+    if (!ctx) return
+    ctx.drawImage(v, 0, 0, canvas.width, canvas.height)
+    const blob = await new Promise<Blob | null>((resolver) => canvas.toBlob(resolver, 'image/jpeg', 0.92))
+    if (!blob) return
+    soltarMiniatura()
+    miniaturaFoto.value = URL.createObjectURL(blob)
+    emit('foto', new File([blob], 'foto-producto.jpg', { type: 'image/jpeg' }))
+  } finally {
+    capturando.value = false
+  }
+}
 
 function detener(): void {
   activo = false
@@ -137,11 +172,18 @@ function cerrar(): void {
 
 watch(
   () => props.abierto,
-  (abierto) => (abierto ? iniciar() : detener()),
+  (abierto) => {
+    soltarMiniatura()
+    if (abierto) iniciar()
+    else detener()
+  },
   { immediate: true },
 )
 
-onUnmounted(detener)
+onUnmounted(() => {
+  detener()
+  soltarMiniatura()
+})
 </script>
 
 <template>
@@ -204,6 +246,19 @@ onUnmounted(detener)
         >
           Acerca el código de barras a la cámara, a lo ancho de la línea roja.
         </p>
+        <div
+          v-if="props.permitirFoto && miniaturaFoto"
+          class="mt-3 flex items-center gap-3 rounded-lg bg-exito-50 px-3 py-2 text-sm text-exito-700 dark:bg-exito-500/15"
+          role="status"
+          data-prueba="foto-capturada"
+        >
+          <img
+            :src="miniaturaFoto"
+            alt="Foto capturada del producto"
+            class="size-12 rounded-md object-cover"
+          />
+          <span>Foto capturada. Sigue apuntando al código de barras o cierra para usarla.</span>
+        </div>
         <p
           v-if="estado === 'error'"
           class="mt-3 rounded-lg bg-peligro-50 px-3 py-2 text-sm text-peligro-700"
@@ -216,7 +271,18 @@ onUnmounted(detener)
           <span class="text-xs text-texto-terciario">
             {{ motor === 'nativo' ? 'Lector nativo del navegador' : motor === 'zxing' ? 'Lector ZXing' : '' }}
           </span>
-          <div class="flex gap-2">
+          <div class="flex flex-wrap justify-end gap-2">
+            <button
+              v-if="props.permitirFoto && estado === 'escaneando'"
+              type="button"
+              class="inline-flex items-center gap-2 rounded-lg bg-botica-700 px-3 py-2 text-sm font-medium text-white hover:bg-botica-800 disabled:opacity-50"
+              data-prueba="capturar-foto-producto"
+              :disabled="capturando"
+              @click="capturarFoto"
+            >
+              <Aperture class="size-4" />
+              Capturar foto del producto
+            </button>
             <button
               v-if="estado === 'error'"
               type="button"

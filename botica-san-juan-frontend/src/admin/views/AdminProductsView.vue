@@ -58,8 +58,10 @@
           </div>
           <EscanerCamara
             :abierto="escanerAbierto"
+            permitir-foto
             @leido="leidoPorCamara"
-            @close="escanerAbierto = false"
+            @foto="fotoPendiente = $event"
+            @close="alCerrarEscaner"
           />
         </div>
         <div>
@@ -113,6 +115,7 @@
         <span class="flex-1">
           El código <strong class="font-mono">{{ codigoPendiente }}</strong> no está registrado.
           Pulsa <strong>Editar</strong> en el producto que corresponde para asignárselo, o crea uno nuevo.
+          <template v-if="fotoPendiente">La foto capturada se usará como imagen del producto.</template>
         </span>
         <button
           type="button"
@@ -125,7 +128,7 @@
           type="button"
           class="rounded-lg px-2 py-1.5 hover:bg-alerta-500/10"
           aria-label="Descartar código leído"
-          @click="codigoPendiente = null"
+          @click="descartarPendientes"
         >
           <X class="w-4 h-4" />
         </button>
@@ -553,6 +556,7 @@
       :subcategories="subCategoryObjects"
       :readonly="isModalReadonly"
       :codigo-inicial="codigoParaModal"
+      :foto-inicial="fotoParaModal"
       @close="closeModal"
       @saved="onProductSaved"
     />
@@ -791,6 +795,21 @@ const escanerAbierto = ref(false)
 /** Código leído sin producto: espera a que se lo asignen a uno. */
 const codigoPendiente = ref<string | null>(null)
 const codigoParaModal = ref<string | null>(null)
+/** Foto del envase tomada con el escáner, para precargarla en el modal. */
+const fotoPendiente = ref<File | null>(null)
+const fotoParaModal = ref<File | null>(null)
+
+function descartarPendientes(): void {
+  codigoPendiente.value = null
+  fotoPendiente.value = null
+}
+
+/* Si se cerró el escáner con una foto pero sin leer código, la foto no se
+   pierde: se abre un producto nuevo con ella. */
+function alCerrarEscaner(): void {
+  escanerAbierto.value = false
+  if (fotoPendiente.value) openCreateModal()
+}
 
 /**
  * Una lectura filtra el catálogo por el código y, si un producto lo tiene
@@ -1028,6 +1047,7 @@ const changePage = (page: number) => {
 // Funciones del modal
 const openCreateModal = () => {
   codigoParaModal.value = codigoPendiente.value
+  fotoParaModal.value = fotoPendiente.value
   selectedProduct.value = null
   isModalReadonly.value = false
   isModalOpen.value = true
@@ -1037,6 +1057,7 @@ const openEditModal = (product: Product) => {
   /* Solo se propone el código leído a un producto que aún no tiene uno: no
      se pisa en silencio un código ya asignado. */
   codigoParaModal.value = codigoPendiente.value && !product.codigo_barras ? codigoPendiente.value : null
+  fotoParaModal.value = fotoPendiente.value
   selectedProduct.value = product
   isModalReadonly.value = false
   isModalOpen.value = true
@@ -1044,6 +1065,9 @@ const openEditModal = (product: Product) => {
 
 const closeModal = () => {
   codigoParaModal.value = null
+  fotoParaModal.value = null
+  /* Con un código pendiente, la foto espera junto a él al botón «Crear». */
+  if (!codigoPendiente.value) fotoPendiente.value = null
   isModalOpen.value = false
   selectedProduct.value = null
   isModalReadonly.value = false
@@ -1054,6 +1078,7 @@ const onProductSaved = async (guardado?: Product) => {
     notifySuccess('Código asignado', `${codigoPendiente.value} ahora identifica a ${guardado.nombre}.`)
     codigoPendiente.value = null
   }
+  fotoPendiente.value = null
 
   // Recargar la lista de productos
   await fetchProducts(pagination.current_page)

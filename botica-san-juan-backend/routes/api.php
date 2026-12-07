@@ -512,6 +512,9 @@ Route::middleware('throttle:api')->group(function () {
     // El resumen va ANTES del apiResource: si fuera despues, la ruta
     // productos/{producto} capturaria "resumen" como si fuera un id.
     Route::get('productos/resumen', [ProductoController::class, 'resumen'])->middleware(['auth:sanctum', 'admin']);
+    Route::get('productos/sugerencia-codigo/{codigo}', [ProductoController::class, 'sugerenciaCodigo'])
+        ->where('codigo', '[0-9]{4,20}')
+        ->middleware(['auth:sanctum', 'admin']);
     /* Facetas del catalogo: publicas, porque las necesita el buscador del
        portal. Solo devuelven valores de filtro y recuentos, nada sensible.
        Va ANTES del apiResource por el mismo motivo que resumen: si no,
