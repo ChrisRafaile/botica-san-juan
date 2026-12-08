@@ -14,17 +14,28 @@ class Compra extends Model
 
     public const CONDICIONES_PAGO = ['contra_entrega', 'contado', 'credito'];
 
+    /** Documento con que llegó la mercadería, como en SYSVGES. */
+    public const TIPOS_DOCUMENTO = ['factura', 'liquidacion', 'boleta', 'guia_remision'];
+
     protected $fillable = [
         'proveedor_id',
         'numero_compra',
+        'tipo_documento',
         'numero_factura',
         'guia_remision',
         'fecha_compra',
+        'fecha_ingreso',
         'fecha_vencimiento_pago',
         'condicion_pago',
         'precios_incluyen_igv',
         'subtotal',
         'igv',
+        'descuento_tipo',
+        'descuento_valor',
+        'descuento_monto',
+        'percepcion_pct',
+        'percepcion_monto',
+        'flete',
         'estado',
         'total',
         'observaciones',
@@ -33,6 +44,12 @@ class Compra extends Model
     protected $casts = [
         'fecha_compra' => 'date:Y-m-d',
         'fecha_vencimiento_pago' => 'date:Y-m-d',
+        'fecha_ingreso' => 'date:Y-m-d',
+        'descuento_valor' => 'decimal:2',
+        'descuento_monto' => 'decimal:2',
+        'percepcion_pct' => 'decimal:2',
+        'percepcion_monto' => 'decimal:2',
+        'flete' => 'decimal:2',
         'precios_incluyen_igv' => 'boolean',
         'subtotal' => 'decimal:2',
         'igv' => 'decimal:2',

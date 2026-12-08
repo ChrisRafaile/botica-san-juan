@@ -148,6 +148,38 @@ describe('catálogo local', () => {
     expect(encontrado?.formas_venta[0]?.unidad_venta).toBe('unidad')
   })
 
+  it('con la equivalencia de SYSVGES ofrece la caja sin blíster', async () => {
+    /* MAGNESOL NARANJA: caja de 33 sobres, sin blíster. */
+    await almacen.guardarCatalogo([
+      producto({ id: 3, nombre: 'MAGNESOL NARANJA', precio: 1, precio_blister: null, precio_caja: 33, unidades_por_blister: null, blisters_por_caja: 33 }),
+    ])
+
+    const [encontrado] = await buscarEnCatalogoLocal('magnesol')
+
+    expect(encontrado?.formas_venta).toEqual([
+      { unidad_venta: 'unidad', factor_unidades: 1, precio: 1, maximo_vendible: 0, disponible: true },
+      { unidad_venta: 'caja', factor_unidades: 33, precio: 33, maximo_vendible: 0, disponible: true },
+    ])
+  })
+
+  it('un blíster de 1 no es otra presentación', async () => {
+    await almacen.guardarCatalogo([
+      producto({ id: 4, nombre: 'SOBRE X', unidades_por_blister: 1, blisters_por_caja: 20, precio_blister: null, precio_caja: null }),
+    ])
+
+    const [encontrado] = await buscarEnCatalogoLocal('sobre')
+
+    expect(encontrado?.formas_venta.map((f) => [f.unidad_venta, f.factor_unidades])).toEqual([['unidad', 1], ['caja', 20]])
+  })
+
+  it('devuelve las indicaciones para el mostrador', async () => {
+    await almacen.guardarCatalogo([producto({ indicaciones: '1 tableta cada 8 horas' })])
+
+    const [encontrado] = await buscarEnCatalogoLocal('paracetamol')
+
+    expect(encontrado?.indicaciones).toBe('1 tableta cada 8 horas')
+  })
+
   it('respeta el tope de resultados', async () => {
     const muchos = Array.from({ length: 40 }, (_, i) =>
       producto({ id: i + 1, nombre: `PARACETAMOL variante ${i}`, codigo_barras: null }),

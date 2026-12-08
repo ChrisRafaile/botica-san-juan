@@ -51,6 +51,7 @@ class SincronizacionController extends Controller
             'ventas.*.items'                   => ['required', 'array', 'min:1'],
             'ventas.*.items.*.producto_id'     => ['required', 'integer'],
             'ventas.*.items.*.unidad_venta'    => ['required', Rule::in(['unidad', 'blister', 'caja'])],
+            'ventas.*.items.*.precio_unitario' => ['nullable', 'numeric', 'min:0.01', 'max:100000'],
             'ventas.*.items.*.cantidad'        => ['required', 'integer', 'min:1'],
 
             'ventas.*.pagos'                   => ['nullable', 'array', 'max:4'],

@@ -89,7 +89,7 @@ class PosController extends Controller
                 'unidades_por_blister', 'blisters_por_caja', 'venta_fraccionada',
                 'codigo_barras', 'principio_activo', 'requiere_receta',
                 'afecto_igv', 'tipo_afectacion_igv', 'base_legal_exoneracion', 'stock',
-                'imagen', 'categoria_id',
+                'imagen', 'categoria_id', 'indicaciones',
             ])
             ->when($codigo !== '', fn ($consulta) => $consulta->where('codigo_barras', '=', $codigo))
             ->when($codigo === '' && mb_strlen($termino) >= 2, function ($consulta) use ($termino) {
@@ -126,7 +126,7 @@ class PosController extends Controller
         $lotesFefo = $idsProductos->isEmpty()
             ? collect()
             : Lote::query()
-                ->selectRaw('DISTINCT ON (producto_id) id, producto_id, fecha_vencimiento')
+                ->selectRaw('DISTINCT ON (producto_id) id, producto_id, codigo_lote, fecha_vencimiento')
                 ->whereIn('producto_id', $idsProductos)
                 ->disponible()
                 ->orderBy('producto_id')
@@ -146,6 +146,7 @@ class PosController extends Controller
                 'presentacion'        => $p->presentacion,
                 'laboratorio'         => $p->laboratorio,
                 'principio_activo'    => $p->principio_activo,
+                'indicaciones'        => $p->indicaciones,
                 'codigo_barras'       => $p->codigo_barras,
                 'imagen'              => $p->imagen,
                 'imagen_url'          => $p->imagen_url,
@@ -161,6 +162,12 @@ class PosController extends Controller
                 'stock_disponible'    => $disponible,
                 'dias_para_vencer'    => $loteFefo?->diasParaVencer(),
                 'nivel_vencimiento'   => $loteFefo?->nivelVencimiento(),
+                /* El lote que saldrá primero (FEFO), para decírselo al
+                   cliente en el mostrador: "vence en agosto del 2028". */
+                'lote_fefo'           => $loteFefo ? [
+                    'codigo_lote'       => $loteFefo->codigo_lote,
+                    'fecha_vencimiento' => $loteFefo->fecha_vencimiento?->toDateString(),
+                ] : null,
                 'venta_fraccionada'   => (bool) $p->venta_fraccionada,
                 /* Formas de venta con su precio y su equivalencia. El POS las
                    pinta tal cual: no tiene que calcular nada. */
@@ -182,14 +189,17 @@ class PosController extends Controller
         $formas = [];
 
         foreach (['unidad', 'blister', 'caja'] as $forma) {
-            if ($forma === 'blister' && empty($producto->unidades_por_blister)) {
-                continue;
+            if ($forma === 'blister' && (int) $producto->unidades_por_blister <= 1) {
+                continue; // un blíster de 1 sería la misma unidad
             }
             if ($forma === 'caja' && empty($producto->blisters_por_caja)) {
                 continue;
             }
 
             $factor = $this->inventario->factorUnidades($producto, $forma);
+            if ($forma === 'caja' && $factor <= 1) {
+                continue; // una caja de 1 tampoco es otra presentación
+            }
 
             $formas[] = [
                 'unidad_venta'     => $forma,
@@ -234,7 +244,7 @@ class PosController extends Controller
                 'afecto_igv', 'tipo_afectacion_igv',
                 'precio', 'precio_blister', 'precio_caja',
                 'unidades_por_blister', 'blisters_por_caja', 'venta_fraccionada',
-                'imagen', 'updated_at',
+                'imagen', 'indicaciones', 'updated_at',
             ])
             ->where('precio', '>', 0)
             ->orderBy('id');
@@ -250,6 +260,7 @@ class PosController extends Controller
             'presentacion'         => $p->presentacion,
             'laboratorio'          => $p->laboratorio,
             'principio_activo'     => $p->principio_activo,
+            'indicaciones'         => $p->indicaciones,
             'codigo_barras'        => $p->codigo_barras,
             'requiere_receta'      => (bool) $p->requiere_receta,
             'afecto_igv'           => (bool) $p->afecto_igv,
@@ -322,6 +333,9 @@ class PosController extends Controller
             'items.*.producto_id'      => ['required', 'integer', 'exists:productos,id'],
             'items.*.unidad_venta'     => ['required', Rule::in(['unidad', 'blister', 'caja'])],
             'items.*.cantidad'         => ['required', 'integer', 'min:1'],
+            /* Precio unitario editado en la caja (P.U.), por la forma de
+               venta de la línea y con IGV. Sin él vale el de la ficha. */
+            'items.*.precio_unitario'  => ['nullable', 'numeric', 'min:0.01', 'max:100000'],
 
             /* Idempotencia del cobro en linea.
                -----------------------------------------------------------------

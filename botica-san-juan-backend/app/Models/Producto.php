@@ -45,6 +45,8 @@ class Producto extends Model
         'codigo_barras',
         'codigo_digemid',
         'principio_activo',
+        /* Indicaciones o dosis rápida que el POS muestra al buscar. */
+        'indicaciones',
         /* Vínculo al perfil clínico. Lo escriben el normalizador, el
            importador del padrón o el químico farmacéutico; nunca llega
            desde una petición del cliente. */

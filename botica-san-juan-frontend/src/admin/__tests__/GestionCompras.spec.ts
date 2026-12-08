@@ -165,4 +165,78 @@ describe('GestionCompras', () => {
       }],
     }))
   })
+
+  it('paridad con SYSVGES: tipo de documento, ingreso, descuento, percepción, flete y utilidad', async () => {
+    vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
+      if (url === '/pos/productos') {
+        return { data: { data: [{ id: 4028, nombre: 'BONACOXIB', concentracion: '120 mg', presentacion: 'Caja x 7', precio: 3, tipo_afectacion_igv: '10' }] } }
+      }
+      return pagina([], 0)
+    })
+    const post = vi.spyOn(api, 'post').mockResolvedValue({ data: { id: 1 } })
+
+    const w = mount(GestionCompras, { props: { proveedores } })
+    await flushPromises()
+    await w.find('[data-prueba="nueva-compra"]').trigger('click')
+
+    await w.find('[data-prueba="compra-tipo-documento"]').setValue('boleta')
+    await w.find('[data-prueba="compra-proveedor"]').setValue('1')
+    await w.find('[data-prueba="compra-emision"]').setValue('2026-12-08')
+    await w.find('[data-prueba="compra-ingreso"]').setValue('2026-12-09')
+
+    await w.find('[data-prueba="buscar-producto-compra"]').setValue('bona')
+    vi.advanceTimersByTime(300)
+    await flushPromises()
+    await w.find('[data-prueba="resultado-producto-compra"]').trigger('click')
+
+    /* 1 caja × 7 a S/ 14 con IGV: S/ 2.00 por unidad. */
+    await w.find('[data-prueba="item-factor"]').setValue('7')
+    await w.find('[data-prueba="item-costo"]').setValue('14')
+    expect((w.find('[data-prueba="item-utilidad"]').element as HTMLInputElement).value).toBe('50')
+
+    /* Utilidad 75 % → precio S/ 3.50. */
+    const utilidad = w.find('[data-prueba="item-utilidad"]')
+    await utilidad.setValue('75')
+    await utilidad.trigger('change')
+    expect((w.find('[data-prueba="item-precio-venta"]').element as HTMLInputElement).value).toBe('3.5')
+
+    await w.find('[data-prueba="compra-descuento-tipo"]').setValue('monto')
+    await w.find('[data-prueba="compra-descuento-valor"]').setValue('4')
+    await w.find('[data-prueba="compra-percepcion"]').setValue('2')
+    await w.find('[data-prueba="compra-flete"]').setValue('5')
+
+    /* 14 − 4 = 10; percepción 2 % = 0.20; + flete 5 = 15.20 */
+    expect(w.find('[data-prueba="compra-percepcion-monto"]').text()).toBe('S/ 0.20')
+    expect(w.find('[data-prueba="total-factura"]').text()).toBe('S/ 15.20')
+
+    await w.find('[data-prueba="form-compra"]').trigger('submit')
+    await flushPromises()
+
+    expect(post).toHaveBeenCalledWith('/compras', expect.objectContaining({
+      tipo_documento: 'boleta',
+      fecha_compra: '2026-12-08',
+      fecha_ingreso: '2026-12-09',
+      descuento_tipo: 'monto',
+      descuento_valor: 4,
+      percepcion_pct: 2,
+      flete: 5,
+      items: [expect.objectContaining({ producto_id: 4028, factor: 7, costo_unitario: 14, precio_venta: 3.5 })],
+    }))
+  })
+
+  it('el ingreso de mercadería no puede ser anterior a la emisión', async () => {
+    vi.spyOn(api, 'get').mockResolvedValue(pagina([], 0))
+    const post = vi.spyOn(api, 'post')
+
+    const w = mount(GestionCompras, { props: { proveedores } })
+    await flushPromises()
+    await w.find('[data-prueba="nueva-compra"]').trigger('click')
+    await w.find('[data-prueba="compra-proveedor"]').setValue('1')
+    await w.find('[data-prueba="compra-emision"]').setValue('2026-12-08')
+    await w.find('[data-prueba="compra-ingreso"]').setValue('2026-12-01')
+    await w.find('[data-prueba="form-compra"]').trigger('submit')
+    await flushPromises()
+
+    expect(post).not.toHaveBeenCalled()
+  })
 })

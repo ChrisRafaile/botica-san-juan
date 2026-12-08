@@ -15,6 +15,15 @@
  */
 
 export type CondicionPago = 'contra_entrega' | 'contado' | 'credito'
+export type TipoDocumentoCompra = 'factura' | 'liquidacion' | 'boleta' | 'guia_remision'
+export type TipoDescuento = 'pct' | 'monto'
+
+export const TIPOS_DOCUMENTO_COMPRA: Record<TipoDocumentoCompra, string> = {
+  factura: 'Factura de compra',
+  liquidacion: 'Liquidación de compra',
+  boleta: 'Boleta de compra',
+  guia_remision: 'Guía de remisión',
+}
 export type EstadoCompra = 'borrador' | 'emitida' | 'recibida' | 'anulada'
 
 export const CONDICIONES_PAGO: Record<CondicionPago, string> = {
@@ -103,4 +112,49 @@ export function factorSugerido(p: { venta_fraccionada?: boolean | null; unidades
   if (!p.venta_fraccionada) return 1
   const n = (Number(p.unidades_por_blister) || 1) * (Number(p.blisters_por_caja) || 1)
   return n > 0 ? n : 1
+}
+
+export interface TotalesCabecera {
+  lineas: number
+  descuento: number
+  neto: number
+  percepcion: number
+  flete: number
+  total: number
+}
+
+/**
+ * Descuento global, percepción y flete sobre la suma de las líneas.
+ * Misma aritmética que CompraService::totalesCabecera():
+ *   descuento = % de las líneas, o un monto (nunca más que las líneas)
+ *   percepción = % del neto (las líneas menos el descuento)
+ *   total = neto + percepción + flete
+ */
+export function totalesCabecera(
+  lineas: number,
+  tipo: TipoDescuento,
+  valorDescuento: number,
+  percepcionPct: number,
+  flete: number,
+): TotalesCabecera {
+  const base = Math.max(0, Number(lineas) || 0)
+  const valor = Math.max(0, Number(valorDescuento) || 0)
+  const descuento = tipo === 'monto' ? Math.min(valor, base) : redondear(base * Math.min(100, valor) / 100)
+  const neto = redondear(base - descuento)
+  const percepcion = redondear(neto * Math.max(0, Number(percepcionPct) || 0) / 100)
+  const f = redondear(Math.max(0, Number(flete) || 0))
+  return { lineas: redondear(base), descuento: redondear(descuento), neto, percepcion, flete: f, total: redondear(neto + percepcion + f) }
+}
+
+/** Utilidad % del precio de venta sobre el costo por unidad; null sin costo. */
+export function utilidadPct(costo: number, precio: number): number | null {
+  const c = Number(costo) || 0
+  const p = Number(precio) || 0
+  if (c <= 0 || p <= 0) return null
+  return redondear((p - c) / c * 100, 1)
+}
+
+/** Precio de venta que da la utilidad % pedida sobre el costo. */
+export function precioPorUtilidad(costo: number, utilidad: number): number {
+  return redondear((Number(costo) || 0) * (1 + (Number(utilidad) || 0) / 100))
 }

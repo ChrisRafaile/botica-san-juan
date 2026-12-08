@@ -14,6 +14,7 @@
  *   ↑ ↓       moverse por los resultados
  *   Enter     agregar el producto marcado
  *   1 2 3     elegir presentación mientras se navega (unidad/blíster/caja)
+ *   F11       editar el precio unitario (P.U.) de la línea seleccionada
  *   F4        cobrar
  *   F8        datos del cliente
  *   Supr      quitar la línea seleccionada
@@ -26,12 +27,13 @@
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import {
   Search, ShoppingCart, Trash2, User, Receipt, TriangleAlert,
-  Package, X, CircleCheck, Keyboard, Loader, QrCode, Printer, ScanBarcode,
+  Package, X, CircleCheck, Keyboard, Loader, QrCode, Printer, ScanBarcode, Pencil,
 } from 'lucide-vue-next'
 import {
-  usePuntoVenta, MEDIOS_PAGO, daVuelto,
+  usePuntoVenta, MEDIOS_PAGO, daVuelto, precioDeLinea,
   type ProductoPos, type FormaVenta, type MedioPago, type LineaPago,
 } from '../composables/usePuntoVenta'
+import ClientePosPanel from '../components/ClientePosPanel.vue'
 import { useAdminToast } from '../composables/useAdminToast'
 import BoticaButton from '../components/ui/BoticaButton.vue'
 import BoticaBadge from '../components/ui/BoticaBadge.vue'
@@ -58,7 +60,7 @@ import type { ComprobanteEmitido, NotaVentaEmitida, TipoComprobante, VentaLocal 
 
 const {
   lineas, resultados, catalogo, cargandoCatalogo, cargarCatalogo, desdeCatalogoLocal, buscando, registrando, cliente, totales, carritoRecuperado,
-  buscar, buscarPorCodigo, limpiarBusqueda, agregar, cambiarCantidad, quitar, vaciar,
+  buscar, buscarPorCodigo, limpiarBusqueda, agregar, cambiarCantidad, cambiarForma, cambiarPrecio, quitar, vaciar,
   verificar, registrar,
 } = usePuntoVenta()
 
@@ -91,6 +93,44 @@ const termino = ref('')
 const campoBusqueda = ref<HTMLInputElement | null>(null)
 const indiceMarcado = ref(0)
 const lineaSeleccionada = ref<string | null>(null)
+
+/* Edición del P.U.: clic en el precio de la línea o F11 sobre la seleccionada.
+   Enter guarda, Esc deja el precio como estaba. */
+const lineaEditandoPrecio = ref<string | null>(null)
+const precioEnEdicion = ref<string>('')
+
+function editarPrecio(clave: string) {
+  const linea = lineas.value.find((l) => l.clave === clave)
+  if (!linea) return
+  lineaSeleccionada.value = clave
+  lineaEditandoPrecio.value = clave
+  precioEnEdicion.value = precioDeLinea(linea).toFixed(2)
+  nextTick(() => {
+    const campo = document.querySelector<HTMLInputElement>('[data-prueba="editar-precio"]')
+    campo?.focus()
+    campo?.select()
+  })
+}
+
+function guardarPrecio() {
+  if (!lineaEditandoPrecio.value) return
+  const valor = Number(precioEnEdicion.value.replace(',', '.'))
+  cambiarPrecio(lineaEditandoPrecio.value, Number.isFinite(valor) && valor > 0 ? valor : null)
+  lineaEditandoPrecio.value = null
+  enfocarBusqueda()
+}
+
+function cancelarPrecio() {
+  lineaEditandoPrecio.value = null
+  enfocarBusqueda()
+}
+
+/** "31/08/2028" a partir de "2028-08-31". */
+function fechaCorta(iso: string | null | undefined): string {
+  if (!iso) return ''
+  const [a, m, d] = iso.slice(0, 10).split('-')
+  return `${d}/${m}/${a}`
+}
 const panelCliente = ref(false)
 const panelAtajos = ref(false)
 const confirmacionParcial = ref<null | { faltantes: number; total: number }>(null)
@@ -449,7 +489,8 @@ async function confirmarCobro(confirmarParcial = false) {
           unidad_venta: l.forma.unidad_venta,
           cantidad: l.cantidad,
           nombre: l.producto.nombre,
-          precio_unitario: l.forma.precio,
+          precio_unitario: precioDeLinea(l),
+          ...(l.precio_editado ? { precio_editado: true } : {}),
         })),
         pagos: armarPagos(),
         total: totales.value.total,
@@ -717,6 +758,15 @@ function alPulsar(evento: KeyboardEvent) {
       evento.preventDefault()
       panelCliente.value = !panelCliente.value
       break
+
+    case 'F11': {
+      /* Editar el P.U. de la línea seleccionada (o de la última agregada),
+         como en SYSVGES. */
+      evento.preventDefault()
+      const clave = lineaSeleccionada.value ?? lineas.value[lineas.value.length - 1]?.clave
+      if (clave) editarPrecio(clave)
+      break
+    }
 
     case 'F1':
       evento.preventDefault()
@@ -1022,6 +1072,36 @@ const etiquetaForma: Record<string, string> = {
                 >×{{ forma.factor_unidades }}</span>
               </button>
             </div>
+
+            <!-- Lo que el vendedor le dice al cliente sin ir al anaquel: qué
+                 lote sale, cuándo vence, qué es y cómo se toma. -->
+            <div
+              v-if="producto.lote_fefo || producto.principio_activo || producto.indicaciones"
+              class="mt-1.5 space-y-0.5 text-xs text-texto-secundario"
+              data-prueba="info-mostrador"
+            >
+              <p
+                v-if="producto.lote_fefo"
+                class="truncate"
+              >
+                Lote <span class="font-mono">{{ producto.lote_fefo.codigo_lote }}</span>
+                <template v-if="producto.lote_fefo.fecha_vencimiento">
+                  · vence {{ fechaCorta(producto.lote_fefo.fecha_vencimiento) }}
+                </template>
+              </p>
+              <p
+                v-if="producto.principio_activo"
+                class="truncate"
+              >
+                <span class="text-texto-terciario">P. activo:</span> {{ producto.principio_activo }}
+              </p>
+              <p
+                v-if="producto.indicaciones"
+                class="line-clamp-2"
+              >
+                <span class="text-texto-terciario">Indicaciones:</span> {{ producto.indicaciones }}
+              </p>
+            </div>
           </li>
         </ul>
       </div>
@@ -1184,13 +1264,66 @@ const etiquetaForma: Record<string, string> = {
                 <p class="truncate font-medium text-texto-primario">
                   {{ linea.producto.nombre }}
                 </p>
-                <p class="mt-0.5 text-xs text-texto-terciario">
-                  {{ etiquetaForma[linea.forma.unidad_venta] }} ·
-                  {{ soles(linea.forma.precio) }} c/u
+                <div class="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-texto-terciario">
+                  <!-- Unidades o cajas: cambia la presentación sin perder la cantidad. -->
+                  <div
+                    v-if="linea.producto.formas_venta.length > 1"
+                    class="inline-flex overflow-hidden rounded-md border border-borde-base"
+                    role="radiogroup"
+                    :aria-label="`Presentación de ${linea.producto.nombre}`"
+                  >
+                    <button
+                      v-for="forma in linea.producto.formas_venta"
+                      :key="forma.unidad_venta"
+                      type="button"
+                      role="radio"
+                      :aria-checked="forma.unidad_venta === linea.forma.unidad_venta"
+                      class="px-1.5 py-0.5 text-2xs font-medium transition-colors"
+                      :class="forma.unidad_venta === linea.forma.unidad_venta
+                        ? 'bg-botica-600 text-white'
+                        : 'bg-superficie-hundida text-texto-secundario hover:bg-superficie-interactiva'"
+                      :data-prueba="`forma-${forma.unidad_venta}`"
+                      @click.stop="cambiarForma(linea.clave, forma)"
+                    >
+                      {{ etiquetaForma[forma.unidad_venta] }}<template v-if="forma.factor_unidades > 1">
+                        ×{{ forma.factor_unidades }}
+                      </template>
+                    </button>
+                  </div>
+                  <span v-else>{{ etiquetaForma[linea.forma.unidad_venta] }}</span>
+
+                  <!-- P.U.: clic para editarlo (o F11 sobre la línea). -->
+                  <input
+                    v-if="lineaEditandoPrecio === linea.clave"
+                    v-model="precioEnEdicion"
+                    type="text"
+                    inputmode="decimal"
+                    data-prueba="editar-precio"
+                    :aria-label="`Precio unitario de ${linea.producto.nombre}`"
+                    class="cifras-tabulares h-6 w-20 rounded border border-borde-marca bg-superficie-hundida px-1.5 text-right text-xs text-texto-primario outline-none"
+                    @click.stop
+                    @keydown.enter.prevent.stop="guardarPrecio()"
+                    @keydown.esc.prevent.stop="cancelarPrecio()"
+                    @blur="guardarPrecio()"
+                  >
+                  <button
+                    v-else
+                    type="button"
+                    class="inline-flex items-center gap-1 rounded px-1 py-0.5 hover:bg-superficie-interactiva"
+                    :class="linea.precio_editado ? 'font-semibold text-alerta-700 dark:text-alerta-500' : ''"
+                    :title="linea.precio_editado ? `Precio editado (ficha: ${soles(linea.forma.precio)}) · F11` : 'Editar precio unitario · F11'"
+                    @click.stop="editarPrecio(linea.clave)"
+                  >
+                    P.U. {{ soles(precioDeLinea(linea)) }}
+                    <Pencil
+                      class="size-3"
+                      aria-hidden="true"
+                    />
+                  </button>
                   <template v-if="linea.forma.factor_unidades > 1">
-                    · {{ linea.forma.factor_unidades }} unidades
+                    · {{ linea.forma.factor_unidades }} und c/u
                   </template>
-                </p>
+                </div>
 
                 <p
                   v-if="linea.disponibilidad && linea.disponibilidad.faltante > 0"
@@ -1215,7 +1348,7 @@ const etiquetaForma: Record<string, string> = {
                   @input="cambiarCantidad(linea.clave, Number(($event.target as HTMLInputElement).value))"
                 >
                 <span class="cifras-tabulares w-20 text-right text-sm font-semibold text-texto-primario">
-                  {{ soles(linea.forma.precio * linea.cantidad) }}
+                  {{ soles(precioDeLinea(linea) * linea.cantidad) }}
                 </span>
                 <BoticaButton
                   tamano="sm"
@@ -1256,42 +1389,9 @@ const etiquetaForma: Record<string, string> = {
 
         <div
           v-if="panelCliente"
-          class="mt-3 space-y-2 border-t border-borde-sutil pt-3"
+          class="mt-3 border-t border-borde-sutil pt-3"
         >
-          <input
-            v-model="cliente.nombre"
-            type="text"
-            placeholder="Nombre o razón social"
-            aria-label="Nombre del cliente"
-            class="h-9 w-full rounded-lg border border-borde-base bg-superficie-hundida px-2.5 text-sm text-texto-primario outline-none focus:border-borde-marca"
-          >
-          <div class="flex gap-2">
-            <select
-              v-model="cliente.tipo_documento"
-              aria-label="Tipo de documento"
-              class="h-9 w-28 rounded-lg border border-borde-base bg-superficie-hundida px-2 text-sm text-texto-primario outline-none focus:border-borde-marca"
-            >
-              <option value="sin_documento">
-                Ninguno
-              </option>
-              <option value="dni">
-                DNI
-              </option>
-              <option value="ruc">
-                RUC
-              </option>
-              <option value="ce">
-                C.E.
-              </option>
-            </select>
-            <input
-              v-model="cliente.documento"
-              type="text"
-              placeholder="Número"
-              aria-label="Número de documento"
-              class="h-9 flex-1 rounded-lg border border-borde-base bg-superficie-hundida px-2.5 text-sm text-texto-primario outline-none focus:border-borde-marca"
-            >
-          </div>
+          <ClientePosPanel v-model="cliente" />
         </div>
       </div>
 
@@ -1557,6 +1657,7 @@ const etiquetaForma: Record<string, string> = {
                   ['1 2 3', 'Elegir presentación'],
                   ['F4', 'Cobrar'],
                   ['F8', 'Datos del cliente'],
+                  ['F11', 'Editar precio de la línea'],
                   ['Supr', 'Quitar la línea seleccionada'],
                   ['Esc', 'Cerrar o limpiar'],
                 ]"
@@ -1675,41 +1776,10 @@ const etiquetaForma: Record<string, string> = {
 
               <!-- Datos del cliente: los mismos del panel lateral, a mano aquí
                    porque es donde se descubre que faltan. -->
-              <div class="mt-2 grid grid-cols-[7rem_1fr] gap-2">
-                <select
-                  v-model="cliente.tipo_documento"
-                  aria-label="Tipo de documento del cliente"
-                  class="h-9 rounded-lg border border-borde-base bg-superficie-elevada px-2 text-sm text-texto-primario"
-                >
-                  <option value="sin_documento">
-                    Ninguno
-                  </option>
-                  <option value="dni">
-                    DNI
-                  </option>
-                  <option value="ruc">
-                    RUC
-                  </option>
-                  <option value="ce">
-                    C.E.
-                  </option>
-                </select>
-                <input
-                  v-model="cliente.documento"
-                  type="text"
-                  inputmode="numeric"
-                  maxlength="20"
-                  aria-label="Número de documento del cliente"
-                  placeholder="Número de documento"
-                  class="h-9 rounded-lg border border-borde-base bg-superficie-elevada px-2.5 text-sm text-texto-primario"
-                />
-                <input
-                  v-model="cliente.nombre"
-                  type="text"
-                  maxlength="255"
-                  aria-label="Nombre o razón social del cliente"
-                  :placeholder="tipoComprobante === 'factura' ? 'Razón social' : 'Nombre (opcional)'"
-                  class="col-span-2 h-9 rounded-lg border border-borde-base bg-superficie-elevada px-2.5 text-sm text-texto-primario"
+              <div class="mt-2">
+                <ClientePosPanel
+                  v-model="cliente"
+                  compacto
                 />
               </div>
 

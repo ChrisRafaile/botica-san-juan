@@ -61,6 +61,10 @@ export interface ProductoPos {
   /** Ruta de la foto tal como la guarda la base (también en el catálogo local). */
   imagen?: string | null
   categoria_id?: number | null
+  /** Indicaciones o dosis rápida para decírselas al cliente. */
+  indicaciones?: string | null
+  /** Lote que saldrá primero al vender (FEFO). Sin red no se conoce. */
+  lote_fefo?: { codigo_lote: string; fecha_vencimiento: string | null } | null
 }
 
 /** Una línea del carrito, ya resuelta a precio y unidades. */
@@ -71,6 +75,12 @@ export interface LineaVenta {
   producto: ProductoPos
   forma: FormaVenta
   cantidad: number
+  /**
+   * Precio unitario (P.U.) editado en la caja para la forma de la línea, con
+   * IGV. Null o ausente: vale el de la ficha. Solo este viaja al servidor; el
+   * de la ficha lo pone el propio servidor con su tabla.
+   */
+  precio_editado?: number | null
   /** Resultado de la última verificación contra el servidor. */
   disponibilidad?: {
     faltante: number
@@ -109,6 +119,11 @@ export function daVuelto(medio: MedioPago): boolean {
 }
 
 const TASA_IGV = 0.18
+
+/** Precio unitario que vale para la línea: el editado en caja o el de la ficha. */
+export function precioDeLinea(linea: Pick<LineaVenta, 'forma' | 'precio_editado'>): number {
+  return linea.precio_editado ?? linea.forma.precio
+}
 
 /* --------------------------------------------------------------------------
    Supervivencia del carrito
@@ -404,6 +419,45 @@ export function usePuntoVenta() {
     linea.cantidad = cantidad
   }
 
+  /**
+   * Cambia la presentación de una línea (unidad ↔ caja) sin perder la
+   * cantidad. Si ya hay otra línea del mismo producto en esa presentación,
+   * se suman en una sola. El precio editado no sobrevive al cambio: era el
+   * de la otra presentación.
+   */
+  function cambiarForma(clave: string, forma: FormaVenta): void {
+    const linea = lineas.value.find((l) => l.clave === clave)
+    if (!linea || linea.forma.unidad_venta === forma.unidad_venta) return
+
+    const nuevaClave = claveDe(linea.producto.id, forma.unidad_venta)
+    const destino = lineas.value.find((l) => l.clave === nuevaClave)
+
+    if (destino) {
+      destino.cantidad += linea.cantidad
+      quitar(clave)
+      return
+    }
+
+    linea.clave = nuevaClave
+    linea.forma = forma
+    linea.precio_editado = null
+    linea.disponibilidad = undefined
+  }
+
+  /** Edita el P.U. de una línea; null o el mismo de la ficha lo restablece. */
+  function cambiarPrecio(clave: string, precio: number | null): void {
+    const linea = lineas.value.find((l) => l.clave === clave)
+    if (!linea) return
+
+    if (precio === null || !Number.isFinite(precio) || precio <= 0
+        || Math.abs(precio - linea.forma.precio) < 0.005) {
+      linea.precio_editado = null
+      return
+    }
+
+    linea.precio_editado = Math.round(precio * 100) / 100
+  }
+
   function quitar(clave: string): void {
     lineas.value = lineas.value.filter((l) => l.clave !== clave)
   }
@@ -425,7 +479,7 @@ export function usePuntoVenta() {
     for (const linea of lineas.value) {
       /* El importe depende de la presentación; el tratamiento tributario, no.
          La afectación se lee del PRODUCTO aunque se esté vendiendo en caja. */
-      const importe = linea.forma.precio * linea.cantidad
+      const importe = precioDeLinea(linea) * linea.cantidad
 
       switch (linea.producto.tipo_afectacion_igv) {
         case '20':
@@ -470,6 +524,7 @@ export function usePuntoVenta() {
       producto_id: l.producto.id,
       unidad_venta: l.forma.unidad_venta,
       cantidad: l.cantidad,
+      ...(l.precio_editado ? { precio_unitario: l.precio_editado } : {}),
     })),
   )
 
@@ -548,12 +603,16 @@ export function usePuntoVenta() {
     registrando,
     cliente,
     totales,
+    /** Lo que se manda al servidor (expuesto para las pruebas). */
+    itemsParaApi,
     carritoRecuperado,
     buscar,
     buscarPorCodigo,
     limpiarBusqueda,
     agregar,
     cambiarCantidad,
+    cambiarForma,
+    cambiarPrecio,
     quitar,
     vaciar,
     verificar,

@@ -101,6 +101,16 @@ return [
         'timeout' => env('IZIPAY_TIMEOUT', 20),
     ],
 
+    /* Consulta de DNI (RENIEC) y RUC (SUNAT) para autocompletar clientes.
+       Decolecta es el servicio que antes se llamaba apis.net.pe; el token se
+       genera en decolecta.com/profile. Sin token la consulta responde 503 y
+       el cliente se digita a mano. Ver App\Services\ConsultaDocumentos. */
+    'decolecta' => [
+        'token' => env('DECOLECTA_TOKEN'),
+        'url' => env('DECOLECTA_URL', 'https://api.decolecta.com'),
+        'timeout' => (int) env('DECOLECTA_TIMEOUT', 8),
+    ],
+
     'sunat' => [
         /* simulado | beta | produccion | api (historico). `base_url` es la del
            microservicio OSE-Greenter, nunca la de SUNAT. Ver SunatClient. */

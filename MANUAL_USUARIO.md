@@ -1,6 +1,6 @@
 # Manual de usuario · Botica San Juan
 
-Versión 1.0.8 · diciembre de 2026
+Versión 1.0.9 · diciembre de 2026
 
 Este manual es para el dueño y para el personal de mostrador. Está ordenado
 por tareas: busque lo que va a hacer y siga los pasos en orden.
@@ -192,6 +192,26 @@ Para cada producto, el sistema toma primero el lote que **vence antes** (FEFO).
 Si ese lote está por vencer, aparece un aviso con los días que le quedan. No
 hace falta elegir el lote a mano.
 
+Debajo de cada resultado se ve lo que necesita para atender sin ir al anaquel:
+el **lote** que va a salir y su **fecha de vencimiento**, el **principio
+activo** y las **indicaciones o dosis** si están cargadas en la ficha.
+
+### Vender por unidad o por caja
+
+Los productos que se venden sueltos o en caja (por ejemplo, **MAGNESOL NARANJA
+5G X33**: el sobre a S/ 1.00 o la caja de 33 a S/ 33.00) muestran los dos
+botones en el buscador. En el carrito, cada renglón tiene los botones
+**Unidad** y **Caja ×N** para cambiar la presentación sin borrar la línea; la
+cantidad se mantiene.
+
+### Cambiar el precio de una línea
+
+Haga clic en el **P.U.** del renglón, o seleccione el renglón y pulse **F11**.
+Escriba el precio y pulse **Enter** (**Esc** lo deja como estaba). El importe y
+el total se recalculan al momento. Un precio cambiado se ve resaltado y, al
+pasar el mouse, muestra el precio de la ficha. Para volver al de la ficha,
+escriba ese mismo precio.
+
 ### Atajos de teclado
 
 Pulse **F1** en el Punto de venta para ver u ocultar esta lista en pantalla.
@@ -207,6 +227,7 @@ Pulse **F1** en el Punto de venta para ver u ocultar esta lista en pantalla.
 | **1 2 3** | Agrega el producto marcado en la presentación 1, 2 o 3 (unidad, blíster o caja, según el producto) |
 | **F4** | Abre el cobro |
 | **F8** | Abre o cierra los datos del cliente |
+| **F11** | Cambia el precio unitario de la línea seleccionada |
 | **Supr** | Quita del carrito la línea seleccionada |
 | **Esc** | Cierra el panel abierto o limpia la búsqueda |
 
@@ -248,6 +269,22 @@ Enter, escriba, Enter, sin tocar el mouse.
    el cliente paga con el importe exacto.
 6. Si el cliente paga con dos medios, use **El cliente divide el pago**.
 7. Confirme con **Enter**. **Esc** cancela.
+
+### Datos del cliente: DNI y RUC
+
+Pulse **F8** (o el nombre del cliente, a la derecha). Escriba el **DNI** (8
+dígitos) o el **RUC** (11 dígitos): al completar los dígitos el sistema consulta
+solo a RENIEC o a SUNAT y llena el nombre o la razón social; con RUC también la
+dirección, el distrito, la provincia y el departamento. El botón **RENIEC /
+SUNAT** repite la consulta. Pulse **Guardar y asignar** para dejar el cliente
+registrado y puesto en la venta en un solo paso; la próxima vez aparece al
+escribir su nombre o su documento, sin consultar de nuevo.
+
+Si la consulta no responde (sin internet, por ejemplo), el sistema lo dice y
+usted escribe los datos a mano: la venta nunca se bloquea por esto.
+
+Los clientes guardados se ven y se corrigen en **Clientes → Clientes de
+mostrador**, donde también hay un botón **Nuevo cliente** con la misma consulta.
 
 ### Nota de venta
 
@@ -311,19 +348,29 @@ la venta se registra solo por lo que el cliente se lleva.
 2. Complete nombre, presentación, laboratorio, categoría, precio y stock
    mínimo. La **concentración** es opcional: déjela vacía en jabones, pañales,
    cremas y demás productos que no la tienen.
-3. **Afectación IGV:** **Gravado (18 %)** es lo normal. Elija **Exonerado** o
+3. **Principio activo:** al escribir, el sistema sugiere los que ya existen;
+   elija uno para que no quede escrito de dos maneras. En **Indicaciones /
+   dosis rápida** escriba lo que se le dice al cliente (por ejemplo «1 tableta
+   cada 8 horas»): aparece en el Punto de venta al buscar el producto.
+   **Utilidad %:** debajo del precio verá el **Costo unitario** (el del último
+   lote, o el del lote inicial al crear) y la utilidad. Si cambia la utilidad,
+   el precio se recalcula; si cambia el precio, la utilidad también.
+   **Venta por unidad y caja:** marque la venta fraccionada y escriba cuántas
+   unidades trae la caja. Deje **Unidades por blíster** en 1 si el producto no
+   tiene blíster.
+4. **Afectación IGV:** **Gravado (18 %)** es lo normal. Elija **Exonerado** o
    **Inafecto** solo si el contador lo confirmó, porque cambia el IGV de la
    boleta.
-4. **Código de barras:** escríbalo, léalo con la pistola o pulse **Escanear
+5. **Código de barras:** escríbalo, léalo con la pistola o pulse **Escanear
    código del producto**. Si el código es conocido, el sistema sugiere el
    nombre y la marca. Dos productos no pueden tener el mismo código.
-5. **Solo al crear: Lote y vencimiento inicial.** Si escribe un **Stock**
+6. **Solo al crear: Lote y vencimiento inicial.** Si escribe un **Stock**
    mayor que 0, llene debajo el **N° Lote**, la **Fecha de vencimiento** y el
    **Costo unitario** tal como vienen en la caja. Ese stock entra en ese lote y
    queda en el historial como «Stock inicial al crear el producto». Si deja
    vacío el número, el lote se llama **LOTE-INICIAL**. Con stock 0 no se crea
    ningún lote.
-6. Pulse **Guardar**.
+7. Pulse **Guardar**.
 
 El stock **no** se cambia desde esta ficha cuando el producto tiene lotes: se
 ajusta desde **Inventario** (ver abajo), para que quede registrado.
@@ -389,9 +436,12 @@ renglones: el detalle muestra los lotes que entraron con ellas.
 
 1. Pulse **Nueva compra**.
 2. **Cabecera**, tal como dice la factura:
+    - **Tipo de documento:** Factura, Liquidación, Boleta de compra o Guía de
+      remisión.
     - **Proveedor**, **N° factura** (por ejemplo `F002-00018744`) y **Guía de
       remisión** (por ejemplo `T002-00020763`).
-    - **Fecha de emisión** y **Vencimiento del pago**.
+    - **Fecha de emisión**, **Ingreso de mercadería** (el día que llegó, si es
+      otro) y **Vencimiento del pago**.
     - **Condición de pago:** Contra entrega, Contado o Crédito.
     - **Los costos vienen Con IGV o Sin IGV:** mire si los precios de la factura
       ya incluyen el IGV. Si elige **Sin IGV**, el sistema le suma el 18 %. Los
@@ -407,7 +457,19 @@ renglones: el detalle muestra los lotes que entraron con ellas.
       **Importe** del renglón y el costo de cada unidad.
     - **P. venta:** debajo se ve el precio actual. Cámbielo solo si el precio
       al público sube o baja con esta compra.
-4. Revise que el **Total** de abajo coincida con el de la factura.
+    - **Utilidad %:** la ganancia del P. venta sobre el costo de cada unidad.
+      Si escribe otra utilidad, el P. venta se recalcula.
+
+   Si el producto aún no existe, pulse **Nuevo producto**: se abre la ficha
+   encima de la compra, y al guardarla el producto entra como renglón sin
+   perder lo que ya escribió.
+4. Abajo, junto al total, complete lo que traiga la factura:
+    - **Descuento** global, en **%** o en **S/**.
+    - **Percepción %:** el sistema muestra el monto.
+    - **Flete S/.**
+
+   El descuento y el flete también se reparten en el costo de cada unidad que
+   entra al inventario. Revise que el **Total** coincida con el de la factura.
 5. Elija cómo guardar:
     - **Guardar borrador:** no toca el inventario. Sirve para completarla
       después; se puede editar.

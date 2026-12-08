@@ -268,6 +268,7 @@ class ProductoController extends Controller
             'codigo_barras' => 'nullable|string|max:64|unique:productos,codigo_barras',
             'codigo_digemid' => 'nullable|string|max:64',
             'principio_activo' => 'nullable|string|max:255',
+            'indicaciones' => 'nullable|string|max:500',
             'requiere_receta' => 'nullable|boolean',
             'laboratorio_fabricante' => 'nullable|string|max:255',
             /* Afectación IGV (catálogo 07): 10 gravado, 20 exonerado, 30
@@ -323,7 +324,38 @@ class ProductoController extends Controller
     public function show(string $id)
     {
         $producto = Producto::with(['categoria:id,nombre', 'subcategoria:id,nombre', 'digemidCatalogo:id,codigo_digemid,nombre_producto,precio_maximo_regulado'])->findOrFail($id);
+
+        /* Costo de referencia para calcular la utilidad en la ficha: el del
+           último lote que entró con costo. Un producto sin compras no tiene. */
+        $producto->setAttribute('costo_referencia', \App\Models\Lote::query()
+            ->where('producto_id', $producto->id)
+            ->whereNotNull('costo_unitario')
+            ->where('costo_unitario', '>', 0)
+            ->orderByDesc('id')
+            ->value('costo_unitario'));
+
         return response()->json($producto);
+    }
+
+    /**
+     * Principios activos ya usados en el catálogo, para autocompletar.
+     *
+     * GET /api/productos-principios-activos?q=para
+     */
+    public function principiosActivos(Request $request)
+    {
+        $q = trim((string) $request->query('q', ''));
+
+        $nombres = Producto::query()
+            ->whereNotNull('principio_activo')
+            ->where('principio_activo', '<>', '')
+            ->when($q !== '', fn ($c) => $c->where('principio_activo', 'ilike', '%'.$q.'%'))
+            ->distinct()
+            ->orderBy('principio_activo')
+            ->limit(500)
+            ->pluck('principio_activo');
+
+        return response()->json(['data' => $nombres->values()]);
     }
 
     /**
@@ -356,6 +388,7 @@ class ProductoController extends Controller
             'codigo_barras' => 'nullable|string|max:64|unique:productos,codigo_barras,' . $id,
             'codigo_digemid' => 'nullable|string|max:64',
             'principio_activo' => 'nullable|string|max:255',
+            'indicaciones' => 'nullable|string|max:500',
             'requiere_receta' => 'nullable|boolean',
             'laboratorio_fabricante' => 'nullable|string|max:255',
             /* Afectación IGV (catálogo 07): 10 gravado, 20 exonerado, 30

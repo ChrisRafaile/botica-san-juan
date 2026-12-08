@@ -53,7 +53,7 @@ class VentaService
      * avisar "pediste 10, solo hay 7" antes de que el cliente pague. No
      * modifica nada.
      *
-     * @param  array<int, array{producto_id:int, unidad_venta:string, cantidad:int}>  $items
+     * @param  array<int, array{producto_id:int, unidad_venta:string, cantidad:int, precio_unitario?:float|null}>  $items
      */
     public function verificarDisponibilidad(array $items): array
     {
@@ -249,6 +249,16 @@ class VentaService
                 }
 
                 $precioUnidadVenta = $this->inventario->precioUnidadVenta($producto, $unidadVentaFinal);
+
+                /* Precio editado en la caja (P.U.). Vale para la forma pedida;
+                   si la entrega parcial obligó a facturar en unidades sueltas,
+                   se reparte por unidad para no cobrar de más ni de menos. */
+                if (isset($item['precio_unitario']) && (float) $item['precio_unitario'] > 0) {
+                    $editado = (float) $item['precio_unitario'];
+                    $precioUnidadVenta = $unidadVentaFinal === $unidadVenta
+                        ? round($editado, 2)
+                        : round($editado / max(1, $factor), 2);
+                }
                 $subtotal          = round($precioUnidadVenta * $cantidadFinal, 2);
 
                 /* La afectación es del PRODUCTO, no de la presentación: la

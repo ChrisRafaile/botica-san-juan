@@ -22,6 +22,15 @@ use Illuminate\Validation\ValidationException;
  *   importe        = valor + igv                         → lo que se paga
  *   costo base     = importe / unidades                  → costo de cada unidad
  *
+ * Sobre la suma de las líneas, la cabecera aplica como en SYSVGES:
+ *   descuento global  por % o en soles          → baja lo que se paga
+ *   percepción        % sobre lo neto           → se paga, pero no es costo
+ *   flete             en soles                  → se paga y sí es costo
+ *   total             = líneas − descuento + percepción + flete
+ * El descuento y el flete se reparten en el costo base de cada unidad (lo que
+ * de verdad costó tenerla en la botica); la percepción no, porque es un
+ * adelanto del IGV que se recupera.
+ *
  * Mientras la compra es borrador solo se guarda. Al recibirla, cada ítem entra
  * al inventario con InventarioService::ingresar(): suma al lote del mismo
  * código o lo crea, con su vencimiento y costo, y deja el movimiento `compra`
@@ -55,8 +64,9 @@ class CompraService
             }
 
             $cabecera = collect($datos)->only([
-                'proveedor_id', 'numero_compra', 'numero_factura', 'guia_remision', 'fecha_compra',
-                'fecha_vencimiento_pago', 'condicion_pago', 'precios_incluyen_igv', 'observaciones', 'total',
+                'proveedor_id', 'numero_compra', 'tipo_documento', 'numero_factura', 'guia_remision', 'fecha_compra',
+                'fecha_ingreso', 'fecha_vencimiento_pago', 'condicion_pago', 'precios_incluyen_igv', 'observaciones', 'total',
+                'descuento_tipo', 'descuento_valor', 'percepcion_pct', 'flete',
             ])->all();
             /* La recepción la hace recibir(): aquí la compra queda en borrador
                (o anulada) para que el stock entre una sola vez. */
@@ -72,6 +82,9 @@ class CompraService
 
             if (is_array($items)) {
                 $this->reemplazarItems($compra, $items);
+            }
+            if (is_array($items) || $compra->detalles()->exists()) {
+                $this->recalcularTotales($compra);
             }
 
             if ($estadoPedido === 'recibida') {
@@ -173,9 +186,6 @@ class CompraService
 
         $productos = Producto::whereIn('id', collect($items)->pluck('producto_id'))->get()->keyBy('id');
         $conIgv = (bool) $compra->precios_incluyen_igv;
-        $subtotal = 0.0;
-        $igv = 0.0;
-        $total = 0.0;
 
         foreach ($items as $item) {
             $producto = $productos[(int) $item['producto_id']];
@@ -200,15 +210,68 @@ class CompraService
                 'precio_venta' => isset($item['precio_venta']) && $item['precio_venta'] !== '' ? (float) $item['precio_venta'] : null,
             ] + $linea);
 
-            $subtotal += $linea['valor'];
-            $igv += $linea['igv'];
-            $total += $linea['importe'];
+        }
+    }
+
+    /**
+     * Totales de la cabecera a partir de las líneas guardadas.
+     *
+     * Público para la vista previa y las pruebas.
+     *
+     * @return array{lineas: float, descuento_monto: float, percepcion_monto: float, flete: float, total: float, factor_costo: float}
+     */
+    public function totalesCabecera(float $lineas, string $descuentoTipo, float $descuentoValor, float $percepcionPct, float $flete): array
+    {
+        $descuento = $descuentoTipo === 'monto'
+            ? min(max(0, $descuentoValor), $lineas)
+            : round($lineas * min(100, max(0, $descuentoValor)) / 100, 2);
+        $neto = round($lineas - $descuento, 2);
+        $percepcion = round($neto * max(0, $percepcionPct) / 100, 2);
+        $flete = round(max(0, $flete), 2);
+
+        return [
+            'lineas' => round($lineas, 2),
+            'descuento_monto' => round($descuento, 2),
+            'percepcion_monto' => $percepcion,
+            'flete' => $flete,
+            'total' => round($neto + $percepcion + $flete, 2),
+            /* Cuánto costó de verdad cada sol de mercadería. */
+            'factor_costo' => $lineas > 0 ? ($neto + $flete) / $lineas : 1.0,
+        ];
+    }
+
+    private function recalcularTotales(Compra $compra): void
+    {
+        $detalles = $compra->detalles()->get();
+        $subtotal = (float) $detalles->sum('valor');
+        $lineas = (float) $detalles->sum('importe');
+
+        $t = $this->totalesCabecera(
+            $lineas,
+            (string) ($compra->descuento_tipo ?: 'pct'),
+            (float) $compra->descuento_valor,
+            (float) $compra->percepcion_pct,
+            (float) $compra->flete,
+        );
+
+        /* El descuento global baja base e IGV en la misma proporción. */
+        $proporcion = $lineas > 0 ? ($lineas - $t['descuento_monto']) / $lineas : 1.0;
+
+        foreach ($detalles as $detalle) {
+            $detalle->costo_unitario_base = $detalle->unidades > 0
+                ? round((float) $detalle->importe * $t['factor_costo'] / $detalle->unidades, 4)
+                : 0;
+            $detalle->save();
         }
 
+        $subtotalNeto = round($subtotal * $proporcion, 2);
+
         $compra->forceFill([
-            'subtotal' => round($subtotal, 2),
-            'igv' => round($igv, 2),
-            'total' => round($total, 2),
+            'subtotal' => $subtotalNeto,
+            'igv' => round($lineas - $t['descuento_monto'] - $subtotalNeto, 2),
+            'descuento_monto' => $t['descuento_monto'],
+            'percepcion_monto' => $t['percepcion_monto'],
+            'total' => $t['total'],
         ])->save();
     }
 

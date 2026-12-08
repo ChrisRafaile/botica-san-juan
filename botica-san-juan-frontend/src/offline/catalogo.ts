@@ -36,7 +36,7 @@ const CLAVE_CORTE = 'botica:catalogo-sincronizado-en'
  * caja ignora su marca de corte y baja el catálogo entero una vez.
  */
 const CLAVE_VERSION = 'botica:catalogo-version'
-const VERSION_CATALOGO = '2'
+const VERSION_CATALOGO = '3'
 
 /** Tope de resultados, el mismo que aplica el servidor. */
 const LIMITE = 20
@@ -131,6 +131,7 @@ function aProductoPos(p: ProductoLocal): ProductoPos {
     venta_fraccionada: p.venta_fraccionada,
     formas_venta: formasVenta(p),
     imagen: p.imagen ?? null,
+    indicaciones: p.indicaciones ?? null,
   }
 }
 
@@ -148,9 +149,12 @@ function formasVenta(p: ProductoLocal): FormaVenta[] {
     { unidad_venta: 'unidad', factor_unidades: 1, precio: redondear(p.precio), maximo_vendible: 0, disponible: true },
   ]
 
+  /* Igual que PosController::formasVenta(): un blíster de 1 sería la misma
+     unidad, y la caja existe aunque no haya blíster (equivalencia de
+     SYSVGES: la caja trae `blisters_por_caja` unidades sueltas). */
   const porBlister = p.unidades_por_blister ?? 0
 
-  if (porBlister > 0) {
+  if (porBlister > 1) {
     formas.push({
       unidad_venta: 'blister',
       factor_unidades: porBlister,
@@ -158,19 +162,19 @@ function formasVenta(p: ProductoLocal): FormaVenta[] {
       maximo_vendible: 0,
       disponible: true,
     })
+  }
 
-    const blisters = p.blisters_por_caja ?? 0
+  const blisters = p.blisters_por_caja ?? 0
+  const porCaja = Math.max(1, porBlister) * blisters
 
-    if (blisters > 0) {
-      const porCaja = porBlister * blisters
-      formas.push({
-        unidad_venta: 'caja',
-        factor_unidades: porCaja,
-        precio: redondear(p.precio_caja ?? p.precio * porCaja),
-        maximo_vendible: 0,
-        disponible: true,
-      })
-    }
+  if (blisters > 0 && porCaja > 1) {
+    formas.push({
+      unidad_venta: 'caja',
+      factor_unidades: porCaja,
+      precio: redondear(p.precio_caja ?? p.precio * porCaja),
+      maximo_vendible: 0,
+      disponible: true,
+    })
   }
 
   return formas

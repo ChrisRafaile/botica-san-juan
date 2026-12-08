@@ -12,14 +12,18 @@
  *   vencimiento, costo, descuento y precio de venta.
  * - Al recibir, el servidor ingresa cada ítem en su lote (CompraService).
  */
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, onMounted, ref, watch } from 'vue'
 import { Eye, PackageCheck, Pencil, Plus, Search, Trash2, X, Ban } from 'lucide-vue-next'
 import api from '@/services/api'
 import { useAdminToast } from '../composables/useAdminToast'
 import {
-  CONDICIONES_PAGO, ESTADOS_COMPRA, calcularLinea, factorSugerido, totalesCompra,
-  type CondicionPago, type EstadoCompra,
+  CONDICIONES_PAGO, ESTADOS_COMPRA, TIPOS_DOCUMENTO_COMPRA, calcularLinea, factorSugerido, totalesCompra,
+  totalesCabecera, utilidadPct, precioPorUtilidad,
+  type CondicionPago, type EstadoCompra, type TipoDocumentoCompra, type TipoDescuento,
 } from '../utils/compras'
+
+/* La ficha completa de producto solo se carga si se usa "+ Nuevo producto". */
+const ProductModal = defineAsyncComponent(() => import('./ProductModal.vue'))
 
 interface Proveedor { id: number; nombre: string; ruc?: string | null; activo?: boolean }
 
@@ -70,6 +74,14 @@ interface CompraDetalle extends CompraFila {
   fecha_vencimiento_pago?: string | null
   condicion_pago?: CondicionPago | null
   precios_incluyen_igv?: boolean
+  tipo_documento?: TipoDocumentoCompra
+  fecha_ingreso?: string | null
+  descuento_tipo?: TipoDescuento
+  descuento_valor?: string | number | null
+  descuento_monto?: string | number | null
+  percepcion_pct?: string | number | null
+  percepcion_monto?: string | number | null
+  flete?: string | number | null
   subtotal?: string | null
   igv?: string | null
   editable: boolean
@@ -223,7 +235,20 @@ const form = ref({
   condicion_pago: 'contado' as CondicionPago,
   precios_incluyen_igv: true,
   observaciones: '',
+  ...cabeceraVacia(),
 })
+
+/** Campos de cabecera que trajo la paridad con SYSVGES. */
+function cabeceraVacia() {
+  return {
+    tipo_documento: 'factura' as TipoDocumentoCompra,
+    fecha_ingreso: '',
+    descuento_tipo: 'pct' as TipoDescuento,
+    descuento_valor: 0 as number | string,
+    percepcion_pct: 0 as number | string,
+    flete: 0 as number | string,
+  }
+}
 const items = ref<FilaItem[]>([])
 let claves = 0
 
@@ -231,6 +256,7 @@ function nuevaCompra(): void {
   form.value = {
     id: null, proveedor_id: '', numero_factura: '', guia_remision: '', fecha_compra: hoy(),
     fecha_vencimiento_pago: '', condicion_pago: 'contado', precios_incluyen_igv: true, observaciones: '',
+    ...cabeceraVacia(),
   }
   items.value = []
   busqueda.value = ''
@@ -255,6 +281,12 @@ async function editar(id: number): Promise<void> {
       condicion_pago: data.condicion_pago ?? 'contado',
       precios_incluyen_igv: data.precios_incluyen_igv ?? true,
       observaciones: data.observaciones ?? '',
+      tipo_documento: data.tipo_documento ?? 'factura',
+      fecha_ingreso: data.fecha_ingreso?.slice(0, 10) ?? '',
+      descuento_tipo: data.descuento_tipo ?? 'pct',
+      descuento_valor: Number(data.descuento_valor ?? 0),
+      percepcion_pct: Number(data.percepcion_pct ?? 0),
+      flete: Number(data.flete ?? 0),
     }
     items.value = data.detalles.map((d) => ({
       clave: ++claves,
@@ -325,6 +357,57 @@ const calculos = computed(() => items.value.map((i) => calcularLinea({
   gravado: (i.producto.tipo_afectacion_igv ?? '10') === '10',
 })))
 const totales = computed(() => totalesCompra(calculos.value))
+const cabecera = computed(() => totalesCabecera(
+  totales.value.total,
+  form.value.descuento_tipo,
+  Number(form.value.descuento_valor),
+  Number(form.value.percepcion_pct),
+  Number(form.value.flete),
+))
+
+/** Utilidad % de la fila: precio de venta frente al costo por unidad. */
+function utilidadFila(n: number): number | null {
+  const i = items.value[n]
+  return i ? utilidadPct(calculos.value[n]?.costoUnitarioBase ?? 0, Number(i.precio_venta)) : null
+}
+
+/** Escribir la utilidad recalcula el precio de venta. */
+function cambiarUtilidad(n: number, valor: string): void {
+  const i = items.value[n]
+  const costo = calculos.value[n]?.costoUnitarioBase ?? 0
+  if (!i || costo <= 0 || valor === '' || !Number.isFinite(Number(valor))) return
+  i.precio_venta = precioPorUtilidad(costo, Number(valor))
+}
+
+/* "+ Nuevo producto": la ficha se abre encima de la compra, que sigue
+   abierta con todo lo digitado; al guardar, el producto entra como fila. */
+const productoNuevoAbierto = ref(false)
+const categoriasFicha = ref<{ id: number; name: string }[]>([])
+const subcategoriasFicha = ref<{ id: number; categoria_id: number; name: string }[]>([])
+
+async function abrirProductoNuevo(): Promise<void> {
+  productoNuevoAbierto.value = true
+  if (categoriasFicha.value.length) return
+  try {
+    type Cat = { id: number; nombre: string; categoria_id?: number }
+    const lista = (d: Cat[] | { data: Cat[] }) => (Array.isArray(d) ? d : d.data ?? [])
+    const [cats, subs] = await Promise.all([api.get('/categorias'), api.get('/subcategorias')])
+    categoriasFicha.value = lista(cats.data).map((c) => ({ id: c.id, name: c.nombre }))
+    subcategoriasFicha.value = lista(subs.data).map((c) => ({ id: c.id, categoria_id: c.categoria_id ?? 0, name: c.nombre }))
+  } catch {
+    /* Sin categorías la ficha igual se puede llenar; el servidor avisará. */
+  }
+}
+
+function productoCreado(respuesta: unknown): void {
+  const r = respuesta as { data?: ProductoBusqueda } & ProductoBusqueda
+  const p = (r?.data ?? r) as ProductoBusqueda
+  productoNuevoAbierto.value = false
+  if (p?.id) {
+    agregarProducto(p)
+    notifySuccess('Producto creado', `${p.nombre} se agregó a la compra.`)
+  }
+}
 
 function validar(recibirAhora: boolean): string | null {
   if (!form.value.proveedor_id) return 'Elige el proveedor.'
@@ -332,6 +415,11 @@ function validar(recibirAhora: boolean): string | null {
   if (form.value.fecha_vencimiento_pago && form.value.fecha_vencimiento_pago < form.value.fecha_compra) {
     return 'El vencimiento del pago no puede ser anterior a la emisión.'
   }
+  if (form.value.fecha_ingreso && form.value.fecha_ingreso < form.value.fecha_compra) {
+    return 'El ingreso de la mercadería no puede ser anterior a la emisión.'
+  }
+  if (Number(form.value.percepcion_pct) < 0 || Number(form.value.percepcion_pct) > 10) return 'La percepción va de 0 a 10 %.'
+  if (form.value.descuento_tipo === 'pct' && Number(form.value.descuento_valor) > 100) return 'El descuento no puede pasar de 100 %.'
   for (const [n, i] of items.value.entries()) {
     if (!(Number(i.cantidad) >= 1)) return `Fila ${n + 1}: la cantidad debe ser al menos 1.`
     if (!(Number(i.factor) >= 1)) return `Fila ${n + 1}: las unidades por caja deben ser al menos 1.`
@@ -355,6 +443,12 @@ async function guardar(recibirAhora: boolean): Promise<void> {
     condicion_pago: form.value.condicion_pago,
     precios_incluyen_igv: form.value.precios_incluyen_igv,
     observaciones: form.value.observaciones.trim() || null,
+    tipo_documento: form.value.tipo_documento,
+    fecha_ingreso: form.value.fecha_ingreso || null,
+    descuento_tipo: form.value.descuento_tipo,
+    descuento_valor: Number(form.value.descuento_valor) || 0,
+    percepcion_pct: Number(form.value.percepcion_pct) || 0,
+    flete: Number(form.value.flete) || 0,
     estado: recibirAhora ? 'recibida' : 'borrador',
     items: items.value.map((i) => ({
       producto_id: i.producto.id,
@@ -928,7 +1022,21 @@ onMounted(cargar)
 
         <!-- Cabecera de la factura -->
         <div class="mt-4 grid gap-3 md:grid-cols-4">
-          <label class="text-sm md:col-span-2">
+          <label class="text-sm">
+            <span class="mb-1 block font-medium text-texto-secundario">Tipo de documento</span>
+            <select
+              v-model="form.tipo_documento"
+              data-prueba="compra-tipo-documento"
+              class="h-10 w-full rounded-lg border border-borde-base px-3"
+            >
+              <option
+                v-for="(etiqueta, valor) in TIPOS_DOCUMENTO_COMPRA"
+                :key="valor"
+                :value="valor"
+              >{{ etiqueta }}</option>
+            </select>
+          </label>
+          <label class="text-sm md:col-span-3">
             <span class="mb-1 block font-medium text-texto-secundario">Proveedor *</span>
             <select
               v-model="form.proveedor_id"
@@ -971,6 +1079,16 @@ onMounted(cargar)
               type="date"
               required
               data-prueba="compra-emision"
+              class="h-10 w-full rounded-lg border border-borde-base px-3"
+            />
+          </label>
+          <label class="text-sm">
+            <span class="mb-1 block font-medium text-texto-secundario">Ingreso de mercadería</span>
+            <input
+              v-model="form.fecha_ingreso"
+              type="date"
+              :min="form.fecha_compra"
+              data-prueba="compra-ingreso"
               class="h-10 w-full rounded-lg border border-borde-base px-3"
             />
           </label>
@@ -1030,9 +1148,20 @@ onMounted(cargar)
         </div>
 
         <!-- Ítems -->
-        <h3 class="mt-6 text-sm font-semibold text-texto-primario">
-          Productos de la factura
-        </h3>
+        <div class="mt-6 flex items-center justify-between gap-2">
+          <h3 class="text-sm font-semibold text-texto-primario">
+            Productos de la factura
+          </h3>
+          <button
+            type="button"
+            data-prueba="compra-nuevo-producto"
+            class="inline-flex items-center gap-1 rounded-lg border border-botica-700 px-3 py-1.5 text-sm text-botica-700 hover:bg-botica-50"
+            @click="abrirProductoNuevo()"
+          >
+            <Plus class="size-4" />
+            Nuevo producto
+          </button>
+        </div>
         <div class="relative mt-2">
           <Search
             class="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-texto-terciario"
@@ -1097,6 +1226,9 @@ onMounted(cargar)
                 </th>
                 <th class="py-2 pr-2">
                   P. venta
+                </th>
+                <th class="py-2 pr-2">
+                  Utilidad %
                 </th>
                 <th />
               </tr>
@@ -1208,6 +1340,20 @@ onMounted(cargar)
                     actual {{ soles(i.producto.precio) }}
                   </div>
                 </td>
+                <td class="py-2 pr-2">
+                  <input
+                    :value="utilidadFila(n) ?? ''"
+                    type="number"
+                    step="0.1"
+                    data-prueba="item-utilidad"
+                    :disabled="!(calculos[n]?.costoUnitarioBase)"
+                    :aria-label="`Utilidad por ciento fila ${n + 1}`"
+                    :title="calculos[n]?.costoUnitarioBase ? 'Sobre el costo por unidad; cambiarla recalcula el precio de venta' : 'Escribe primero el costo'"
+                    class="h-9 w-20 rounded border border-borde-base px-2 disabled:opacity-50"
+                    :class="(utilidadFila(n) ?? 0) < 0 ? 'text-peligro-700' : ''"
+                    @change="cambiarUtilidad(n, ($event.target as HTMLInputElement).value)"
+                  />
+                </td>
                 <td class="py-2">
                   <button
                     type="button"
@@ -1221,7 +1367,7 @@ onMounted(cargar)
               </tr>
               <tr v-if="items.length === 0">
                 <td
-                  colspan="10"
+                  colspan="11"
                   class="py-6 text-center text-texto-secundario"
                 >
                   Busca un producto arriba para agregarlo a la factura.
@@ -1260,13 +1406,74 @@ onMounted(cargar)
             </dt><dd class="text-right">
               {{ soles(totales.igv) }}
             </dd>
+            <dt class="text-texto-secundario">
+              <span class="inline-flex items-center gap-1">
+                Descuento
+                <select
+                  v-model="form.descuento_tipo"
+                  data-prueba="compra-descuento-tipo"
+                  aria-label="Tipo de descuento"
+                  class="h-7 rounded border border-borde-base px-1 text-xs"
+                >
+                  <option value="pct">%</option>
+                  <option value="monto">S/</option>
+                </select>
+                <input
+                  v-model="form.descuento_valor"
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  data-prueba="compra-descuento-valor"
+                  aria-label="Descuento global"
+                  class="h-7 w-20 rounded border border-borde-base px-1 text-xs"
+                />
+              </span>
+            </dt><dd class="text-right">
+              − {{ soles(cabecera.descuento) }}
+            </dd>
+            <dt class="text-texto-secundario">
+              <span class="inline-flex items-center gap-1">
+                Percepción %
+                <input
+                  v-model="form.percepcion_pct"
+                  type="number"
+                  min="0"
+                  max="10"
+                  step="0.01"
+                  data-prueba="compra-percepcion"
+                  aria-label="Percepción por ciento"
+                  class="h-7 w-16 rounded border border-borde-base px-1 text-xs"
+                />
+              </span>
+            </dt><dd
+              class="text-right"
+              data-prueba="compra-percepcion-monto"
+            >
+              {{ soles(cabecera.percepcion) }}
+            </dd>
+            <dt class="text-texto-secundario">
+              <span class="inline-flex items-center gap-1">
+                Flete S/
+                <input
+                  v-model="form.flete"
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  data-prueba="compra-flete"
+                  aria-label="Flete"
+                  class="h-7 w-20 rounded border border-borde-base px-1 text-xs"
+                />
+              </span>
+            </dt><dd class="text-right">
+              {{ soles(cabecera.flete) }}
+            </dd>
             <dt class="font-semibold">
               Total
             </dt><dd
               class="text-right font-semibold"
               data-prueba="total-factura"
             >
-              {{ soles(totales.total) }}
+              {{ soles(cabecera.total) }}
             </dd>
           </dl>
         </div>
@@ -1299,5 +1506,14 @@ onMounted(cargar)
         </div>
       </form>
     </div>
+
+    <ProductModal
+      v-if="productoNuevoAbierto"
+      :is-open="productoNuevoAbierto"
+      :categories="categoriasFicha"
+      :subcategories="subcategoriasFicha"
+      @close="productoNuevoAbierto = false"
+      @saved="productoCreado"
+    />
   </div>
 </template>

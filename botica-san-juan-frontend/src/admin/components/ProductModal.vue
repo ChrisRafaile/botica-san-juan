@@ -281,6 +281,40 @@
                     >
                       {{ errors.precio }}
                     </p>
+                    <!-- Utilidad: en ambos sentidos. Cambiar el % recalcula el
+                         precio; cambiar el precio recalcula el %. -->
+                    <div
+                      v-if="!props.readonly"
+                      class="mt-2 flex flex-wrap items-center gap-2 text-sm"
+                      data-test="utilidad"
+                    >
+                      <span class="text-texto-secundario">Costo unitario</span>
+                      <input
+                        v-model="costoUtilidad"
+                        type="number"
+                        step="0.0001"
+                        min="0"
+                        aria-label="Costo unitario para calcular la utilidad"
+                        data-test="utilidad-costo"
+                        class="h-9 w-24 rounded-lg border border-borde-base px-2"
+                      />
+                      <span class="text-texto-secundario">Utilidad %</span>
+                      <input
+                        :value="utilidad ?? ''"
+                        type="number"
+                        step="0.1"
+                        :disabled="!(Number(costoUtilidad) > 0)"
+                        aria-label="Utilidad por ciento"
+                        data-test="utilidad-pct"
+                        class="h-9 w-20 rounded-lg border border-borde-base px-2 disabled:opacity-50"
+                        :class="(utilidad ?? 0) < 0 ? 'text-peligro-600' : ''"
+                        @change="cambiarUtilidad(($event.target as HTMLInputElement).value)"
+                      />
+                      <span
+                        v-if="costoDesde"
+                        class="text-xs text-texto-terciario"
+                      >{{ costoDesde }}</span>
+                    </div>
                   </div>
 
                   <div class="rounded-lg border border-borde-sutil p-4 space-y-3">
@@ -338,7 +372,7 @@
 
                       <div>
                         <label class="block text-sm font-medium text-texto-secundario mb-2">
-                          Blisters por caja
+                          {{ Number(form.unidades_por_blister) > 1 ? 'Blísteres por caja' : 'Unidades por caja' }}
                         </label>
                         <input
                           v-model.number="form.blisters_por_caja"
@@ -347,6 +381,10 @@
                           :disabled="props.readonly"
                           class="w-full px-4 py-3 border border-borde-base rounded-lg focus:ring-2 focus:ring-botica-500/20 focus:border-transparent transition-all disabled:bg-superficie-interactiva disabled:cursor-not-allowed"
                         />
+                        <p class="mt-1 text-xs text-texto-terciario">
+                          Una caja = {{ Math.max(1, Number(form.unidades_por_blister) || 1) * (Number(form.blisters_por_caja) || 1) }} unidades.
+                          Unidades por blíster en 1 = sin blíster.
+                        </p>
                       </div>
 
                       <div>
@@ -466,13 +504,49 @@
                     <label class="block text-sm font-medium text-texto-secundario mb-2">
                       Principio Activo
                     </label>
+                    <!-- Autocompleta con los que ya existen: así "PARACETAMOL" no
+                         termina escrito de cinco maneras distintas. -->
                     <input
                       v-model="form.principio_activo"
                       type="text"
+                      list="principios-activos"
+                      autocomplete="off"
+                      maxlength="255"
                       :disabled="props.readonly"
+                      data-test="principio-activo"
                       class="w-full px-4 py-3 border border-borde-base rounded-lg focus:ring-2 focus:ring-botica-500/20 focus:border-transparent transition-all disabled:bg-superficie-interactiva disabled:cursor-not-allowed"
                       placeholder="Ej: Paracetamol"
+                      @focus="cargarPrincipiosActivos()"
                     />
+                    <datalist id="principios-activos">
+                      <option
+                        v-for="pa in principiosActivos"
+                        :key="pa"
+                        :value="pa"
+                      />
+                    </datalist>
+                  </div>
+
+                  <div>
+                    <label
+                      for="indicaciones"
+                      class="block text-sm font-medium text-texto-secundario mb-2"
+                    >
+                      Indicaciones / dosis rápida
+                    </label>
+                    <textarea
+                      id="indicaciones"
+                      v-model="form.indicaciones"
+                      rows="2"
+                      maxlength="500"
+                      :disabled="props.readonly"
+                      data-test="indicaciones"
+                      class="w-full px-4 py-3 border border-borde-base rounded-lg focus:ring-2 focus:ring-botica-500/20 focus:border-transparent transition-all disabled:bg-superficie-interactiva disabled:cursor-not-allowed"
+                      placeholder="Ej: 1 tableta cada 8 horas después de los alimentos"
+                    />
+                    <p class="mt-1 text-xs text-texto-terciario">
+                      Se muestra en el Punto de venta al buscar el producto.
+                    </p>
                   </div>
 
                   <div>
@@ -882,6 +956,7 @@ import PhotoCapture from '@/components/PhotoCapture.vue'
 import { urlDeMedia } from '@/utils/media'
 import { estandarizarImagen } from '../utils/imagenProducto'
 import { buscarSugerenciaCodigo, type SugerenciaCodigo } from '../utils/sugerenciaCodigo'
+import { precioPorUtilidad, utilidadPct } from '../utils/compras'
 
 // Props
 interface Props {
@@ -923,6 +998,7 @@ interface Product {
   codigo_digemid?: string | null
   codigo_barras?: string | null
   principio_activo?: string | null
+  indicaciones?: string | null
   requiere_receta?: boolean
   laboratorio_fabricante?: string | null
   tipo_afectacion_igv?: '10' | '20' | '30' | null
@@ -964,6 +1040,7 @@ const form = ref({
   codigo_digemid: '',
   codigo_barras: '',
   principio_activo: '',
+  indicaciones: '',
   requiere_receta: false,
   laboratorio_fabricante: '',
   tipo_afectacion_igv: '10',
@@ -982,6 +1059,58 @@ const errors = ref<Record<string, string>>({})
 /* Lote del stock inicial: va aparte del formulario porque solo se envía al
    crear un producto con stock. */
 const loteInicial = ref({ codigo: '', vencimiento: '', costo: '' as string | number })
+
+/* ---- Utilidad % ----------------------------------------------------------
+   La ficha no guarda costo: se toma el del último lote con costo (el
+   servidor lo da como `costo_referencia`) o, al crear, el del lote inicial.
+   Se puede escribir otro para simular. */
+const costoUtilidad = ref<string | number>('')
+const costoDesde = ref('')
+
+const utilidad = computed(() => utilidadPct(Number(costoUtilidad.value), Number(form.value.precio)))
+
+function cambiarUtilidad(valor: string) {
+  if (valor === '' || !Number.isFinite(Number(valor)) || !(Number(costoUtilidad.value) > 0)) return
+  form.value.precio = precioPorUtilidad(Number(costoUtilidad.value), Number(valor)).toFixed(2)
+}
+
+async function cargarCostoReferencia(id: number) {
+  try {
+    const { data } = await api.get(`/productos/${id}`, { headers: { 'X-Silenciar-Aviso': '1' } })
+    const costo = Number((data?.data ?? data)?.costo_referencia)
+    if (costo > 0 && costoUtilidad.value === '') {
+      costoUtilidad.value = costo
+      costoDesde.value = 'del último lote'
+    }
+  } catch {
+    /* Sin costo de referencia el campo queda para escribirlo a mano. */
+  }
+}
+
+watch(() => loteInicial.value.costo, (costo) => {
+  if (!isEditing.value && costo !== '' && Number(costo) > 0) {
+    costoUtilidad.value = costo
+    costoDesde.value = 'del lote inicial'
+  }
+})
+
+/* Principios activos ya registrados, para el autocompletado. Se piden una
+   vez, al enfocar el campo. */
+const principiosActivos = ref<string[]>([])
+let principiosCargados = false
+
+async function cargarPrincipiosActivos() {
+  if (principiosCargados) return
+  principiosCargados = true
+  try {
+    const { data } = await api.get<{ data: string[] } | string[]>('/productos-principios-activos', {
+      headers: { 'X-Silenciar-Aviso': '1' },
+    })
+    principiosActivos.value = Array.isArray(data) ? data : data.data ?? []
+  } catch {
+    principiosCargados = false
+  }
+}
 const loading = ref(false)
 const fileInput = ref<HTMLInputElement>()
 const selectedFile = ref<File | null>(null)
@@ -1034,6 +1163,7 @@ const resetForm = () => {
     codigo_digemid: '',
     codigo_barras: '',
     principio_activo: '',
+  indicaciones: '',
     requiere_receta: false,
     laboratorio_fabricante: '',
     tipo_afectacion_igv: '10',
@@ -1071,6 +1201,7 @@ const loadProduct = () => {
       codigo_digemid: props.product.codigo_digemid || '',
       codigo_barras: props.product.codigo_barras || props.codigoInicial || '',
       principio_activo: props.product.principio_activo || '',
+      indicaciones: props.product.indicaciones || '',
       requiere_receta: Boolean(props.product.requiere_receta),
       laboratorio_fabricante: props.product.laboratorio_fabricante || '',
       tipo_afectacion_igv: props.product.tipo_afectacion_igv || '10',
@@ -1386,6 +1517,11 @@ useLectorCodigoBarras(asignarCodigo, {
 })
 
 watch(() => props.isOpen, (abierto) => {
+  if (abierto) {
+    costoUtilidad.value = ''
+    costoDesde.value = ''
+    if (props.product?.id && !props.readonly) void cargarCostoReferencia(props.product.id)
+  }
   codigoRecienLeido.value = Boolean(abierto && props.codigoInicial)
   if (!abierto) {
     cancelarSugerencia()

@@ -669,6 +669,21 @@ Route::middleware(['auth:sanctum', 'admin', 'throttle:api'])->prefix('pos')->gro
     Route::get('/precalentar-sunat', [PosController::class, 'precalentarSunat']);
 });
 
+/* Clientes de mostrador (DNI / RUC / CE) con consulta a RENIEC / SUNAT. El
+   POS los busca, los consulta y los guarda al asignarlos a la venta. */
+Route::middleware(['auth:sanctum', 'admin', 'throttle:api'])->prefix('clientes')->group(function () {
+    Route::get('/', [\App\Http\Controllers\ClienteController::class, 'index']);
+    Route::post('/', [\App\Http\Controllers\ClienteController::class, 'store']);
+    Route::get('/consultar/{tipo}/{numero}', [\App\Http\Controllers\ClienteController::class, 'consultar'])
+        ->whereIn('tipo', ['dni', 'ruc'])->where('numero', '[0-9]{8,11}')->middleware('throttle:30,1');
+    Route::put('/{cliente}', [\App\Http\Controllers\ClienteController::class, 'update'])->whereNumber('cliente');
+    Route::delete('/{cliente}', [\App\Http\Controllers\ClienteController::class, 'destroy'])->whereNumber('cliente');
+});
+
+/* Principios activos ya usados en el catálogo, para autocompletar la ficha. */
+Route::middleware(['auth:sanctum', 'admin', 'throttle:api'])
+    ->get('/productos-principios-activos', [\App\Http\Controllers\ProductoController::class, 'principiosActivos']);
+
 /* QR de Yape y Plin: Configuración los sube y el POS los muestra al cobrar. */
 Route::middleware(['auth:sanctum', 'admin', 'throttle:api'])->prefix('configuracion')->group(function () {
     Route::get('/medios-qr', [MediosPagoQrController::class, 'index']);

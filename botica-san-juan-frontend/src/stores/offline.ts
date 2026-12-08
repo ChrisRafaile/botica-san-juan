@@ -197,6 +197,7 @@ export const useOfflineStore = defineStore('offline', () => {
           producto_id: i.producto_id,
           unidad_venta: i.unidad_venta,
           cantidad: i.cantidad,
+          ...(i.precio_editado ? { precio_unitario: i.precio_unitario } : {}),
         })),
         cliente_nombre: local.cliente.nombre || null,
         cliente_documento: local.cliente.documento || null,
@@ -476,6 +477,9 @@ function aPayload(venta: VentaLocal) {
       producto_id: i.producto_id,
       unidad_venta: i.unidad_venta,
       cantidad: i.cantidad,
+      /* Salvo que el vendedor lo haya editado en la caja: ese precio es el
+         que se le cobró al cliente y el servidor lo tiene que respetar. */
+      ...(i.precio_editado ? { precio_unitario: i.precio_unitario } : {}),
     })),
     pagos: venta.pagos,
   }

@@ -165,6 +165,9 @@ describe('ProductModal: sugerencia al crear con un código escaneado', () => {
       product: { id: 3, nombre: 'X', concentracion: '', adicional: '', laboratorio: 'Y', presentacion: 'Z', tipo: 'CAJA', stock: 1, precio: '2' },
     })
     await abrir(w)
-    expect(get).not.toHaveBeenCalled()
+    /* Solo pide su propia ficha (el costo de referencia para la utilidad);
+       ninguna consulta del código de barras. */
+    const urls = get.mock.calls.map((c) => String(c[0]))
+    expect(urls.every((u) => u === '/productos/3')).toBe(true)
   })
 })

@@ -1,5 +1,36 @@
 <template>
   <div class="space-y-6 p-4 sm:p-6 lg:p-8">
+    <!-- Dos clases de cliente: el de mostrador (DNI/RUC de la boleta o
+         factura) y la cuenta de la tienda web (correo y contraseña). -->
+    <div
+      class="inline-flex rounded-xl border border-borde-base p-1"
+      role="tablist"
+    >
+      <button
+        type="button"
+        role="tab"
+        data-prueba="pestana-mostrador"
+        :aria-selected="pestana === 'mostrador'"
+        :class="['rounded-lg px-4 py-2 text-sm font-medium', pestana === 'mostrador' ? 'bg-botica-700 text-white' : 'text-texto-secundario']"
+        @click="pestana = 'mostrador'"
+      >
+        Clientes de mostrador
+      </button>
+      <button
+        type="button"
+        role="tab"
+        data-prueba="pestana-usuarios"
+        :aria-selected="pestana === 'usuarios'"
+        :class="['rounded-lg px-4 py-2 text-sm font-medium', pestana === 'usuarios' ? 'bg-botica-700 text-white' : 'text-texto-secundario']"
+        @click="pestana = 'usuarios'"
+      >
+        Usuarios de la tienda web
+      </button>
+    </div>
+
+    <ClientesMostrador v-if="pestana === 'mostrador'" />
+
+    <template v-else>
     <div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
       <div>
         <h1 class="text-3xl font-bold text-texto-primario">
@@ -396,6 +427,7 @@
         </div>
       </Transition>
     </Teleport>
+    </template>
   </div>
 </template>
 
@@ -404,6 +436,9 @@ import { computed, onMounted, reactive, ref, watch } from 'vue'
 import api from '@/services/api'
 import { useAdminToast } from '../composables/useAdminToast'
 import { Edit, Save, Search, Trash2, UserPlus, Users } from 'lucide-vue-next'
+import ClientesMostrador from '../components/ClientesMostrador.vue'
+
+const pestana = ref<'mostrador' | 'usuarios'>('mostrador')
 
 interface UserRecord {
   id: number

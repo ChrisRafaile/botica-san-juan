@@ -33,6 +33,9 @@ export interface LineaVentaLocal {
      a calcular el precio con su propia tabla. */
   nombre: string
   precio_unitario: number
+  /** El vendedor cambió el P.U. en la caja: solo entonces el servidor usa
+      `precio_unitario` en vez de su propia tabla. */
+  precio_editado?: boolean
 }
 
 export interface PagoLocal {
@@ -135,6 +138,8 @@ export interface ProductoLocal {
   venta_fraccionada: boolean
   /** Foto del producto (URL de R2 o ruta de /storage); null si no tiene. */
   imagen?: string | null
+  /** Indicaciones o dosis rápida (desde el formato 3 del catálogo). */
+  indicaciones?: string | null
   actualizado_en: string
 }
 
