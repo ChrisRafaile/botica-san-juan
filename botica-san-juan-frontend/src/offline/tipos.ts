@@ -133,6 +133,8 @@ export interface ProductoLocal {
   unidades_por_blister?: number | null
   blisters_por_caja?: number | null
   venta_fraccionada: boolean
+  /** Foto del producto (URL de R2 o ruta de /storage); null si no tiene. */
+  imagen?: string | null
   actualizado_en: string
 }
 

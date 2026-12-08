@@ -81,6 +81,22 @@ describe('catálogo local', () => {
     expect(opciones.params.desde).toBe('2026-10-24T12:00:00-05:00')
   })
 
+  it('una caja con el catálogo de antes de la foto lo baja entero una vez', async () => {
+    /* Corte guardado por una versión anterior: sin marca de versión. Un
+       incremental dejaría sin foto a todo lo que no cambió en el servidor. */
+    localStorage.setItem('botica:catalogo-sincronizado-en', '2026-10-24T12:00:00-05:00')
+    get.mockResolvedValue({
+      data: { data: [producto()], total: 1, sincronizado_en: '2026-12-08T12:00:00-05:00' },
+    })
+
+    await sincronizarCatalogo()
+    await sincronizarCatalogo()
+
+    const params = get.mock.calls.map(c => (c as [string, { params: Record<string, unknown> }])[1].params)
+    expect(params[0]).toEqual({})
+    expect(params[1]).toEqual({ desde: '2026-12-08T12:00:00-05:00' })
+  })
+
   // ------------------------------------------------------------ búsqueda
 
   it('encuentra por nombre, por principio activo y por código de barras', async () => {
@@ -139,6 +155,21 @@ describe('catálogo local', () => {
     await almacen.guardarCatalogo(muchos)
 
     expect(await buscarEnCatalogoLocal('paracetamol')).toHaveLength(20)
+  })
+
+  it('devuelve la foto del producto para la miniatura del buscador', async () => {
+    const r2 = 'https://pub-14cbbe2f2f4c4fc685de0f5e91d3ccf6.r2.dev/productos/33152.webp'
+    await almacen.guardarCatalogo([
+      producto({ id: 4, nombre: 'DOBESILATO CALCICO 500MG', imagen: r2 }),
+      producto({ id: 5, nombre: 'DOBESILATO CALCIO 500MG X100', imagen: undefined }),
+    ])
+
+    const encontrados = await buscarEnCatalogoLocal('dobesilato')
+
+    expect(encontrados.find(p => p.id === 4)?.imagen).toBe(r2)
+    /* Un catálogo guardado antes de la foto no la tiene: null, no undefined,
+       para que la pantalla pinte el respaldo sin pedir nada. */
+    expect(encontrados.find(p => p.id === 5)?.imagen).toBeNull()
   })
 
   it('conserva el tratamiento tributario del producto', async () => {

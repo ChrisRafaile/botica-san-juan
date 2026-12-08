@@ -1,6 +1,6 @@
 # Manual de usuario · Botica San Juan
 
-Versión 1.0.7 · diciembre de 2026
+Versión 1.0.8 · diciembre de 2026
 
 Este manual es para el dueño y para el personal de mostrador. Está ordenado
 por tareas: busque lo que va a hacer y siga los pasos en orden.
@@ -184,7 +184,9 @@ Use la forma que le sea más rápida:
   carrito.
 - **Cámara:** pulse **Escanear con cámara** y acerque el código.
 - **Por nombre o principio activo:** escriba en el buscador, por ejemplo
-  `paracetamol` o `amoxicilina 500`.
+  `paracetamol` o `amoxicilina 500`. Cada resultado muestra la foto del
+  producto; si no tiene foto, aparece el dibujo de una caja. Sin internet el
+  buscador sigue funcionando, y la foto aparece cuando vuelve la conexión.
 
 Para cada producto, el sistema toma primero el lote que **vence antes** (FEFO).
 Si ese lote está por vencer, aparece un aviso con los días que le quedan. No

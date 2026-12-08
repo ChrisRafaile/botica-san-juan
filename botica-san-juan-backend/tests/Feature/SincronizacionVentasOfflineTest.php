@@ -409,6 +409,23 @@ class SincronizacionVentasOfflineTest extends TestCase
         $this->assertArrayHasKey('tipo_afectacion_igv', $primero);
     }
 
+    public function test_el_catalogo_para_la_caja_lleva_la_foto_del_producto(): void
+    {
+        $this->operador();
+        $conFoto = $this->producto();
+        $conFoto->update(['imagen' => 'https://pub-ejemplo.r2.dev/productos/33152.webp']);
+        $sinFoto = $this->producto();
+        $sinFoto->update(['imagen' => 'images/default_image.png']);
+
+        $datos = collect($this->getJson('/api/pos/catalogo')->assertOk()->json('data'))->keyBy('id');
+
+        /* Sin la foto, el buscador sin red pintaba el cubo de respaldo
+           aunque el producto tuviera foto en R2. */
+        $this->assertSame('https://pub-ejemplo.r2.dev/productos/33152.webp', $datos[$conFoto->id]['imagen']);
+        /* El marcador viaja tal cual: urlDeMedia lo descarta en la caja. */
+        $this->assertSame('images/default_image.png', $datos[$sinFoto->id]['imagen']);
+    }
+
     public function test_el_catalogo_incremental_solo_devuelve_lo_que_cambio(): void
     {
         $this->operador();

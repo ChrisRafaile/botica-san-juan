@@ -58,7 +58,7 @@ export interface ProductoPos {
   nivel_vencimiento?: string | null
   venta_fraccionada: boolean
   formas_venta: FormaVenta[]
-  /** Ruta de la foto tal como la guarda la base; ausente en el catálogo local. */
+  /** Ruta de la foto tal como la guarda la base (también en el catálogo local). */
   imagen?: string | null
   categoria_id?: number | null
 }

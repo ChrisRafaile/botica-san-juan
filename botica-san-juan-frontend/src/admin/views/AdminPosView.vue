@@ -931,7 +931,26 @@ const etiquetaForma: Record<string, string> = {
             @click="agregarProducto(producto)"
           >
             <div class="flex items-start justify-between gap-3">
-              <div class="min-w-0">
+              <!-- Miniatura: sin ella el vendedor solo distinguía por el
+                   nombre dos productos parecidos. Tamaño fijo para que la
+                   lista no salte mientras carga. -->
+              <ImagenConRespaldo
+                :ruta="producto.imagen"
+                :alt="producto.nombre"
+                clase-contenedor="size-10 shrink-0 rounded-md bg-botica-50"
+                clase-imagen="h-full w-full object-cover"
+                data-prueba="miniatura-resultado"
+              >
+                <template #respaldo>
+                  <div class="flex h-full w-full items-center justify-center bg-botica-50">
+                    <Package
+                      class="size-5 text-texto-marca"
+                      aria-hidden="true"
+                    />
+                  </div>
+                </template>
+              </ImagenConRespaldo>
+              <div class="min-w-0 flex-1">
                 <p class="truncate font-medium text-texto-primario">
                   {{ producto.nombre }}
                   <span

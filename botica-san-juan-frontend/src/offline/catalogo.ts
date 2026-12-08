@@ -27,6 +27,17 @@ import type { FormaVenta, ProductoPos } from '@/admin/composables/usePuntoVenta'
 
 const CLAVE_CORTE = 'botica:catalogo-sincronizado-en'
 
+/**
+ * Versión del formato guardado. Subirla obliga a una descarga completa.
+ *
+ * La descarga incremental solo trae lo que cambió en el servidor; si el
+ * formato gana un campo nuevo (la foto, en la versión 2), los productos que
+ * no cambiaron se quedarían sin él para siempre. Al ver otra versión, la
+ * caja ignora su marca de corte y baja el catálogo entero una vez.
+ */
+const CLAVE_VERSION = 'botica:catalogo-version'
+const VERSION_CATALOGO = '2'
+
 /** Tope de resultados, el mismo que aplica el servidor. */
 const LIMITE = 20
 
@@ -38,6 +49,7 @@ interface RespuestaCatalogo {
 
 function leerCorte(): string | null {
   try {
+    if (localStorage.getItem(CLAVE_VERSION) !== VERSION_CATALOGO) return null
     return localStorage.getItem(CLAVE_CORTE)
   } catch {
     return null
@@ -47,6 +59,7 @@ function leerCorte(): string | null {
 function guardarCorte(valor: string): void {
   try {
     localStorage.setItem(CLAVE_CORTE, valor)
+    localStorage.setItem(CLAVE_VERSION, VERSION_CATALOGO)
   } catch {
     /* Sin marca de corte la próxima descarga será completa. Es más tráfico,
        no un error. */
@@ -117,6 +130,7 @@ function aProductoPos(p: ProductoLocal): ProductoPos {
     stock_disponible: -1,
     venta_fraccionada: p.venta_fraccionada,
     formas_venta: formasVenta(p),
+    imagen: p.imagen ?? null,
   }
 }
 
@@ -170,6 +184,7 @@ function redondear(valor: number): number {
 export function _olvidarCorte(): void {
   try {
     localStorage.removeItem(CLAVE_CORTE)
+    localStorage.removeItem(CLAVE_VERSION)
   } catch {
     /* nada que limpiar */
   }

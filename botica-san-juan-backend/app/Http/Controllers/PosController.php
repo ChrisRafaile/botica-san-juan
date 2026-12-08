@@ -234,7 +234,7 @@ class PosController extends Controller
                 'afecto_igv', 'tipo_afectacion_igv',
                 'precio', 'precio_blister', 'precio_caja',
                 'unidades_por_blister', 'blisters_por_caja', 'venta_fraccionada',
-                'updated_at',
+                'imagen', 'updated_at',
             ])
             ->where('precio', '>', 0)
             ->orderBy('id');
@@ -261,6 +261,11 @@ class PosController extends Controller
             'unidades_por_blister' => $p->unidades_por_blister !== null ? (int) $p->unidades_por_blister : null,
             'blisters_por_caja'    => $p->blisters_por_caja !== null ? (int) $p->blisters_por_caja : null,
             'venta_fraccionada'    => (bool) $p->venta_fraccionada,
+            /* La foto viaja para que el buscador sin red muestre la misma
+               miniatura que con red. Solo la URL: el archivo se pide a R2
+               cuando hay conexión y, si no la hay, queda el respaldo. Va
+               tal cual la guarda la base, como en /pos/productos. */
+            'imagen'               => $p->imagen,
             'actualizado_en'       => $p->updated_at?->toIso8601String(),
         ]);
 
