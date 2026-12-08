@@ -489,6 +489,7 @@ onBeforeUnmount(() => {
                   :src="urlImagenResuelta"
                   :alt="producto.nombre"
                   class="size-full object-contain rounded-lg"
+                  @error="marcarImagenRota"
                 />
               </button>
 

@@ -1,6 +1,6 @@
 # Manual de usuario · Botica San Juan
 
-Versión 1.0.6 · diciembre de 2026
+Versión 1.0.7 · diciembre de 2026
 
 Este manual es para el dueño y para el personal de mostrador. Está ordenado
 por tareas: busque lo que va a hacer y siga los pasos en orden.
@@ -342,11 +342,31 @@ entra al lote que vence más tarde. Cada ajuste queda en el historial del
 producto con su motivo y quién lo hizo. Un producto sin lotes no se puede
 ajustar aquí: registre el ingreso como compra, con su lote y vencimiento.
 
+### Ver lotes y movimientos (Kardex)
+
+1. En **Inventario → Existencias** o en **Control de stock**, pulse el botón
+   del **ojo** (con el aviso **Ver lotes y movimientos (Kardex)**), ubicado
+   junto a **−**, **+** y **Ajustar stock**.
+2. Se abre la ventana **Lotes y Kardex del producto** con dos pestañas:
+   - **Lotes actuales:** muestra el **N° Lote**, la **Fecha de vencimiento**,
+     el **Stock disponible**, el **Costo unitario** y el **Estado** (`Vigente`,
+     `Próximo a vencer` o `Vencido`), ordenados del lote que vence primero al
+     que vence después. Si necesita ver lotes sin stock, marque **Incluir lotes
+     agotados**.
+   - **Historial de movimientos (Kardex):** muestra cada entrada, salida y
+     ajuste con la fecha y hora de Lima (`-05:00`), tipo de movimiento, lote,
+     cantidad (`+` o `−`), referencia o motivo (por ejemplo, `Factura F002-...`
+     o `Boleta B001-...`) y el usuario que lo registró.
+
 ### Proveedores y compras
 
 Menú **Abastecimiento**:
 
-- **Proveedores:** crear, editar y buscar por nombre, RUC o contacto. El RUC no
+- **Proveedores:** crear, editar y buscar por nombre, RUC o contacto. Puede
+  filtrar por **Estado** (Todos, Activos, Inactivos) y por **Condición de
+  crédito** (Todos, Con crédito, Sin crédito), y limpiar los filtros cuando
+  termine. El listado muestra 10 proveedores por página; abajo puede elegir
+  **25** o **50** y pasar de página con **Anterior** y **Siguiente**. El RUC no
   se puede repetir.
 - **Órdenes de compra:** el registro de las facturas de los proveedores (ver
   los pasos abajo).
@@ -409,13 +429,22 @@ stock**. Un borrador equivocado se **anula** o se **elimina**.
 3. Si la foto tiene un fondo que estorba, pulse **Quitar fondo**. Si no le
    gusta el resultado, pulse **Restaurar fondo**.
 
+Las fotos se ven igual tanto en la **app de escritorio** como en la **web**
+(catálogo, punto de venta, carrito e inventario). Si un producto no tiene foto
+o la imagen no logra cargar, el sistema muestra un ícono limpio en su lugar,
+sin recuadros rotos.
+
 ### Stock mínimo y vencimientos
 
-- Menú **Inventario → Alertas**: productos por debajo de su stock mínimo y
-  lotes por vencer.
+- Menú **Inventario → Alertas de vencimiento** (o **Alertas**): productos por
+  debajo de su stock mínimo y lotes por vencer.
 - Los lotes se agrupan en **vencidos**, **vencen en 30 días o menos**,
   **en 60 o menos** y **en 90 o menos**. Para un plazo más corto, pregúntele al
   Asistente, por ejemplo: «¿Qué lotes vencen en 15 días?».
+- En **Alertas de vencimiento** puede usar el **buscador** para encontrar lotes
+  por nombre del producto, código o número de lote. El listado muestra 10 lotes
+  por página; abajo puede cambiar a **25** o **50** y moverse con **Anterior**
+  y **Siguiente**.
 - **Reportes → Inventario** muestra el mismo detalle con filtros y una
   descarga en CSV.
 - **Inventario → Conteo por ciclos** sirve para contar físicamente una parte
@@ -461,8 +490,11 @@ farmacéutico.
 
 ### Revisar el estado de los comprobantes
 
-Menú **Facturación → Comprobantes** (o **Envíos SUNAT**). Cada comprobante
-tiene un estado:
+Menú **Facturación → Comprobantes** (o **Envíos SUNAT**). Arriba puede buscar
+comprobantes y filtrar por **tipo**, **estado** y rango de fechas (**Desde** /
+**Hasta**), además de limpiar los filtros en un clic. El listado muestra 10
+comprobantes por página; abajo puede elegir **25** o **50** y pasar de página
+con **Anterior** y **Siguiente**. Cada comprobante tiene un estado:
 
 | Estado | Qué significa | Qué hacer |
 |---|---|---|
@@ -486,8 +518,8 @@ en el paquete contable del mes (siguiente apartado).
 Está en **Reportes** y también al final de **Facturación → Comprobantes**,
 en el bloque **Registro de ventas para el contador**.
 
-1. En **Periodo**, elija **Mes** (por ejemplo, noviembre de 2026) o **Rango de
-   fechas**.
+1. En **Periodo**, elija **Mes** (por defecto aparece el **mes actual** en hora
+   de Lima) o **Rango de fechas**.
 2. Si quiere ver las ventas sin comprobante electrónico, marque **Incluir
    notas de venta**.
 3. Pulse **Revisar** para ver los totales y los avisos antes de descargar.

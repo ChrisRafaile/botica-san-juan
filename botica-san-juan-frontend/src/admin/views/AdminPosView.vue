@@ -148,6 +148,11 @@ const importeSegundo = computed(
 /* QR de Yape y Plin de la botica (Configuración). Se piden al abrir la caja;
    si fallan, el cobro sigue igual, solo que sin el QR en pantalla. */
 const mediosQr = ref<MediosQr | null>(null)
+const qrsRotos = ref<Set<string>>(new Set())
+
+function marcarQrRoto(medio: string) {
+  qrsRotos.value = new Set(qrsRotos.value).add(medio)
+}
 
 const esBilletera = (medio: MedioPago) => medio === 'yape' || medio === 'plin'
 
@@ -167,6 +172,7 @@ const cobrosConQrEnPantalla = computed(() =>
 async function cargarMediosQr() {
   try {
     mediosQr.value = await obtenerMediosQr()
+    qrsRotos.value = new Set()
   } catch {
     mediosQr.value = null
   }
@@ -1770,10 +1776,11 @@ const etiquetaForma: Record<string, string> = {
               :data-prueba="`qr-${cobroQr.medio}`"
             >
               <img
-                v-if="cobroQr.imagen"
+                v-if="cobroQr.imagen && !qrsRotos.has(cobroQr.medio)"
                 :src="cobroQr.imagen"
                 :alt="`QR de ${cobroQr.etiqueta} de la botica`"
                 class="size-36 shrink-0 rounded-lg bg-white object-contain p-1"
+                @error="marcarQrRoto(cobroQr.medio)"
               >
               <div
                 v-else

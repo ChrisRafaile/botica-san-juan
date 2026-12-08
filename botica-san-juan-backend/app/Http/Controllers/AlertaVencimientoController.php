@@ -18,16 +18,24 @@ class AlertaVencimientoController extends Controller
     }
 
     /**
-     * GET /api/inventario/vencimientos?bucket=<=30
+     * GET /api/inventario/vencimientos?bucket=<=30&q=...&page=1&per_page=25
      */
     public function index(Request $request): JsonResponse
     {
         $datos = $request->validate([
-            'bucket' => ['nullable', 'string', Rule::in(AlertaVencimientoService::BUCKETS_VALIDOS)],
+            'bucket'   => ['nullable', 'string', Rule::in(AlertaVencimientoService::BUCKETS_VALIDOS)],
+            'q'        => ['nullable', 'string', 'max:120'],
+            'page'     => ['nullable', 'integer', 'min:1'],
+            'per_page' => ['nullable', 'integer', 'min:1', 'max:100'],
         ]);
 
         return response()->json(
-            $this->alertas->obtenerAlertas($datos['bucket'] ?? null)
+            $this->alertas->obtenerAlertas(
+                bucket: $datos['bucket'] ?? null,
+                busqueda: $datos['q'] ?? null,
+                page: isset($datos['page']) ? (int) $datos['page'] : null,
+                perPage: isset($datos['per_page']) ? (int) $datos['per_page'] : null,
+            )
         );
     }
 }

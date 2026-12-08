@@ -10,19 +10,42 @@ class ProveedorController extends Controller
 {
     public function index(Request $request)
     {
+        $validated = $request->validate([
+            'q'                 => ['nullable', 'string', 'max:120'],
+            'estado'            => ['nullable', 'string', Rule::in(['todos', 'activos', 'inactivos'])],
+            'condicion_credito' => ['nullable', 'string', Rule::in(['todos', 'con_credito', 'sin_credito'])],
+            'page'              => ['nullable', 'integer', 'min:1'],
+            'per_page'          => ['nullable', 'integer', 'min:1', 'max:100'],
+        ]);
+
         $query = Proveedor::query()->orderBy('nombre');
 
-        if ($request->filled('q')) {
-            $search = trim((string) $request->input('q'));
-            $query->where(function ($inner) use ($search) {
-                $inner->where('nombre', 'like', "%{$search}%")
-                    ->orWhere('ruc', 'like', "%{$search}%")
-                    ->orWhere('contacto', 'like', "%{$search}%");
+        if (! empty($validated['q']) && trim($validated['q']) !== '') {
+            $search = mb_strtolower(trim($validated['q']));
+            $patron = '%'.str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $search).'%';
+            $query->where(function ($inner) use ($patron) {
+                $inner->whereRaw("lower(nombre) LIKE ? ESCAPE '\\'", [$patron])
+                    ->orWhereRaw("lower(coalesce(ruc, '')) LIKE ? ESCAPE '\\'", [$patron])
+                    ->orWhereRaw("lower(coalesce(contacto, '')) LIKE ? ESCAPE '\\'", [$patron]);
             });
         }
 
-        if ($request->filled('activo')) {
+        $estado = $validated['estado'] ?? null;
+        if ($estado === 'activos') {
+            $query->where('activo', true);
+        } elseif ($estado === 'inactivos') {
+            $query->where('activo', false);
+        } elseif ($estado === null && $request->filled('activo')) {
             $query->where('activo', $request->boolean('activo'));
+        }
+
+        $condicionCredito = $validated['condicion_credito'] ?? null;
+        if ($condicionCredito === 'con_credito') {
+            $query->where('dias_credito', '>', 0);
+        } elseif ($condicionCredito === 'sin_credito') {
+            $query->where(function ($inner) {
+                $inner->whereNull('dias_credito')->orWhere('dias_credito', '<=', 0);
+            });
         }
 
         if ($request->boolean('with_counts')) {
@@ -31,7 +54,7 @@ class ProveedorController extends Controller
 
         $shouldPaginate = $request->has('page') || $request->has('per_page') || $request->boolean('paginate');
         if ($shouldPaginate) {
-            $perPage = (int) $request->input('per_page', 10);
+            $perPage = (int) ($validated['per_page'] ?? 10);
             return $query->paginate(max(1, min($perPage, 100)));
         }
 

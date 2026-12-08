@@ -37,7 +37,18 @@ describe('RegistroVentasContable', () => {
   })
 
   afterEach(() => {
+    vi.useRealTimers()
     vi.unstubAllGlobals()
+  })
+
+  it('selecciona por defecto el mes actual en zona horaria America/Lima', () => {
+    // 2026-05-01 02:30 UTC corresponde al 2026-04-30 21:30 en Lima (-05:00)
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-05-01T02:30:00Z'))
+
+    const w = mount(RegistroVentasContable)
+    const inputMes = w.find('[data-test="registro-mes"]').element as HTMLInputElement
+    expect(inputMes.value).toBe('2026-04')
   })
 
   it('revisa el mes elegido y muestra resumen, avisos y filas', async () => {

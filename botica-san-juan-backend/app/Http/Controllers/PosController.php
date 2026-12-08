@@ -148,6 +148,7 @@ class PosController extends Controller
                 'principio_activo'    => $p->principio_activo,
                 'codigo_barras'       => $p->codigo_barras,
                 'imagen'              => $p->imagen,
+                'imagen_url'          => $p->imagen_url,
                 'categoria_id'        => $p->categoria_id,
                 'requiere_receta'     => (bool) $p->requiere_receta,
                 'afecto_igv'          => (bool) $p->afecto_igv,

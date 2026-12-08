@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import PanelAlertasVencimiento from '../components/PanelAlertasVencimiento.vue'
 import { etiquetaVencimiento, tonoVencimiento } from '../utils/vencimientos'
@@ -12,12 +12,12 @@ vi.mock('@/services/api', () => ({
 
 const respuestaMock = {
   resumen: {
-    total: 3,
-    vencido: 1,
-    '<=30': 1,
-    '<=60': 0,
-    '<=90': 1,
-    vigente: 0,
+    total: 1113,
+    vencido: 12,
+    '<=30': 40,
+    '<=60': 61,
+    '<=90': 100,
+    vigente: 900,
     valor_en_riesgo_90d: 145.5,
     valor_vencido: 32.0,
   },
@@ -40,6 +40,7 @@ const respuestaMock = {
         concentracion: '500mg',
         presentacion: 'Cápsula',
         laboratorio: 'Portugal',
+        codigo_barras: '7750000000010',
       },
     },
     {
@@ -60,15 +61,29 @@ const respuestaMock = {
         concentracion: '500mg',
         presentacion: 'Tableta',
         laboratorio: 'Genfar',
+        codigo_barras: '7750000000011',
       },
     },
   ],
+  paginacion: {
+    current_page: 1,
+    last_page: 45,
+    per_page: 25,
+    total: 1113,
+    from: 1,
+    to: 25,
+  },
 }
 
-describe('Alertas de vencimiento (P1)', () => {
+describe('Alertas de vencimiento (P1 + buscador y paginación)', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    vi.useFakeTimers()
     vi.mocked(api.get).mockResolvedValue({ data: respuestaMock })
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
   })
 
   it('mapea días y niveles al semáforo de vencimiento', () => {
@@ -85,12 +100,15 @@ describe('Alertas de vencimiento (P1)', () => {
     const wrapper = mount(PanelAlertasVencimiento)
     await flushPromises()
 
-    expect(api.get).toHaveBeenCalledWith('/inventario/vencimientos', { params: undefined })
+    expect(api.get).toHaveBeenCalledWith('/inventario/vencimientos', {
+      params: { page: 1, per_page: 25 },
+    })
     expect(wrapper.text()).toContain('Valor en riesgo (90d)')
     expect(wrapper.text()).toContain('S/ 145.50')
     expect(wrapper.text()).toContain('VENCIDO')
     expect(wrapper.text()).toContain('18d')
     expect(wrapper.text()).toContain('Amoxicilina 500mg')
+    expect(wrapper.text()).toContain('Mostrando 1–25 de 1113 lotes')
 
     const tab30 = wrapper.findAll('[role="tab"]').find((el) => el.text().includes('≤ 30 días'))
     expect(tab30).toBeDefined()
@@ -98,7 +116,47 @@ describe('Alertas de vencimiento (P1)', () => {
     await flushPromises()
 
     expect(api.get).toHaveBeenLastCalledWith('/inventario/vencimientos', {
-      params: { bucket: '<=30' },
+      params: { bucket: '<=30', page: 1, per_page: 25 },
+    })
+  })
+
+  it('permite buscar por producto, código o lote y cambiar de página y tamaño (10, 25, 50)', async () => {
+    const wrapper = mount(PanelAlertasVencimiento)
+    await flushPromises()
+
+    // Búsqueda con rebote
+    const inputBusqueda = wrapper.find('[data-prueba="buscar-vencimientos"]')
+    await inputBusqueda.setValue('AMOX-001')
+    vi.advanceTimersByTime(310)
+    await flushPromises()
+
+    expect(api.get).toHaveBeenLastCalledWith('/inventario/vencimientos', {
+      params: { page: 1, per_page: 25, q: 'AMOX-001' },
+    })
+
+    // Cambiar tamaño de página a 50
+    const selectPorPagina = wrapper.find('[data-prueba="por-pagina-vencimientos"]')
+    const opciones = selectPorPagina.findAll('option').map((o) => Number(o.element.value))
+    expect(opciones).toEqual([10, 25, 50])
+
+    await selectPorPagina.setValue('50')
+    await flushPromises()
+
+    expect(api.get).toHaveBeenLastCalledWith('/inventario/vencimientos', {
+      params: { page: 1, per_page: 50, q: 'AMOX-001' },
+    })
+
+    // Avanzar a página 2
+    const botonSiguiente = wrapper
+      .find('[data-prueba="paginacion-vencimientos"]')
+      .findAll('button')
+      .find((b) => b.text().includes('Siguiente'))
+    expect(botonSiguiente).toBeDefined()
+    await botonSiguiente!.trigger('click')
+    await flushPromises()
+
+    expect(api.get).toHaveBeenLastCalledWith('/inventario/vencimientos', {
+      params: { page: 2, per_page: 50, q: 'AMOX-001' },
     })
   })
 })

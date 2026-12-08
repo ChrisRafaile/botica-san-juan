@@ -53,7 +53,7 @@ hr { border: 0; border-top: 1px solid #e2e8f0; margin: 2rem 0; }
 <button type="button" onclick="window.print()">Imprimir o guardar en PDF</button></div>
 <main>
 <h1 id="manual-de-usuario--botica-san-juan">Manual de usuario · Botica San Juan</h1>
-<p>Versión 1.0.6 · diciembre de 2026</p>
+<p>Versión 1.0.7 · diciembre de 2026</p>
 <p>Este manual es para el dueño y para el personal de mostrador. Está ordenado
 por tareas: busque lo que va a hacer y siga los pasos en orden.</p>
 <blockquote>
@@ -453,10 +453,30 @@ ajusta desde <strong>Inventario</strong> (ver abajo), para que quede registrado.
 entra al lote que vence más tarde. Cada ajuste queda en el historial del
 producto con su motivo y quién lo hizo. Un producto sin lotes no se puede
 ajustar aquí: registre el ingreso como compra, con su lote y vencimiento.</p>
+<h3 id="ver-lotes-y-movimientos-kardex">Ver lotes y movimientos (Kardex)</h3>
+<ol>
+<li>En <strong>Inventario → Existencias</strong> o en <strong>Control de stock</strong>, pulse el botón
+   del <strong>ojo</strong> (con el aviso <strong>Ver lotes y movimientos (Kardex)</strong>), ubicado
+   junto a <strong>−</strong>, <strong>+</strong> y <strong>Ajustar stock</strong>.</li>
+<li>Se abre la ventana <strong>Lotes y Kardex del producto</strong> con dos pestañas:
+   - <strong>Lotes actuales:</strong> muestra el <strong>N° Lote</strong>, la <strong>Fecha de vencimiento</strong>,
+     el <strong>Stock disponible</strong>, el <strong>Costo unitario</strong> y el <strong>Estado</strong> (<code>Vigente</code>,
+     <code>Próximo a vencer</code> o <code>Vencido</code>), ordenados del lote que vence primero al
+     que vence después. Si necesita ver lotes sin stock, marque <strong>Incluir lotes
+     agotados</strong>.
+   - <strong>Historial de movimientos (Kardex):</strong> muestra cada entrada, salida y
+     ajuste con la fecha y hora de Lima (<code>-05:00</code>), tipo de movimiento, lote,
+     cantidad (<code>+</code> o <code>−</code>), referencia o motivo (por ejemplo, <code>Factura F002-...</code>
+     o <code>Boleta B001-...</code>) y el usuario que lo registró.</li>
+</ol>
 <h3 id="proveedores-y-compras">Proveedores y compras</h3>
 <p>Menú <strong>Abastecimiento</strong>:</p>
 <ul>
-<li><strong>Proveedores:</strong> crear, editar y buscar por nombre, RUC o contacto. El RUC no
+<li><strong>Proveedores:</strong> crear, editar y buscar por nombre, RUC o contacto. Puede
+  filtrar por <strong>Estado</strong> (Todos, Activos, Inactivos) y por <strong>Condición de
+  crédito</strong> (Todos, Con crédito, Sin crédito), y limpiar los filtros cuando
+  termine. El listado muestra 10 proveedores por página; abajo puede elegir
+  <strong>25</strong> o <strong>50</strong> y pasar de página con <strong>Anterior</strong> y <strong>Siguiente</strong>. El RUC no
   se puede repetir.</li>
 <li><strong>Órdenes de compra:</strong> el registro de las facturas de los proveedores (ver
   los pasos abajo).</li>
@@ -520,13 +540,21 @@ stock</strong>. Un borrador equivocado se <strong>anula</strong> o se <strong>el
 <li>Si la foto tiene un fondo que estorba, pulse <strong>Quitar fondo</strong>. Si no le
    gusta el resultado, pulse <strong>Restaurar fondo</strong>.</li>
 </ol>
+<p>Las fotos se ven igual tanto en la <strong>app de escritorio</strong> como en la <strong>web</strong>
+(catálogo, punto de venta, carrito e inventario). Si un producto no tiene foto
+o la imagen no logra cargar, el sistema muestra un ícono limpio en su lugar,
+sin recuadros rotos.</p>
 <h3 id="stock-mínimo-y-vencimientos">Stock mínimo y vencimientos</h3>
 <ul>
-<li>Menú <strong>Inventario → Alertas</strong>: productos por debajo de su stock mínimo y
-  lotes por vencer.</li>
+<li>Menú <strong>Inventario → Alertas de vencimiento</strong> (o <strong>Alertas</strong>): productos por
+  debajo de su stock mínimo y lotes por vencer.</li>
 <li>Los lotes se agrupan en <strong>vencidos</strong>, <strong>vencen en 30 días o menos</strong>,
   <strong>en 60 o menos</strong> y <strong>en 90 o menos</strong>. Para un plazo más corto, pregúntele al
   Asistente, por ejemplo: «¿Qué lotes vencen en 15 días?».</li>
+<li>En <strong>Alertas de vencimiento</strong> puede usar el <strong>buscador</strong> para encontrar lotes
+  por nombre del producto, código o número de lote. El listado muestra 10 lotes
+  por página; abajo puede cambiar a <strong>25</strong> o <strong>50</strong> y moverse con <strong>Anterior</strong>
+  y <strong>Siguiente</strong>.</li>
 <li><strong>Reportes → Inventario</strong> muestra el mismo detalle con filtros y una
   descarga en CSV.</li>
 <li><strong>Inventario → Conteo por ciclos</strong> sirve para contar físicamente una parte
@@ -562,8 +590,11 @@ farmacéutico.</p>
 <hr>
 <h2 id="7-facturación-sunat-y-reportes-para-el-contador">7. Facturación SUNAT y reportes para el contador</h2>
 <h3 id="revisar-el-estado-de-los-comprobantes">Revisar el estado de los comprobantes</h3>
-<p>Menú <strong>Facturación → Comprobantes</strong> (o <strong>Envíos SUNAT</strong>). Cada comprobante
-tiene un estado:</p>
+<p>Menú <strong>Facturación → Comprobantes</strong> (o <strong>Envíos SUNAT</strong>). Arriba puede buscar
+comprobantes y filtrar por <strong>tipo</strong>, <strong>estado</strong> y rango de fechas (<strong>Desde</strong> /
+<strong>Hasta</strong>), además de limpiar los filtros en un clic. El listado muestra 10
+comprobantes por página; abajo puede elegir <strong>25</strong> o <strong>50</strong> y pasar de página
+con <strong>Anterior</strong> y <strong>Siguiente</strong>. Cada comprobante tiene un estado:</p>
 <table>
 <thead>
 <tr>
@@ -604,8 +635,8 @@ en el paquete contable del mes (siguiente apartado).</p>
 <p>Está en <strong>Reportes</strong> y también al final de <strong>Facturación → Comprobantes</strong>,
 en el bloque <strong>Registro de ventas para el contador</strong>.</p>
 <ol>
-<li>En <strong>Periodo</strong>, elija <strong>Mes</strong> (por ejemplo, noviembre de 2026) o <strong>Rango de
-   fechas</strong>.</li>
+<li>En <strong>Periodo</strong>, elija <strong>Mes</strong> (por defecto aparece el <strong>mes actual</strong> en hora
+   de Lima) o <strong>Rango de fechas</strong>.</li>
 <li>Si quiere ver las ventas sin comprobante electrónico, marque <strong>Incluir
    notas de venta</strong>.</li>
 <li>Pulse <strong>Revisar</strong> para ver los totales y los avisos antes de descargar.</li>

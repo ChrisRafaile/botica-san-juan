@@ -2,7 +2,7 @@
     "openapi": "3.1.0",
     "info": {
         "title": "API Botica San Juan",
-        "version": "0.11.0",
+        "version": "0.12.0",
         "description": "Servicios del sistema de gesti\u00f3n de la Botica San Juan: cat\u00e1logo, inventario, punto de venta, pedidos del portal, sincronizaci\u00f3n de ventas en contingencia y facturaci\u00f3n electr\u00f3nica. Las rutas protegidas esperan un token Bearer emitido por /api/login."
     },
     "servers": [
@@ -333,7 +333,7 @@
         "/inventario/vencimientos": {
             "get": {
                 "operationId": "alertaVencimiento.index",
-                "summary": "GET /api/inventario/vencimientos?bucket=<=30",
+                "summary": "GET /api/inventario/vencimientos?bucket=<=30&q=...&page=1&per_page=25",
                 "tags": [
                     "AlertaVencimiento"
                 ],
@@ -354,6 +354,40 @@
                                 "vigente",
                                 null
                             ]
+                        }
+                    },
+                    {
+                        "name": "q",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "maxLength": 120
+                        }
+                    },
+                    {
+                        "name": "page",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "integer",
+                                "null"
+                            ],
+                            "minimum": 1
+                        }
+                    },
+                    {
+                        "name": "per_page",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "integer",
+                                "null"
+                            ],
+                            "minimum": 1,
+                            "maximum": 100
                         }
                     }
                 ],
@@ -409,11 +443,57 @@
                                             "items": {
                                                 "type": "string"
                                             }
+                                        },
+                                        "paginacion": {
+                                            "type": "object",
+                                            "properties": {
+                                                "current_page": {
+                                                    "type": "integer",
+                                                    "const": 1
+                                                },
+                                                "last_page": {
+                                                    "type": "integer",
+                                                    "const": 1
+                                                },
+                                                "per_page": {
+                                                    "type": "integer"
+                                                },
+                                                "total": {
+                                                    "type": "integer",
+                                                    "minimum": 0
+                                                },
+                                                "from": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ],
+                                                    "enum": [
+                                                        1,
+                                                        null
+                                                    ]
+                                                },
+                                                "to": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ],
+                                                    "minimum": 0
+                                                }
+                                            },
+                                            "required": [
+                                                "current_page",
+                                                "last_page",
+                                                "per_page",
+                                                "total",
+                                                "from",
+                                                "to"
+                                            ]
                                         }
                                     },
                                     "required": [
                                         "resumen",
-                                        "lotes"
+                                        "lotes",
+                                        "paginacion"
                                     ]
                                 }
                             }
@@ -3275,10 +3355,10 @@
                                                     "type": "integer"
                                                 },
                                                 "total": {
-                                                    "type": "string"
+                                                    "type": "integer"
                                                 },
                                                 "paginas": {
-                                                    "type": "string"
+                                                    "type": "integer"
                                                 }
                                             },
                                             "required": [
@@ -3578,41 +3658,81 @@
                                             "type": "object",
                                             "properties": {
                                                 "current_page": {
-                                                    "type": "integer"
+                                                    "type": "integer",
+                                                    "minimum": 1
                                                 },
                                                 "data": {
-                                                    "type": "string"
+                                                    "type": "array",
+                                                    "items": {
+                                                        "$ref": "#/components/schemas/Categoria"
+                                                    }
                                                 },
                                                 "first_page_url": {
-                                                    "type": "string"
-                                                },
-                                                "from": {
-                                                    "type": [
-                                                        "integer",
-                                                        "null"
-                                                    ]
-                                                },
-                                                "last_page": {
-                                                    "type": "string"
-                                                },
-                                                "last_page_url": {
-                                                    "type": "string"
-                                                },
-                                                "links": {
-                                                    "type": "object",
-                                                    "additionalProperties": {}
-                                                },
-                                                "next_page_url": {
-                                                    "type": "string"
-                                                },
-                                                "path": {
                                                     "type": [
                                                         "string",
                                                         "null"
                                                     ]
                                                 },
+                                                "from": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ],
+                                                    "minimum": 1
+                                                },
+                                                "last_page_url": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "last_page": {
+                                                    "type": "integer",
+                                                    "minimum": 1
+                                                },
+                                                "links": {
+                                                    "type": "array",
+                                                    "description": "Generated paginator links.",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "url": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "label": {
+                                                                "type": "string"
+                                                            },
+                                                            "active": {
+                                                                "type": "boolean"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "url",
+                                                            "label",
+                                                            "active"
+                                                        ]
+                                                    }
+                                                },
+                                                "next_page_url": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "path": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ],
+                                                    "description": "Base path for paginator generated URLs."
+                                                },
                                                 "per_page": {
-                                                    "type": "integer"
+                                                    "type": "integer",
+                                                    "description": "Number of items shown per page.",
+                                                    "minimum": 0
                                                 },
                                                 "prev_page_url": {
                                                     "type": [
@@ -3624,10 +3744,14 @@
                                                     "type": [
                                                         "integer",
                                                         "null"
-                                                    ]
+                                                    ],
+                                                    "description": "Number of the last item in the slice.",
+                                                    "minimum": 1
                                                 },
                                                 "total": {
-                                                    "type": "string"
+                                                    "type": "integer",
+                                                    "description": "Total number of items being paginated.",
+                                                    "minimum": 0
                                                 }
                                             },
                                             "required": [
@@ -3635,8 +3759,8 @@
                                                 "data",
                                                 "first_page_url",
                                                 "from",
-                                                "last_page",
                                                 "last_page_url",
+                                                "last_page",
                                                 "links",
                                                 "next_page_url",
                                                 "path",
@@ -3877,41 +4001,81 @@
                                     "type": "object",
                                     "properties": {
                                         "current_page": {
-                                            "type": "integer"
+                                            "type": "integer",
+                                            "minimum": 1
                                         },
                                         "data": {
-                                            "type": "string"
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/Comision"
+                                            }
                                         },
                                         "first_page_url": {
-                                            "type": "string"
-                                        },
-                                        "from": {
-                                            "type": [
-                                                "integer",
-                                                "null"
-                                            ]
-                                        },
-                                        "last_page": {
-                                            "type": "string"
-                                        },
-                                        "last_page_url": {
-                                            "type": "string"
-                                        },
-                                        "links": {
-                                            "type": "object",
-                                            "additionalProperties": {}
-                                        },
-                                        "next_page_url": {
-                                            "type": "string"
-                                        },
-                                        "path": {
                                             "type": [
                                                 "string",
                                                 "null"
                                             ]
                                         },
+                                        "from": {
+                                            "type": [
+                                                "integer",
+                                                "null"
+                                            ],
+                                            "minimum": 1
+                                        },
+                                        "last_page_url": {
+                                            "type": [
+                                                "string",
+                                                "null"
+                                            ]
+                                        },
+                                        "last_page": {
+                                            "type": "integer",
+                                            "minimum": 1
+                                        },
+                                        "links": {
+                                            "type": "array",
+                                            "description": "Generated paginator links.",
+                                            "items": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "url": {
+                                                        "type": [
+                                                            "string",
+                                                            "null"
+                                                        ]
+                                                    },
+                                                    "label": {
+                                                        "type": "string"
+                                                    },
+                                                    "active": {
+                                                        "type": "boolean"
+                                                    }
+                                                },
+                                                "required": [
+                                                    "url",
+                                                    "label",
+                                                    "active"
+                                                ]
+                                            }
+                                        },
+                                        "next_page_url": {
+                                            "type": [
+                                                "string",
+                                                "null"
+                                            ]
+                                        },
+                                        "path": {
+                                            "type": [
+                                                "string",
+                                                "null"
+                                            ],
+                                            "description": "Base path for paginator generated URLs."
+                                        },
                                         "per_page": {
-                                            "type": "integer"
+                                            "type": "integer",
+                                            "description": "Number of items shown per page.",
+                                            "minimum": 0
                                         },
                                         "prev_page_url": {
                                             "type": [
@@ -3923,10 +4087,14 @@
                                             "type": [
                                                 "integer",
                                                 "null"
-                                            ]
+                                            ],
+                                            "description": "Number of the last item in the slice.",
+                                            "minimum": 1
                                         },
                                         "total": {
-                                            "type": "string"
+                                            "type": "integer",
+                                            "description": "Total number of items being paginated.",
+                                            "minimum": 0
                                         }
                                     },
                                     "required": [
@@ -3934,8 +4102,8 @@
                                         "data",
                                         "first_page_url",
                                         "from",
-                                        "last_page",
                                         "last_page_url",
+                                        "last_page",
                                         "links",
                                         "next_page_url",
                                         "path",
@@ -4185,41 +4353,81 @@
                                             "type": "object",
                                             "properties": {
                                                 "current_page": {
-                                                    "type": "integer"
+                                                    "type": "integer",
+                                                    "minimum": 1
                                                 },
                                                 "data": {
-                                                    "type": "string"
+                                                    "type": "array",
+                                                    "items": {
+                                                        "$ref": "#/components/schemas/Compra"
+                                                    }
                                                 },
                                                 "first_page_url": {
-                                                    "type": "string"
-                                                },
-                                                "from": {
-                                                    "type": [
-                                                        "integer",
-                                                        "null"
-                                                    ]
-                                                },
-                                                "last_page": {
-                                                    "type": "string"
-                                                },
-                                                "last_page_url": {
-                                                    "type": "string"
-                                                },
-                                                "links": {
-                                                    "type": "object",
-                                                    "additionalProperties": {}
-                                                },
-                                                "next_page_url": {
-                                                    "type": "string"
-                                                },
-                                                "path": {
                                                     "type": [
                                                         "string",
                                                         "null"
                                                     ]
                                                 },
+                                                "from": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ],
+                                                    "minimum": 1
+                                                },
+                                                "last_page_url": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "last_page": {
+                                                    "type": "integer",
+                                                    "minimum": 1
+                                                },
+                                                "links": {
+                                                    "type": "array",
+                                                    "description": "Generated paginator links.",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "url": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "label": {
+                                                                "type": "string"
+                                                            },
+                                                            "active": {
+                                                                "type": "boolean"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "url",
+                                                            "label",
+                                                            "active"
+                                                        ]
+                                                    }
+                                                },
+                                                "next_page_url": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "path": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ],
+                                                    "description": "Base path for paginator generated URLs."
+                                                },
                                                 "per_page": {
-                                                    "type": "integer"
+                                                    "type": "integer",
+                                                    "description": "Number of items shown per page.",
+                                                    "minimum": 0
                                                 },
                                                 "prev_page_url": {
                                                     "type": [
@@ -4231,10 +4439,14 @@
                                                     "type": [
                                                         "integer",
                                                         "null"
-                                                    ]
+                                                    ],
+                                                    "description": "Number of the last item in the slice.",
+                                                    "minimum": 1
                                                 },
                                                 "total": {
-                                                    "type": "string"
+                                                    "type": "integer",
+                                                    "description": "Total number of items being paginated.",
+                                                    "minimum": 0
                                                 }
                                             },
                                             "required": [
@@ -4242,8 +4454,8 @@
                                                 "data",
                                                 "first_page_url",
                                                 "from",
-                                                "last_page",
                                                 "last_page_url",
+                                                "last_page",
                                                 "links",
                                                 "next_page_url",
                                                 "path",
@@ -6808,41 +7020,81 @@
                                             "type": "object",
                                             "properties": {
                                                 "current_page": {
-                                                    "type": "integer"
+                                                    "type": "integer",
+                                                    "minimum": 1
                                                 },
                                                 "data": {
-                                                    "type": "string"
+                                                    "type": "array",
+                                                    "items": {
+                                                        "$ref": "#/components/schemas/DigemidCatalogo"
+                                                    }
                                                 },
                                                 "first_page_url": {
-                                                    "type": "string"
-                                                },
-                                                "from": {
-                                                    "type": [
-                                                        "integer",
-                                                        "null"
-                                                    ]
-                                                },
-                                                "last_page": {
-                                                    "type": "string"
-                                                },
-                                                "last_page_url": {
-                                                    "type": "string"
-                                                },
-                                                "links": {
-                                                    "type": "object",
-                                                    "additionalProperties": {}
-                                                },
-                                                "next_page_url": {
-                                                    "type": "string"
-                                                },
-                                                "path": {
                                                     "type": [
                                                         "string",
                                                         "null"
                                                     ]
                                                 },
+                                                "from": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ],
+                                                    "minimum": 1
+                                                },
+                                                "last_page_url": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "last_page": {
+                                                    "type": "integer",
+                                                    "minimum": 1
+                                                },
+                                                "links": {
+                                                    "type": "array",
+                                                    "description": "Generated paginator links.",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "url": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "label": {
+                                                                "type": "string"
+                                                            },
+                                                            "active": {
+                                                                "type": "boolean"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "url",
+                                                            "label",
+                                                            "active"
+                                                        ]
+                                                    }
+                                                },
+                                                "next_page_url": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "path": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ],
+                                                    "description": "Base path for paginator generated URLs."
+                                                },
                                                 "per_page": {
-                                                    "type": "integer"
+                                                    "type": "integer",
+                                                    "description": "Number of items shown per page.",
+                                                    "minimum": 0
                                                 },
                                                 "prev_page_url": {
                                                     "type": [
@@ -6854,10 +7106,14 @@
                                                     "type": [
                                                         "integer",
                                                         "null"
-                                                    ]
+                                                    ],
+                                                    "description": "Number of the last item in the slice.",
+                                                    "minimum": 1
                                                 },
                                                 "total": {
-                                                    "type": "string"
+                                                    "type": "integer",
+                                                    "description": "Total number of items being paginated.",
+                                                    "minimum": 0
                                                 }
                                             },
                                             "required": [
@@ -6865,8 +7121,8 @@
                                                 "data",
                                                 "first_page_url",
                                                 "from",
-                                                "last_page",
                                                 "last_page_url",
+                                                "last_page",
                                                 "links",
                                                 "next_page_url",
                                                 "path",
@@ -7601,6 +7857,51 @@
                 ],
                 "parameters": [
                     {
+                        "name": "desde",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "format": "date"
+                        }
+                    },
+                    {
+                        "name": "hasta",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "format": "date"
+                        }
+                    },
+                    {
+                        "name": "page",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "integer",
+                                "null"
+                            ],
+                            "minimum": 1
+                        }
+                    },
+                    {
+                        "name": "per_page",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "integer",
+                                "null"
+                            ],
+                            "minimum": 1,
+                            "maximum": 100
+                        }
+                    },
+                    {
                         "name": "tipo_comprobante",
                         "in": "query",
                         "schema": {
@@ -7617,107 +7918,248 @@
                 ],
                 "responses": {
                     "200": {
-                        "description": "`LengthAwarePaginator`",
+                        "description": "",
                         "content": {
                             "application/json": {
                                 "schema": {
                                     "anyOf": [
                                         {
-                                            "$ref": "#/components/schemas/LengthAwarePaginator"
-                                        },
-                                        {
                                             "type": "array",
                                             "items": {
-                                                "anyOf": [
-                                                    {
+                                                "type": "object",
+                                                "properties": {
+                                                    "id": {
+                                                        "type": "integer"
+                                                    },
+                                                    "orderId": {
+                                                        "type": "integer"
+                                                    },
+                                                    "number": {
+                                                        "type": "string"
+                                                    },
+                                                    "type": {
+                                                        "type": "string"
+                                                    },
+                                                    "customerName": {
+                                                        "type": "string"
+                                                    },
+                                                    "customerDoc": {
+                                                        "type": [
+                                                            "string",
+                                                            "null"
+                                                        ]
+                                                    },
+                                                    "total": {
+                                                        "type": "number"
+                                                    },
+                                                    "sunatStatus": {
+                                                        "type": "string"
+                                                    },
+                                                    "sunatCode": {
+                                                        "type": [
+                                                            "string",
+                                                            "null"
+                                                        ]
+                                                    },
+                                                    "sunatTicket": {
+                                                        "type": [
+                                                            "string",
+                                                            "null"
+                                                        ]
+                                                    },
+                                                    "sunatMessage": {
+                                                        "type": [
+                                                            "string",
+                                                            "null"
+                                                        ]
+                                                    },
+                                                    "commissionAmount": {
+                                                        "type": "number"
+                                                    },
+                                                    "commissionStatus": {
+                                                        "type": "string"
+                                                    },
+                                                    "issuedAt": {
+                                                        "type": "string"
+                                                    },
+                                                    "sentAt": {
+                                                        "type": "string"
+                                                    }
+                                                },
+                                                "required": [
+                                                    "id",
+                                                    "orderId",
+                                                    "number",
+                                                    "type",
+                                                    "customerName",
+                                                    "customerDoc",
+                                                    "total",
+                                                    "sunatStatus",
+                                                    "sunatCode",
+                                                    "sunatTicket",
+                                                    "sunatMessage",
+                                                    "commissionAmount",
+                                                    "commissionStatus",
+                                                    "issuedAt",
+                                                    "sentAt"
+                                                ]
+                                            }
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "current_page": {
+                                                    "type": "integer",
+                                                    "minimum": 1
+                                                },
+                                                "data": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "$ref": "#/components/schemas/ComprobanteElectronico"
+                                                    }
+                                                },
+                                                "first_page_url": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "from": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ],
+                                                    "minimum": 1
+                                                },
+                                                "last_page_url": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "last_page": {
+                                                    "type": "integer",
+                                                    "minimum": 1
+                                                },
+                                                "links": {
+                                                    "type": "array",
+                                                    "description": "Generated paginator links.",
+                                                    "items": {
                                                         "type": "object",
                                                         "properties": {
-                                                            "id": {
-                                                                "type": "integer"
-                                                            },
-                                                            "orderId": {
-                                                                "type": "integer"
-                                                            },
-                                                            "number": {
-                                                                "type": "string"
-                                                            },
-                                                            "type": {
-                                                                "type": "string"
-                                                            },
-                                                            "customerName": {
-                                                                "type": "string"
-                                                            },
-                                                            "customerDoc": {
+                                                            "url": {
                                                                 "type": [
                                                                     "string",
                                                                     "null"
                                                                 ]
                                                             },
-                                                            "total": {
-                                                                "type": "number"
-                                                            },
-                                                            "sunatStatus": {
+                                                            "label": {
                                                                 "type": "string"
                                                             },
-                                                            "sunatCode": {
-                                                                "type": [
-                                                                    "string",
-                                                                    "null"
-                                                                ]
-                                                            },
-                                                            "sunatTicket": {
-                                                                "type": [
-                                                                    "string",
-                                                                    "null"
-                                                                ]
-                                                            },
-                                                            "sunatMessage": {
-                                                                "type": [
-                                                                    "string",
-                                                                    "null"
-                                                                ]
-                                                            },
-                                                            "commissionAmount": {
-                                                                "type": "number"
-                                                            },
-                                                            "commissionStatus": {
-                                                                "type": "string"
-                                                            },
-                                                            "issuedAt": {
-                                                                "type": "string"
-                                                            },
-                                                            "sentAt": {
-                                                                "type": "string"
+                                                            "active": {
+                                                                "type": "boolean"
                                                             }
                                                         },
                                                         "required": [
-                                                            "id",
-                                                            "orderId",
-                                                            "number",
-                                                            "type",
-                                                            "customerName",
-                                                            "customerDoc",
-                                                            "total",
-                                                            "sunatStatus",
-                                                            "sunatCode",
-                                                            "sunatTicket",
-                                                            "sunatMessage",
-                                                            "commissionAmount",
-                                                            "commissionStatus",
-                                                            "issuedAt",
-                                                            "sentAt"
+                                                            "url",
+                                                            "label",
+                                                            "active"
                                                         ]
-                                                    },
-                                                    {
-                                                        "$ref": "#/components/schemas/ComprobanteElectronico"
                                                     }
-                                                ]
-                                            }
+                                                },
+                                                "next_page_url": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "path": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ],
+                                                    "description": "Base path for paginator generated URLs."
+                                                },
+                                                "per_page": {
+                                                    "type": "integer",
+                                                    "description": "Number of items shown per page.",
+                                                    "minimum": 0
+                                                },
+                                                "prev_page_url": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "to": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ],
+                                                    "description": "Number of the last item in the slice.",
+                                                    "minimum": 1
+                                                },
+                                                "total": {
+                                                    "type": "integer",
+                                                    "description": "Total number of items being paginated.",
+                                                    "minimum": 0
+                                                },
+                                                "resumen": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "total": {
+                                                            "type": "integer"
+                                                        },
+                                                        "aceptadas": {
+                                                            "type": "integer"
+                                                        },
+                                                        "pendientes": {
+                                                            "type": "integer"
+                                                        },
+                                                        "rechazadas": {
+                                                            "type": "integer"
+                                                        },
+                                                        "observadas": {
+                                                            "type": "integer"
+                                                        },
+                                                        "en_proceso": {
+                                                            "type": "integer"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "total",
+                                                        "aceptadas",
+                                                        "pendientes",
+                                                        "rechazadas",
+                                                        "observadas",
+                                                        "en_proceso"
+                                                    ]
+                                                }
+                                            },
+                                            "required": [
+                                                "current_page",
+                                                "data",
+                                                "first_page_url",
+                                                "from",
+                                                "last_page_url",
+                                                "last_page",
+                                                "links",
+                                                "next_page_url",
+                                                "path",
+                                                "per_page",
+                                                "prev_page_url",
+                                                "to",
+                                                "total",
+                                                "resumen"
+                                            ]
                                         }
                                     ]
                                 }
                             }
                         }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
                     },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
@@ -9570,6 +10012,229 @@
                     }
                 },
                 "security": []
+            }
+        },
+        "/inventario/productos/{producto}/kardex": {
+            "get": {
+                "operationId": "kardexProducto.show",
+                "description": "\u26a0\ufe0f Cannot generate request documentation: Cannot evaluate validation rules (1 evaluators failed):\n  [NodeRulesEvaluator] Cannot access private constant App\\Http\\Controllers\\KardexProductoController::LIMITE_MOVIMIENTOS_MAXIMO (at C:\\tareas universitarios\\TAREAS U\\Tareas Univ\\Ciclo 5\\Taller de programacion Web\\botica_san_juan\\botica-san-juan-backend\\vendor\\dedoc\\scramble\\src\\Support\\OperationExtensions\\RulesEvaluator\\ConstFetchEvaluator.php:42)",
+                "tags": [
+                    "KardexProducto"
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "producto": {
+                                            "type": "object",
+                                            "properties": {
+                                                "id": {
+                                                    "type": "integer"
+                                                },
+                                                "nombre": {
+                                                    "type": "string"
+                                                },
+                                                "concentracion": {
+                                                    "type": "string"
+                                                },
+                                                "presentacion": {
+                                                    "type": "string"
+                                                },
+                                                "laboratorio": {
+                                                    "type": "string"
+                                                },
+                                                "codigo_barras": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "stock": {
+                                                    "type": "integer"
+                                                }
+                                            },
+                                            "required": [
+                                                "id",
+                                                "nombre",
+                                                "concentracion",
+                                                "presentacion",
+                                                "laboratorio",
+                                                "codigo_barras",
+                                                "stock"
+                                            ]
+                                        },
+                                        "lotes": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "id": {
+                                                        "type": "integer"
+                                                    },
+                                                    "numero_lote": {
+                                                        "type": "string"
+                                                    },
+                                                    "codigo_lote": {
+                                                        "type": "string"
+                                                    },
+                                                    "fecha_vencimiento": {
+                                                        "type": [
+                                                            "string",
+                                                            "null"
+                                                        ]
+                                                    },
+                                                    "dias_para_vencer": {
+                                                        "type": [
+                                                            "integer",
+                                                            "null"
+                                                        ]
+                                                    },
+                                                    "stock_disponible": {
+                                                        "type": "integer"
+                                                    },
+                                                    "cantidad_actual": {
+                                                        "type": "integer"
+                                                    },
+                                                    "cantidad_inicial": {
+                                                        "type": "integer"
+                                                    },
+                                                    "costo_unitario": {
+                                                        "type": [
+                                                            "number",
+                                                            "null"
+                                                        ]
+                                                    },
+                                                    "estado": {
+                                                        "type": "string"
+                                                    },
+                                                    "estado_codigo": {
+                                                        "type": "string"
+                                                    }
+                                                },
+                                                "required": [
+                                                    "id",
+                                                    "numero_lote",
+                                                    "codigo_lote",
+                                                    "fecha_vencimiento",
+                                                    "dias_para_vencer",
+                                                    "stock_disponible",
+                                                    "cantidad_actual",
+                                                    "cantidad_inicial",
+                                                    "costo_unitario",
+                                                    "estado",
+                                                    "estado_codigo"
+                                                ]
+                                            }
+                                        },
+                                        "movimientos": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "id": {
+                                                        "type": "integer"
+                                                    },
+                                                    "fecha_hora": {
+                                                        "type": [
+                                                            "string",
+                                                            "null"
+                                                        ]
+                                                    },
+                                                    "tipo": {
+                                                        "type": "string"
+                                                    },
+                                                    "tipo_etiqueta": {
+                                                        "type": "string"
+                                                    },
+                                                    "lote_id": {
+                                                        "type": [
+                                                            "integer",
+                                                            "null"
+                                                        ]
+                                                    },
+                                                    "numero_lote": {
+                                                        "type": [
+                                                            "string",
+                                                            "null"
+                                                        ]
+                                                    },
+                                                    "codigo_lote": {
+                                                        "type": [
+                                                            "string",
+                                                            "null"
+                                                        ]
+                                                    },
+                                                    "cantidad": {
+                                                        "type": "integer"
+                                                    },
+                                                    "stock_anterior": {
+                                                        "type": "integer"
+                                                    },
+                                                    "stock_posterior": {
+                                                        "type": "integer"
+                                                    },
+                                                    "referencia": {
+                                                        "type": "string"
+                                                    },
+                                                    "motivo": {
+                                                        "type": "string"
+                                                    },
+                                                    "referencia_tipo": {
+                                                        "type": [
+                                                            "string",
+                                                            "null"
+                                                        ]
+                                                    },
+                                                    "referencia_id": {
+                                                        "type": [
+                                                            "integer",
+                                                            "null"
+                                                        ]
+                                                    },
+                                                    "usuario": {
+                                                        "type": "string"
+                                                    }
+                                                },
+                                                "required": [
+                                                    "id",
+                                                    "fecha_hora",
+                                                    "tipo",
+                                                    "tipo_etiqueta",
+                                                    "lote_id",
+                                                    "numero_lote",
+                                                    "codigo_lote",
+                                                    "cantidad",
+                                                    "stock_anterior",
+                                                    "stock_posterior",
+                                                    "referencia",
+                                                    "motivo",
+                                                    "referencia_tipo",
+                                                    "referencia_id",
+                                                    "usuario"
+                                                ]
+                                            }
+                                        }
+                                    },
+                                    "required": [
+                                        "producto",
+                                        "lotes",
+                                        "movimientos"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
             }
         },
         "/configuracion/medios-qr": {
@@ -12390,6 +13055,12 @@
                                                             "imagen": {
                                                                 "type": "string"
                                                             },
+                                                            "imagen_url": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
                                                             "categoria_id": {
                                                                 "type": [
                                                                     "integer",
@@ -12487,6 +13158,7 @@
                                                             "principio_activo",
                                                             "codigo_barras",
                                                             "imagen",
+                                                            "imagen_url",
                                                             "categoria_id",
                                                             "requiere_receta",
                                                             "afecto_igv",
@@ -14852,41 +15524,81 @@
                                     "type": "object",
                                     "properties": {
                                         "current_page": {
-                                            "type": "integer"
+                                            "type": "integer",
+                                            "minimum": 1
                                         },
                                         "data": {
-                                            "type": "string"
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/Producto"
+                                            }
                                         },
                                         "first_page_url": {
-                                            "type": "string"
-                                        },
-                                        "from": {
-                                            "type": [
-                                                "integer",
-                                                "null"
-                                            ]
-                                        },
-                                        "last_page": {
-                                            "type": "string"
-                                        },
-                                        "last_page_url": {
-                                            "type": "string"
-                                        },
-                                        "links": {
-                                            "type": "object",
-                                            "additionalProperties": {}
-                                        },
-                                        "next_page_url": {
-                                            "type": "string"
-                                        },
-                                        "path": {
                                             "type": [
                                                 "string",
                                                 "null"
                                             ]
                                         },
+                                        "from": {
+                                            "type": [
+                                                "integer",
+                                                "null"
+                                            ],
+                                            "minimum": 1
+                                        },
+                                        "last_page_url": {
+                                            "type": [
+                                                "string",
+                                                "null"
+                                            ]
+                                        },
+                                        "last_page": {
+                                            "type": "integer",
+                                            "minimum": 1
+                                        },
+                                        "links": {
+                                            "type": "array",
+                                            "description": "Generated paginator links.",
+                                            "items": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "url": {
+                                                        "type": [
+                                                            "string",
+                                                            "null"
+                                                        ]
+                                                    },
+                                                    "label": {
+                                                        "type": "string"
+                                                    },
+                                                    "active": {
+                                                        "type": "boolean"
+                                                    }
+                                                },
+                                                "required": [
+                                                    "url",
+                                                    "label",
+                                                    "active"
+                                                ]
+                                            }
+                                        },
+                                        "next_page_url": {
+                                            "type": [
+                                                "string",
+                                                "null"
+                                            ]
+                                        },
+                                        "path": {
+                                            "type": [
+                                                "string",
+                                                "null"
+                                            ],
+                                            "description": "Base path for paginator generated URLs."
+                                        },
                                         "per_page": {
-                                            "type": "integer"
+                                            "type": "integer",
+                                            "description": "Number of items shown per page.",
+                                            "minimum": 0
                                         },
                                         "prev_page_url": {
                                             "type": [
@@ -14898,10 +15610,14 @@
                                             "type": [
                                                 "integer",
                                                 "null"
-                                            ]
+                                            ],
+                                            "description": "Number of the last item in the slice.",
+                                            "minimum": 1
                                         },
                                         "total": {
-                                            "type": "string"
+                                            "type": "integer",
+                                            "description": "Total number of items being paginated.",
+                                            "minimum": 0
                                         }
                                     },
                                     "required": [
@@ -14909,8 +15625,8 @@
                                         "data",
                                         "first_page_url",
                                         "from",
-                                        "last_page",
                                         "last_page_url",
+                                        "last_page",
                                         "links",
                                         "next_page_url",
                                         "path",
@@ -15927,6 +16643,72 @@
                 ],
                 "parameters": [
                     {
+                        "name": "q",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "maxLength": 120
+                        }
+                    },
+                    {
+                        "name": "estado",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "enum": [
+                                "todos",
+                                "activos",
+                                "inactivos",
+                                null
+                            ]
+                        }
+                    },
+                    {
+                        "name": "condicion_credito",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "enum": [
+                                "todos",
+                                "con_credito",
+                                "sin_credito",
+                                null
+                            ]
+                        }
+                    },
+                    {
+                        "name": "page",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "integer",
+                                "null"
+                            ],
+                            "minimum": 1
+                        }
+                    },
+                    {
+                        "name": "per_page",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "integer",
+                                "null"
+                            ],
+                            "minimum": 1,
+                            "maximum": 100
+                        }
+                    },
+                    {
                         "name": "activo",
                         "in": "query",
                         "schema": {
@@ -15952,41 +16734,81 @@
                                             "type": "object",
                                             "properties": {
                                                 "current_page": {
-                                                    "type": "integer"
+                                                    "type": "integer",
+                                                    "minimum": 1
                                                 },
                                                 "data": {
-                                                    "type": "string"
+                                                    "type": "array",
+                                                    "items": {
+                                                        "$ref": "#/components/schemas/Proveedor"
+                                                    }
                                                 },
                                                 "first_page_url": {
-                                                    "type": "string"
-                                                },
-                                                "from": {
-                                                    "type": [
-                                                        "integer",
-                                                        "null"
-                                                    ]
-                                                },
-                                                "last_page": {
-                                                    "type": "string"
-                                                },
-                                                "last_page_url": {
-                                                    "type": "string"
-                                                },
-                                                "links": {
-                                                    "type": "object",
-                                                    "additionalProperties": {}
-                                                },
-                                                "next_page_url": {
-                                                    "type": "string"
-                                                },
-                                                "path": {
                                                     "type": [
                                                         "string",
                                                         "null"
                                                     ]
                                                 },
+                                                "from": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ],
+                                                    "minimum": 1
+                                                },
+                                                "last_page_url": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "last_page": {
+                                                    "type": "integer",
+                                                    "minimum": 1
+                                                },
+                                                "links": {
+                                                    "type": "array",
+                                                    "description": "Generated paginator links.",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "url": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "label": {
+                                                                "type": "string"
+                                                            },
+                                                            "active": {
+                                                                "type": "boolean"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "url",
+                                                            "label",
+                                                            "active"
+                                                        ]
+                                                    }
+                                                },
+                                                "next_page_url": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "path": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ],
+                                                    "description": "Base path for paginator generated URLs."
+                                                },
                                                 "per_page": {
-                                                    "type": "integer"
+                                                    "type": "integer",
+                                                    "description": "Number of items shown per page.",
+                                                    "minimum": 0
                                                 },
                                                 "prev_page_url": {
                                                     "type": [
@@ -15998,10 +16820,14 @@
                                                     "type": [
                                                         "integer",
                                                         "null"
-                                                    ]
+                                                    ],
+                                                    "description": "Number of the last item in the slice.",
+                                                    "minimum": 1
                                                 },
                                                 "total": {
-                                                    "type": "string"
+                                                    "type": "integer",
+                                                    "description": "Total number of items being paginated.",
+                                                    "minimum": 0
                                                 }
                                             },
                                             "required": [
@@ -16009,8 +16835,8 @@
                                                 "data",
                                                 "first_page_url",
                                                 "from",
-                                                "last_page",
                                                 "last_page_url",
+                                                "last_page",
                                                 "links",
                                                 "next_page_url",
                                                 "path",
@@ -16024,6 +16850,9 @@
                                 }
                             }
                         }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
                     },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
@@ -18134,41 +18963,81 @@
                                             "type": "object",
                                             "properties": {
                                                 "current_page": {
-                                                    "type": "integer"
+                                                    "type": "integer",
+                                                    "minimum": 1
                                                 },
                                                 "data": {
-                                                    "type": "string"
+                                                    "type": "array",
+                                                    "items": {
+                                                        "$ref": "#/components/schemas/Subcategoria"
+                                                    }
                                                 },
                                                 "first_page_url": {
-                                                    "type": "string"
-                                                },
-                                                "from": {
-                                                    "type": [
-                                                        "integer",
-                                                        "null"
-                                                    ]
-                                                },
-                                                "last_page": {
-                                                    "type": "string"
-                                                },
-                                                "last_page_url": {
-                                                    "type": "string"
-                                                },
-                                                "links": {
-                                                    "type": "object",
-                                                    "additionalProperties": {}
-                                                },
-                                                "next_page_url": {
-                                                    "type": "string"
-                                                },
-                                                "path": {
                                                     "type": [
                                                         "string",
                                                         "null"
                                                     ]
                                                 },
+                                                "from": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ],
+                                                    "minimum": 1
+                                                },
+                                                "last_page_url": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "last_page": {
+                                                    "type": "integer",
+                                                    "minimum": 1
+                                                },
+                                                "links": {
+                                                    "type": "array",
+                                                    "description": "Generated paginator links.",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "url": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "label": {
+                                                                "type": "string"
+                                                            },
+                                                            "active": {
+                                                                "type": "boolean"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "url",
+                                                            "label",
+                                                            "active"
+                                                        ]
+                                                    }
+                                                },
+                                                "next_page_url": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "path": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ],
+                                                    "description": "Base path for paginator generated URLs."
+                                                },
                                                 "per_page": {
-                                                    "type": "integer"
+                                                    "type": "integer",
+                                                    "description": "Number of items shown per page.",
+                                                    "minimum": 0
                                                 },
                                                 "prev_page_url": {
                                                     "type": [
@@ -18180,10 +19049,14 @@
                                                     "type": [
                                                         "integer",
                                                         "null"
-                                                    ]
+                                                    ],
+                                                    "description": "Number of the last item in the slice.",
+                                                    "minimum": 1
                                                 },
                                                 "total": {
-                                                    "type": "string"
+                                                    "type": "integer",
+                                                    "description": "Total number of items being paginated.",
+                                                    "minimum": 0
                                                 }
                                             },
                                             "required": [
@@ -18191,8 +19064,8 @@
                                                 "data",
                                                 "first_page_url",
                                                 "from",
-                                                "last_page",
                                                 "last_page_url",
+                                                "last_page",
                                                 "links",
                                                 "next_page_url",
                                                 "path",
@@ -19189,41 +20062,81 @@
                                             "type": "object",
                                             "properties": {
                                                 "current_page": {
-                                                    "type": "integer"
+                                                    "type": "integer",
+                                                    "minimum": 1
                                                 },
                                                 "data": {
-                                                    "type": "string"
+                                                    "type": "array",
+                                                    "items": {
+                                                        "$ref": "#/components/schemas/Usuario"
+                                                    }
                                                 },
                                                 "first_page_url": {
-                                                    "type": "string"
-                                                },
-                                                "from": {
-                                                    "type": [
-                                                        "integer",
-                                                        "null"
-                                                    ]
-                                                },
-                                                "last_page": {
-                                                    "type": "string"
-                                                },
-                                                "last_page_url": {
-                                                    "type": "string"
-                                                },
-                                                "links": {
-                                                    "type": "object",
-                                                    "additionalProperties": {}
-                                                },
-                                                "next_page_url": {
-                                                    "type": "string"
-                                                },
-                                                "path": {
                                                     "type": [
                                                         "string",
                                                         "null"
                                                     ]
                                                 },
+                                                "from": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ],
+                                                    "minimum": 1
+                                                },
+                                                "last_page_url": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "last_page": {
+                                                    "type": "integer",
+                                                    "minimum": 1
+                                                },
+                                                "links": {
+                                                    "type": "array",
+                                                    "description": "Generated paginator links.",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "url": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "label": {
+                                                                "type": "string"
+                                                            },
+                                                            "active": {
+                                                                "type": "boolean"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "url",
+                                                            "label",
+                                                            "active"
+                                                        ]
+                                                    }
+                                                },
+                                                "next_page_url": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "path": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ],
+                                                    "description": "Base path for paginator generated URLs."
+                                                },
                                                 "per_page": {
-                                                    "type": "integer"
+                                                    "type": "integer",
+                                                    "description": "Number of items shown per page.",
+                                                    "minimum": 0
                                                 },
                                                 "prev_page_url": {
                                                     "type": [
@@ -19235,10 +20148,14 @@
                                                     "type": [
                                                         "integer",
                                                         "null"
-                                                    ]
+                                                    ],
+                                                    "description": "Number of the last item in the slice.",
+                                                    "minimum": 1
                                                 },
                                                 "total": {
-                                                    "type": "string"
+                                                    "type": "integer",
+                                                    "description": "Total number of items being paginated.",
+                                                    "minimum": 0
                                                 }
                                             },
                                             "required": [
@@ -19246,8 +20163,8 @@
                                                 "data",
                                                 "first_page_url",
                                                 "from",
-                                                "last_page",
                                                 "last_page_url",
+                                                "last_page",
                                                 "links",
                                                 "next_page_url",
                                                 "path",
@@ -20189,79 +21106,6 @@
                 ],
                 "title": "DigemidCatalogo"
             },
-            "LengthAwarePaginator": {
-                "type": "object",
-                "properties": {
-                    "current_page": {
-                        "type": "integer"
-                    },
-                    "data": {
-                        "type": "string"
-                    },
-                    "first_page_url": {
-                        "type": "string"
-                    },
-                    "from": {
-                        "type": [
-                            "integer",
-                            "null"
-                        ]
-                    },
-                    "last_page": {
-                        "type": "integer"
-                    },
-                    "last_page_url": {
-                        "type": "string"
-                    },
-                    "links": {
-                        "type": "object",
-                        "additionalProperties": {}
-                    },
-                    "next_page_url": {
-                        "type": "string"
-                    },
-                    "path": {
-                        "type": [
-                            "string",
-                            "null"
-                        ]
-                    },
-                    "per_page": {
-                        "type": "integer"
-                    },
-                    "prev_page_url": {
-                        "type": [
-                            "string",
-                            "null"
-                        ]
-                    },
-                    "to": {
-                        "type": [
-                            "integer",
-                            "null"
-                        ]
-                    },
-                    "total": {
-                        "type": "integer"
-                    }
-                },
-                "required": [
-                    "current_page",
-                    "data",
-                    "first_page_url",
-                    "from",
-                    "last_page",
-                    "last_page_url",
-                    "links",
-                    "next_page_url",
-                    "path",
-                    "per_page",
-                    "prev_page_url",
-                    "to",
-                    "total"
-                ],
-                "title": "LengthAwarePaginator"
-            },
             "LoginRequest": {
                 "type": "object",
                 "properties": {
@@ -20701,6 +21545,12 @@
                             "integer",
                             "null"
                         ]
+                    },
+                    "imagen_url": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
                     }
                 },
                 "required": [
@@ -20734,7 +21584,8 @@
                     "afecto_igv",
                     "tipo_afectacion_igv",
                     "base_legal_exoneracion",
-                    "principio_activo_id"
+                    "principio_activo_id",
+                    "imagen_url"
                 ],
                 "title": "Producto"
             },

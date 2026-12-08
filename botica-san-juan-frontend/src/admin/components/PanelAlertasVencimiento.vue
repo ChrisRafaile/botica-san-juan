@@ -1,9 +1,17 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import api from '@/services/api'
 import { useAdminToast } from '../composables/useAdminToast'
-import { AlertTriangle, CalendarClock, CircleCheck, PackageOpen } from 'lucide-vue-next'
+import {
+  AlertTriangle,
+  CalendarClock,
+  CircleCheck,
+  PackageOpen,
+  Search,
+  X,
+} from 'lucide-vue-next'
 import BoticaBadge from './ui/BoticaBadge.vue'
+import BoticaButton from './ui/BoticaButton.vue'
 import BoticaStat from './ui/BoticaStat.vue'
 import BoticaEstadoVacio from './ui/BoticaEstadoVacio.vue'
 import { etiquetaVencimiento, tonoVencimiento } from '../utils/vencimientos'
@@ -28,6 +36,8 @@ interface LoteVencimiento {
     concentracion: string | null
     presentacion: string | null
     laboratorio: string | null
+    codigo_barras?: string | null
+    codigo_digemid?: string | null
   } | null
 }
 
@@ -42,10 +52,34 @@ interface ResumenVencimientos {
   valor_vencido: number
 }
 
+interface PaginacionVencimientos {
+  current_page: number
+  last_page: number
+  per_page: number
+  total: number
+  from: number | null
+  to: number | null
+}
+
+interface RespuestaVencimientos {
+  resumen: ResumenVencimientos
+  lotes: LoteVencimiento[]
+  paginacion?: PaginacionVencimientos
+}
+
+const OPCIONES_POR_PAGINA = [10, 25, 50] as const
+
 const { notifyError } = useAdminToast()
 
 const loading = ref(false)
 const bucketActivo = ref<BucketVencimiento>('todos')
+const busqueda = ref('')
+const paginaActual = ref(1)
+const porPagina = ref<(typeof OPCIONES_POR_PAGINA)[number]>(25)
+const totalPaginas = ref(1)
+const totalLotes = ref(0)
+const rangoDesde = ref<number | null>(null)
+const rangoHasta = ref<number | null>(null)
 const lotes = ref<LoteVencimiento[]>([])
 const resumen = ref<ResumenVencimientos>({
   total: 0,
@@ -58,6 +92,8 @@ const resumen = ref<ResumenVencimientos>({
   valor_vencido: 0,
 })
 
+let temporizadorBusqueda: number | undefined
+
 const buckets = computed(() => [
   { id: 'todos' as const, etiqueta: 'Todos', conteo: resumen.value.total },
   { id: 'vencido' as const, etiqueta: 'Vencidos', conteo: resumen.value.vencido },
@@ -67,20 +103,62 @@ const buckets = computed(() => [
   { id: 'vigente' as const, etiqueta: 'Vigentes', conteo: resumen.value.vigente },
 ])
 
+const hayBusquedaActiva = computed(() => busqueda.value.trim() !== '')
+
+const textoMostrando = computed(() => {
+  if (totalLotes.value === 0) return '0 lotes'
+  if (rangoDesde.value !== null && rangoHasta.value !== null) {
+    return `Mostrando ${rangoDesde.value}–${rangoHasta.value} de ${totalLotes.value} lotes`
+  }
+  return `Mostrando ${lotes.value.length} de ${totalLotes.value} lotes`
+})
+
 function soles(valor: number): string {
   return `S/ ${valor.toFixed(2)}`
 }
 
-async function cargar(bucket: BucketVencimiento = bucketActivo.value) {
+function codigoProducto(lote: LoteVencimiento): string | null {
+  return lote.producto?.codigo_barras || lote.producto?.codigo_digemid || null
+}
+
+async function cargar(
+  bucket: BucketVencimiento = bucketActivo.value,
+  pagina: number = paginaActual.value,
+) {
   loading.value = true
   try {
-    const params = bucket === 'todos' ? undefined : { bucket }
-    const { data } = await api.get<{ resumen: ResumenVencimientos; lotes: LoteVencimiento[] }>(
+    const params: Record<string, string | number> = {
+      page: pagina,
+      per_page: porPagina.value,
+    }
+    if (bucket !== 'todos') {
+      params.bucket = bucket
+    }
+    const termino = busqueda.value.trim()
+    if (termino !== '') {
+      params.q = termino
+    }
+
+    const { data } = await api.get<RespuestaVencimientos>(
       '/inventario/vencimientos',
       { params },
     )
     resumen.value = data.resumen
     lotes.value = data.lotes
+
+    if (data.paginacion) {
+      paginaActual.value = data.paginacion.current_page
+      totalPaginas.value = Math.max(1, data.paginacion.last_page)
+      totalLotes.value = data.paginacion.total
+      rangoDesde.value = data.paginacion.from
+      rangoHasta.value = data.paginacion.to
+    } else {
+      paginaActual.value = 1
+      totalPaginas.value = 1
+      totalLotes.value = data.lotes.length
+      rangoDesde.value = data.lotes.length > 0 ? 1 : null
+      rangoHasta.value = data.lotes.length > 0 ? data.lotes.length : null
+    }
   } catch {
     notifyError('No se pudieron cargar las alertas de vencimiento.')
   } finally {
@@ -90,8 +168,41 @@ async function cargar(bucket: BucketVencimiento = bucketActivo.value) {
 
 function seleccionarBucket(bucket: BucketVencimiento) {
   bucketActivo.value = bucket
-  void cargar(bucket)
+  paginaActual.value = 1
+  void cargar(bucket, 1)
 }
+
+function limpiarBusqueda() {
+  if (temporizadorBusqueda) window.clearTimeout(temporizadorBusqueda)
+  busqueda.value = ''
+  paginaActual.value = 1
+  void cargar(bucketActivo.value, 1)
+}
+
+function cambiarPagina(nuevaPagina: number) {
+  if (nuevaPagina < 1 || nuevaPagina > totalPaginas.value || nuevaPagina === paginaActual.value) {
+    return
+  }
+  paginaActual.value = nuevaPagina
+  void cargar(bucketActivo.value, nuevaPagina)
+}
+
+watch(porPagina, () => {
+  paginaActual.value = 1
+  void cargar(bucketActivo.value, 1)
+})
+
+watch(busqueda, () => {
+  if (temporizadorBusqueda) window.clearTimeout(temporizadorBusqueda)
+  temporizadorBusqueda = window.setTimeout(() => {
+    paginaActual.value = 1
+    void cargar(bucketActivo.value, 1)
+  }, 300)
+})
+
+onBeforeUnmount(() => {
+  if (temporizadorBusqueda) window.clearTimeout(temporizadorBusqueda)
+})
 
 defineExpose({ cargar })
 
@@ -137,29 +248,76 @@ onMounted(() => {
       />
     </div>
 
-    <div
-      class="flex flex-wrap gap-2 rounded-xl border border-borde-sutil bg-superficie-elevada p-3"
-      role="tablist"
-      aria-label="Filtros por ventana de vencimiento"
+    <!-- Filtros por ventana + buscador + tamaño de página -->
+    <section
+      class="space-y-3 rounded-xl border border-borde-sutil bg-superficie-elevada p-3 sm:p-4"
+      aria-label="Filtros de alertas de vencimiento"
     >
-      <button
-        v-for="b in buckets"
-        :key="b.id"
-        type="button"
-        role="tab"
-        :aria-selected="bucketActivo === b.id"
-        class="inline-flex items-center gap-2 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors"
-        :class="bucketActivo === b.id
-          ? 'border-borde-marca bg-botica-50 text-botica-700 dark:bg-botica-500/15 dark:text-botica-300'
-          : 'border-borde-base bg-superficie-hundida text-texto-secundario hover:text-texto-primario'"
-        @click="seleccionarBucket(b.id)"
+      <div
+        class="flex flex-wrap gap-2"
+        role="tablist"
+        aria-label="Filtros por ventana de vencimiento"
       >
-        <span>{{ b.etiqueta }}</span>
-        <span class="rounded-full bg-superficie-elevada px-1.5 py-0.5 text-2xs font-semibold tabular-nums">
-          {{ b.conteo }}
-        </span>
-      </button>
-    </div>
+        <button
+          v-for="b in buckets"
+          :key="b.id"
+          type="button"
+          role="tab"
+          :aria-selected="bucketActivo === b.id"
+          class="inline-flex items-center gap-2 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors"
+          :class="bucketActivo === b.id
+            ? 'border-borde-marca bg-botica-50 text-botica-700 dark:bg-botica-500/15 dark:text-botica-300'
+            : 'border-borde-base bg-superficie-hundida text-texto-secundario hover:text-texto-primario'"
+          @click="seleccionarBucket(b.id)"
+        >
+          <span>{{ b.etiqueta }}</span>
+          <span class="rounded-full bg-superficie-elevada px-1.5 py-0.5 text-2xs font-semibold tabular-nums">
+            {{ b.conteo }}
+          </span>
+        </button>
+      </div>
+
+      <div class="grid grid-cols-1 gap-3 border-t border-borde-sutil pt-3 sm:grid-cols-[minmax(0,1fr)_160px]">
+        <div class="relative">
+          <Search
+            class="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-texto-terciario"
+            aria-hidden="true"
+          />
+          <input
+            v-model="busqueda"
+            type="search"
+            data-prueba="buscar-vencimientos"
+            placeholder="Buscar por producto, código o número de lote…"
+            aria-label="Buscar por producto, código o número de lote"
+            class="h-10 w-full rounded-lg border border-borde-base bg-superficie-hundida pl-9 pr-9 text-sm text-texto-primario outline-none transition placeholder:text-texto-terciario focus:border-borde-marca focus:ring-2 focus:ring-botica-500/20"
+          />
+          <button
+            v-if="hayBusquedaActiva"
+            type="button"
+            aria-label="Limpiar búsqueda"
+            class="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-1 text-texto-terciario hover:text-texto-primario"
+            @click="limpiarBusqueda"
+          >
+            <X class="size-4" aria-hidden="true" />
+          </button>
+        </div>
+
+        <select
+          v-model.number="porPagina"
+          data-prueba="por-pagina-vencimientos"
+          aria-label="Lotes por página"
+          class="h-10 rounded-lg border border-borde-base bg-superficie-hundida px-3 text-sm text-texto-primario outline-none transition focus:border-borde-marca focus:ring-2 focus:ring-botica-500/20"
+        >
+          <option
+            v-for="tamano in OPCIONES_POR_PAGINA"
+            :key="tamano"
+            :value="tamano"
+          >
+            {{ tamano }} por página
+          </option>
+        </select>
+      </div>
+    </section>
 
     <section
       class="overflow-hidden rounded-xl border border-borde-sutil bg-superficie-elevada"
@@ -186,9 +344,23 @@ onMounted(() => {
       <BoticaEstadoVacio
         v-else-if="lotes.length === 0"
         :icono="PackageOpen"
-        titulo="Sin lotes en esta ventana"
-        descripcion="No hay lotes con existencias para el filtro seleccionado."
-      />
+        :titulo="hayBusquedaActiva ? 'Ningún lote coincide con tu búsqueda' : 'Sin lotes en esta ventana'"
+        :descripcion="hayBusquedaActiva
+          ? 'Prueba con otro nombre de producto, código o número de lote.'
+          : 'No hay lotes con existencias para el filtro seleccionado.'"
+      >
+        <template
+          v-if="hayBusquedaActiva"
+          #accion
+        >
+          <BoticaButton
+            :icono="X"
+            @click="limpiarBusqueda"
+          >
+            Limpiar búsqueda
+          </BoticaButton>
+        </template>
+      </BoticaEstadoVacio>
 
       <div v-else>
         <!-- Vista móvil (360 px) -->
@@ -205,6 +377,9 @@ onMounted(() => {
                 </p>
                 <p class="text-xs text-texto-terciario">
                   Lote {{ lote.codigo_lote }} · {{ lote.fecha_vencimiento ?? 'Sin fecha' }}
+                  <template v-if="codigoProducto(lote)">
+                    · {{ codigoProducto(lote) }}
+                  </template>
                 </p>
               </div>
               <BoticaBadge :tono="tonoVencimiento(lote.dias_para_vencer, lote.nivel_vencimiento)">
@@ -244,7 +419,7 @@ onMounted(() => {
                     {{ lote.producto?.nombre ?? `Producto #${lote.producto_id}` }}
                   </p>
                   <p class="text-xs text-texto-terciario">
-                    {{ [lote.producto?.concentracion, lote.producto?.presentacion].filter(Boolean).join(' · ') }}
+                    {{ [codigoProducto(lote), lote.producto?.concentracion, lote.producto?.presentacion].filter(Boolean).join(' · ') }}
                   </p>
                 </td>
                 <td class="px-4 py-3 font-mono text-xs text-texto-secundario">
@@ -270,5 +445,36 @@ onMounted(() => {
         </div>
       </div>
     </section>
+
+    <!-- Paginación -->
+    <nav
+      v-if="totalLotes > 0"
+      data-prueba="paginacion-vencimientos"
+      class="flex flex-col items-center justify-between gap-3 rounded-xl border border-borde-sutil bg-superficie-elevada px-4 py-3 sm:flex-row"
+      aria-label="Paginación de alertas de vencimiento"
+    >
+      <p class="text-sm text-texto-secundario">
+        {{ textoMostrando }}
+      </p>
+      <div class="flex items-center gap-2">
+        <BoticaButton
+          tamano="sm"
+          :disabled="paginaActual <= 1 || loading"
+          @click="cambiarPagina(paginaActual - 1)"
+        >
+          Anterior
+        </BoticaButton>
+        <span class="cifras-tabulares px-1 text-sm text-texto-secundario">
+          {{ paginaActual }} / {{ totalPaginas }}
+        </span>
+        <BoticaButton
+          tamano="sm"
+          :disabled="paginaActual >= totalPaginas || loading"
+          @click="cambiarPagina(paginaActual + 1)"
+        >
+          Siguiente
+        </BoticaButton>
+      </div>
+    </nav>
   </div>
 </template>

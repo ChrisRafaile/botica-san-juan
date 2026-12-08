@@ -35,15 +35,21 @@
         <p class="text-sm text-botica-100">
           Total documentos
         </p>
-        <p class="mt-2 text-3xl font-bold">
-          {{ docs.length }}
+        <p
+          class="mt-2 text-3xl font-bold"
+          data-test="facturacion-kpi-total"
+        >
+          {{ totalCount }}
         </p>
       </div>
       <div class="rounded-2xl bg-exito-700 p-5 text-white">
         <p class="text-sm text-botica-100">
           Aceptadas SUNAT
         </p>
-        <p class="mt-2 text-3xl font-bold">
+        <p
+          class="mt-2 text-3xl font-bold"
+          data-test="facturacion-kpi-aceptadas"
+        >
           {{ acceptedCount }}
         </p>
       </div>
@@ -51,7 +57,10 @@
         <p class="text-sm text-alerta-50">
           Pendientes
         </p>
-        <p class="mt-2 text-3xl font-bold">
+        <p
+          class="mt-2 text-3xl font-bold"
+          data-test="facturacion-kpi-pendientes"
+        >
           {{ pendingCount }}
         </p>
       </div>
@@ -59,51 +68,128 @@
         <p class="text-sm text-peligro-50">
           Rechazadas
         </p>
-        <p class="mt-2 text-3xl font-bold">
+        <p
+          class="mt-2 text-3xl font-bold"
+          data-test="facturacion-kpi-rechazadas"
+        >
           {{ rejectedCount }}
         </p>
       </div>
     </div>
 
     <div class="rounded-2xl bg-superficie-elevada p-4 shadow ring-1 ring-borde-sutil/80 sm:p-6">
-      <div class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_220px_200px]">
-        <input
-          v-model="search"
-          type="search"
-          placeholder="Buscar por numero, cliente o pedido..."
-          class="w-full rounded-xl border border-borde-sutil px-4 py-3 outline-none transition focus:border-borde-marca focus:ring-4 focus:ring-botica-500/20"
-        />
-        <select
-          v-model="docTypeFilter"
-          class="w-full rounded-xl border border-borde-sutil px-4 py-3 outline-none transition focus:border-borde-marca focus:ring-4 focus:ring-botica-500/20"
+      <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-6">
+        <div class="sm:col-span-2">
+          <label
+            for="facturacion-busqueda"
+            class="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-texto-terciario"
+          >
+            Buscar
+          </label>
+          <input
+            id="facturacion-busqueda"
+            v-model="search"
+            type="search"
+            data-test="facturacion-busqueda"
+            placeholder="Buscar por numero, cliente o pedido..."
+            class="w-full rounded-xl border border-borde-sutil px-4 py-3 outline-none transition focus:border-borde-marca focus:ring-4 focus:ring-botica-500/20"
+          />
+        </div>
+        <div>
+          <label
+            for="facturacion-tipo"
+            class="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-texto-terciario"
+          >
+            Tipo
+          </label>
+          <select
+            id="facturacion-tipo"
+            v-model="docTypeFilter"
+            data-test="facturacion-tipo"
+            class="w-full rounded-xl border border-borde-sutil px-4 py-3 outline-none transition focus:border-borde-marca focus:ring-4 focus:ring-botica-500/20"
+          >
+            <option value="all">
+              Todos los tipos
+            </option>
+            <option value="boleta">
+              Boletas
+            </option>
+            <option value="factura">
+              Facturas
+            </option>
+          </select>
+        </div>
+        <div>
+          <label
+            for="facturacion-estado"
+            class="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-texto-terciario"
+          >
+            Estado SUNAT
+          </label>
+          <select
+            id="facturacion-estado"
+            v-model="statusFilter"
+            data-test="facturacion-estado"
+            class="w-full rounded-xl border border-borde-sutil px-4 py-3 outline-none transition focus:border-borde-marca focus:ring-4 focus:ring-botica-500/20"
+          >
+            <option value="all">
+              Todos los estados
+            </option>
+            <option value="pendiente">
+              Pendiente
+            </option>
+            <option value="aceptada">
+              Aceptada
+            </option>
+            <option value="rechazada">
+              Rechazada
+            </option>
+          </select>
+        </div>
+        <div>
+          <label
+            for="facturacion-desde"
+            class="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-texto-terciario"
+          >
+            Desde
+          </label>
+          <input
+            id="facturacion-desde"
+            v-model="dateFrom"
+            type="date"
+            data-test="facturacion-desde"
+            class="w-full rounded-xl border border-borde-sutil px-4 py-3 outline-none transition focus:border-borde-marca focus:ring-4 focus:ring-botica-500/20"
+          />
+        </div>
+        <div>
+          <label
+            for="facturacion-hasta"
+            class="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-texto-terciario"
+          >
+            Hasta
+          </label>
+          <input
+            id="facturacion-hasta"
+            v-model="dateTo"
+            type="date"
+            data-test="facturacion-hasta"
+            class="w-full rounded-xl border border-borde-sutil px-4 py-3 outline-none transition focus:border-borde-marca focus:ring-4 focus:ring-botica-500/20"
+          />
+        </div>
+      </div>
+
+      <div
+        v-if="hasActiveFilters"
+        class="mt-3 flex justify-end"
+      >
+        <button
+          type="button"
+          data-test="facturacion-limpiar-filtros"
+          class="rounded-xl border border-borde-sutil px-3 py-1.5 text-sm font-medium text-texto-secundario transition hover:bg-superficie-interactiva"
+          @click="resetFilters"
         >
-          <option value="all">
-            Todos los tipos
-          </option>
-          <option value="boleta">
-            Boletas
-          </option>
-          <option value="factura">
-            Facturas
-          </option>
-        </select>
-        <select
-          v-model="statusFilter"
-          class="w-full rounded-xl border border-borde-sutil px-4 py-3 outline-none transition focus:border-borde-marca focus:ring-4 focus:ring-botica-500/20"
-        >
-          <option value="all">
-            Todos los estados
-          </option>
-          <option value="pendiente">
-            Pendiente
-          </option>
-          <option value="aceptada">
-            Aceptada
-          </option>
-          <option value="rechazada">
-            Rechazada
-          </option>
-        </select>
+          Limpiar filtros
+        </button>
       </div>
     </div>
 
@@ -116,10 +202,18 @@
       </div>
 
       <div
-        v-else-if="filteredDocs.length === 0"
+        v-else-if="docs.length === 0"
         class="py-16 text-center text-texto-terciario"
       >
         No hay documentos para los filtros seleccionados.
+        <button
+          v-if="hasActiveFilters"
+          type="button"
+          class="ml-1 font-medium text-botica-700 underline"
+          @click="resetFilters"
+        >
+          Limpiar filtros
+        </button>
       </div>
 
       <div
@@ -151,8 +245,9 @@
           </thead>
           <tbody class="divide-y divide-borde-sutil">
             <tr
-              v-for="doc in filteredDocs"
+              v-for="doc in docs"
               :key="doc.id"
+              data-test="fila-comprobante"
               class="hover:bg-superficie-hundida"
             >
               <td class="px-6 py-4">
@@ -160,7 +255,7 @@
                   {{ doc.number }}
                 </p>
                 <p class="text-xs text-texto-terciario uppercase">
-                  {{ doc.type }}
+                  {{ doc.type }}<span v-if="doc.issuedAt"> · {{ formatIssuedAt(doc.issuedAt) }}</span>
                 </p>
                 <p
                   v-if="doc.sunatTicket"
@@ -251,6 +346,52 @@
           </tbody>
         </table>
       </div>
+
+      <!-- Paginación -->
+      <div class="flex flex-col items-center justify-between gap-3 border-t border-borde-sutil px-4 py-3 text-sm sm:flex-row">
+        <div class="flex items-center gap-2 text-texto-secundario">
+          <span data-test="facturacion-total">{{ totalDocs }} documento(s)</span>
+          <label
+            for="facturacion-por-pagina"
+            class="sr-only"
+          >Por página</label>
+          <select
+            id="facturacion-por-pagina"
+            v-model.number="perPage"
+            data-test="facturacion-por-pagina"
+            class="h-8 rounded-lg border border-borde-base bg-superficie-hundida px-2 text-sm"
+          >
+            <option
+              v-for="n in PER_PAGE_OPTIONS"
+              :key="n"
+              :value="n"
+            >
+              {{ n }} por página
+            </option>
+          </select>
+        </div>
+        <div class="flex items-center gap-2">
+          <button
+            type="button"
+            data-test="facturacion-pagina-anterior"
+            class="rounded-lg border border-borde-base px-3 py-1.5 disabled:opacity-40"
+            :disabled="currentPage <= 1 || loading"
+            @click="currentPage--"
+          >
+            Anterior
+          </button>
+          <span data-test="facturacion-pagina-actual">Página {{ currentPage }} de {{ lastPage }}</span>
+          <button
+            type="button"
+            data-test="facturacion-pagina-siguiente"
+            class="rounded-lg border border-borde-base px-3 py-1.5 disabled:opacity-40"
+            :disabled="currentPage >= lastPage || loading"
+            @click="currentPage++"
+          >
+            Siguiente
+          </button>
+        </div>
+      </div>
     </div>
 
     <div
@@ -325,7 +466,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { BadgeDollarSign, FileDown, FilePlus2, FileText, Loader2, QrCode, RefreshCw, Send } from 'lucide-vue-next'
 import QrComprobante from '../components/QrComprobante.vue'
@@ -348,6 +489,17 @@ interface BillingDoc {
   sunatMessage?: string | null
   commissionAmount?: number
   commissionStatus?: 'sin_comision' | 'pendiente' | 'liquidada'
+  issuedAt?: string | null
+  sentAt?: string | null
+}
+
+interface BillingResumen {
+  total: number
+  aceptadas: number
+  pendientes: number
+  rechazadas: number
+  observadas?: number
+  en_proceso?: number
 }
 
 interface CommissionItem {
@@ -376,6 +528,8 @@ interface ApiCommissionRow {
 const { notifySuccess, notifyError } = useAdminToast()
 const route = useRoute()
 
+const PER_PAGE_OPTIONS = [10, 25, 50] as const
+
 const docs = ref<BillingDoc[]>([])
 /* Comprobante cuyo QR se muestra; null = modal cerrado. */
 const qrComprobanteId = ref<number | null>(null)
@@ -383,28 +537,40 @@ const loading = ref(false)
 const search = ref('')
 const docTypeFilter = ref<'all' | 'boleta' | 'factura'>('all')
 const statusFilter = ref<'all' | 'pendiente' | 'aceptada' | 'rechazada'>('all')
+const dateFrom = ref('')
+const dateTo = ref('')
+const currentPage = ref(1)
+const perPage = ref<number>(10)
+const totalDocs = ref(0)
+const lastPage = ref(1)
+const resumen = ref<BillingResumen | null>(null)
 const commissions = ref<CommissionItem[]>([])
+let docsRequestSeq = 0
+let searchDebounce: ReturnType<typeof setTimeout> | undefined
 
 const isSunatView = computed(() => route.path.endsWith('/billing/sunat'))
 
-const acceptedCount = computed(() => docs.value.filter(item => item.sunatStatus === 'aceptada').length)
-const pendingCount = computed(() => docs.value.filter(item => item.sunatStatus === 'pendiente').length)
-const rejectedCount = computed(() => docs.value.filter(item => item.sunatStatus === 'rechazada').length)
+const hasActiveFilters = computed(() =>
+  search.value.trim() !== '' ||
+  docTypeFilter.value !== 'all' ||
+  statusFilter.value !== 'all' ||
+  dateFrom.value !== '' ||
+  dateTo.value !== ''
+)
 
-const filteredDocs = computed(() => {
-  return docs.value.filter(doc => {
-    const q = search.value.toLowerCase().trim()
-    const searchMatch = !q ||
-      doc.number.toLowerCase().includes(q) ||
-      doc.customerName.toLowerCase().includes(q) ||
-      String(doc.orderId).includes(q)
+const totalCount = computed(() => resumen.value ? resumen.value.total : totalDocs.value)
+const acceptedCount = computed(() => resumen.value ? resumen.value.aceptadas : docs.value.filter(item => item.sunatStatus === 'aceptada').length)
+const pendingCount = computed(() => resumen.value ? resumen.value.pendientes : docs.value.filter(item => item.sunatStatus === 'pendiente').length)
+const rejectedCount = computed(() => resumen.value ? resumen.value.rechazadas : docs.value.filter(item => item.sunatStatus === 'rechazada').length)
 
-    const typeMatch = docTypeFilter.value === 'all' || doc.type === docTypeFilter.value
-    const statusMatch = statusFilter.value === 'all' || doc.sunatStatus === statusFilter.value
-
-    return searchMatch && typeMatch && statusMatch
-  })
-})
+const formatIssuedAt = (value: string) => {
+  const datePart = value.slice(0, 10)
+  const parts = datePart.split('-')
+  if (parts.length === 3) {
+    return `${parts[2]}/${parts[1]}/${parts[0]}`
+  }
+  return value
+}
 
 /* Envíos en vuelo, por comprobante. El botón se deshabilita en cuanto se
    pulsa, antes de que salga la petición: la B001-12 llegó tres veces a SUNAT
@@ -427,23 +593,62 @@ const statusClass = (status: BillingDoc['sunatStatus']) => {
 }
 
 const loadDocuments = async () => {
+  const seq = ++docsRequestSeq
   loading.value = true
   try {
     const response = await api.get('/facturacion/documentos', {
       params: {
-        per_page: 200,
+        page: currentPage.value,
+        per_page: perPage.value,
         tipo_comprobante: docTypeFilter.value,
         estado_sunat: statusFilter.value,
-        q: search.value || undefined
+        q: search.value.trim() || undefined,
+        desde: dateFrom.value || undefined,
+        hasta: dateTo.value || undefined,
       }
     })
+    if (seq !== docsRequestSeq) return
 
-    docs.value = response.data.data || response.data || []
+    const payload = response.data
+    const rows = Array.isArray(payload) ? payload : (Array.isArray(payload?.data) ? payload.data : [])
+    docs.value = rows
+    totalDocs.value = Number(payload?.total ?? rows.length)
+    lastPage.value = Math.max(1, Number(payload?.last_page ?? 1))
+
+    if (payload && typeof payload === 'object' && payload.resumen) {
+      resumen.value = {
+        total: Number(payload.resumen.total ?? totalDocs.value),
+        aceptadas: Number(payload.resumen.aceptadas ?? 0),
+        pendientes: Number(payload.resumen.pendientes ?? 0),
+        rechazadas: Number(payload.resumen.rechazadas ?? 0),
+        observadas: Number(payload.resumen.observadas ?? 0),
+        en_proceso: Number(payload.resumen.en_proceso ?? 0),
+      }
+    } else {
+      resumen.value = null
+    }
   } catch (error) {
+    if (seq !== docsRequestSeq) return
     console.error('Error loading billing docs:', error)
     notifyError('Facturacion', 'No se pudieron cargar boletas/facturas.')
   } finally {
-    loading.value = false
+    if (seq === docsRequestSeq) {
+      loading.value = false
+    }
+  }
+}
+
+const resetFilters = () => {
+  clearTimeout(searchDebounce)
+  search.value = ''
+  docTypeFilter.value = 'all'
+  statusFilter.value = 'all'
+  dateFrom.value = ''
+  dateTo.value = ''
+  if (currentPage.value !== 1) {
+    currentPage.value = 1
+  } else {
+    void loadDocuments()
   }
 }
 
@@ -608,6 +813,33 @@ const liquidateCommission = async (id: number) => {
     notifyError('Comision', 'No se pudo liquidar la comision.')
   }
 }
+
+watch([docTypeFilter, statusFilter, dateFrom, dateTo, perPage], () => {
+  if (currentPage.value !== 1) {
+    currentPage.value = 1
+  } else {
+    void loadDocuments()
+  }
+})
+
+watch(currentPage, () => {
+  void loadDocuments()
+})
+
+watch(search, () => {
+  clearTimeout(searchDebounce)
+  searchDebounce = setTimeout(() => {
+    if (currentPage.value !== 1) {
+      currentPage.value = 1
+    } else {
+      void loadDocuments()
+    }
+  }, 250)
+})
+
+onBeforeUnmount(() => {
+  clearTimeout(searchDebounce)
+})
 
 onMounted(async () => {
   await loadDocuments()

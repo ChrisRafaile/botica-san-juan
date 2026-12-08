@@ -62,7 +62,92 @@
     </div>
 
     <div class="rounded-2xl bg-superficie-elevada p-4 shadow ring-1 ring-borde-sutil/80 sm:p-6">
-      <div class="grid gap-4 md:grid-cols-3">
+      <div
+        v-if="isSuppliersRoute"
+        class="grid gap-4 md:grid-cols-[minmax(0,1fr)_180px_210px_auto] md:items-end"
+      >
+        <div>
+          <label
+            for="proveedores-busqueda"
+            class="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-texto-terciario"
+          >
+            Buscar
+          </label>
+          <input
+            id="proveedores-busqueda"
+            v-model="search"
+            type="search"
+            data-test="proveedores-busqueda"
+            :placeholder="searchPlaceholder"
+            class="w-full rounded-xl border border-borde-sutil px-4 py-3 outline-none transition focus:border-borde-marca focus:ring-4 focus:ring-botica-500/20"
+          />
+        </div>
+
+        <div>
+          <label
+            for="proveedores-estado"
+            class="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-texto-terciario"
+          >
+            Estado
+          </label>
+          <select
+            id="proveedores-estado"
+            v-model="supplierEstadoFilter"
+            data-test="proveedores-estado"
+            class="w-full rounded-xl border border-borde-sutil px-4 py-3 outline-none transition focus:border-borde-marca focus:ring-4 focus:ring-botica-500/20"
+          >
+            <option value="todos">
+              Todos
+            </option>
+            <option value="activos">
+              Activos
+            </option>
+            <option value="inactivos">
+              Inactivos
+            </option>
+          </select>
+        </div>
+
+        <div>
+          <label
+            for="proveedores-credito"
+            class="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-texto-terciario"
+          >
+            Condición de crédito
+          </label>
+          <select
+            id="proveedores-credito"
+            v-model="supplierCreditoFilter"
+            data-test="proveedores-credito"
+            class="w-full rounded-xl border border-borde-sutil px-4 py-3 outline-none transition focus:border-borde-marca focus:ring-4 focus:ring-botica-500/20"
+          >
+            <option value="todos">
+              Todos
+            </option>
+            <option value="con_credito">
+              Con crédito
+            </option>
+            <option value="sin_credito">
+              Sin crédito
+            </option>
+          </select>
+        </div>
+
+        <button
+          v-if="hasActiveSupplierFilters"
+          type="button"
+          data-test="proveedores-limpiar-filtros"
+          class="rounded-xl border border-borde-sutil px-4 py-3 text-sm font-medium text-texto-secundario transition hover:bg-superficie-interactiva"
+          @click="resetSupplierFilters"
+        >
+          Limpiar filtros
+        </button>
+      </div>
+
+      <div
+        v-else
+        class="grid gap-4 md:grid-cols-3"
+      >
         <input
           v-model="search"
           type="search"
@@ -161,9 +246,19 @@
             </tr>
           </thead>
           <tbody class="divide-y divide-borde-sutil">
+            <tr v-if="loadingSuppliers">
+              <td
+                colspan="5"
+                class="px-6 py-8 text-center text-texto-secundario"
+              >
+                Cargando proveedores...
+              </td>
+            </tr>
             <tr
-              v-for="supplier in filteredSuppliers"
+              v-for="supplier in paginatedSuppliers"
+              v-else
               :key="supplier.id"
+              data-test="fila-proveedor"
               class="hover:bg-superficie-hundida"
             >
               <td class="px-6 py-4">
@@ -181,7 +276,7 @@
                 </p>
               </td>
               <td class="px-6 py-4 text-sm text-texto-secundario">
-                {{ supplier.dias_credito }} dias
+                {{ supplier.dias_credito > 0 ? `${supplier.dias_credito} días` : 'Sin crédito (0 días)' }}
               </td>
               <td class="px-6 py-4">
                 <span
@@ -206,16 +301,70 @@
                 </button>
               </td>
             </tr>
-            <tr v-if="filteredSuppliers.length === 0">
+            <tr v-if="!loadingSuppliers && paginatedSuppliers.length === 0">
               <td
                 colspan="5"
                 class="px-6 py-8 text-center text-texto-terciario"
               >
                 No hay proveedores con esos filtros.
+                <button
+                  v-if="hasActiveSupplierFilters"
+                  type="button"
+                  class="ml-1 font-medium text-botica-700 underline"
+                  @click="resetSupplierFilters"
+                >
+                  Limpiar filtros
+                </button>
               </td>
             </tr>
           </tbody>
         </table>
+      </div>
+
+      <!-- Paginación de proveedores -->
+      <div class="flex flex-col items-center justify-between gap-3 border-t border-borde-sutil px-4 py-3 text-sm sm:flex-row">
+        <div class="flex items-center gap-2 text-texto-secundario">
+          <span data-test="proveedores-total">{{ supplierTotal }} proveedor(es)</span>
+          <label
+            for="proveedores-por-pagina"
+            class="sr-only"
+          >Por página</label>
+          <select
+            id="proveedores-por-pagina"
+            v-model.number="supplierPerPage"
+            data-test="proveedores-por-pagina"
+            class="h-8 rounded-lg border border-borde-base bg-superficie-hundida px-2 text-sm"
+          >
+            <option
+              v-for="n in SUPPLIER_PER_PAGE_OPTIONS"
+              :key="n"
+              :value="n"
+            >
+              {{ n }} por página
+            </option>
+          </select>
+        </div>
+        <div class="flex items-center gap-2">
+          <button
+            type="button"
+            data-test="proveedores-pagina-anterior"
+            class="rounded-lg border border-borde-base px-3 py-1.5 disabled:opacity-40"
+            :disabled="supplierPage <= 1 || loadingSuppliers"
+            @click="supplierPage--"
+          >
+            Anterior
+          </button>
+          <span data-test="proveedores-pagina-actual">Página {{ supplierPage }} de {{ supplierLastPage }}</span>
+          <button
+            type="button"
+            data-test="proveedores-pagina-siguiente"
+            class="rounded-lg border border-borde-base px-3 py-1.5 disabled:opacity-40"
+            :disabled="supplierPage >= supplierLastPage || loadingSuppliers"
+            @click="supplierPage++"
+          >
+            Siguiente
+          </button>
+        </div>
       </div>
     </div>
 
@@ -640,7 +789,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { Pencil, Plus, Trash2 } from 'lucide-vue-next'
 import api from '@/services/api'
@@ -700,14 +849,26 @@ interface DigemidAlertsPayload {
 const route = useRoute()
 const { notifyError, notifySuccess } = useAdminToast()
 
+const SUPPLIER_PER_PAGE_OPTIONS = [10, 25, 50] as const
+
 const loading = ref(false)
+const loadingSuppliers = ref(false)
 const error = ref('')
 const search = ref('')
+const supplierEstadoFilter = ref<'todos' | 'activos' | 'inactivos'>('todos')
+const supplierCreditoFilter = ref<'todos' | 'con_credito' | 'sin_credito'>('todos')
+const supplierPage = ref(1)
+const supplierPerPage = ref<number>(10)
+const supplierTotal = ref(0)
+const supplierLastPage = ref(1)
 const digemidActiveFilter = ref<'all' | 'active' | 'inactive'>('all')
 const overwriteImport = ref(false)
 const digemidImportInput = ref<HTMLInputElement>()
 
 const suppliers = ref<Supplier[]>([])
+const paginatedSuppliers = ref<Supplier[]>([])
+let supplierRequestSeq = 0
+let supplierSearchDebounce: ReturnType<typeof setTimeout> | undefined
 /* Solo el conteo: el listado lo pagina GestionCompras. */
 const totalCompras = ref(0)
 const digemidRecords = ref<DigemidRecord[]>([])
@@ -782,16 +943,60 @@ const digemidAlertCount = computed(() => {
   return summary.missing_code + summary.code_not_found + summary.price_exceeded + summary.missing_fields
 })
 
-const filteredSuppliers = computed(() => {
-  const q = search.value.toLowerCase().trim()
-  if (!q) return suppliers.value
+const hasActiveSupplierFilters = computed(() =>
+  search.value.trim() !== '' ||
+  supplierEstadoFilter.value !== 'todos' ||
+  supplierCreditoFilter.value !== 'todos'
+)
 
-  return suppliers.value.filter(item => (
-    item.nombre.toLowerCase().includes(q) ||
-    (item.ruc || '').toLowerCase().includes(q) ||
-    (item.contacto || '').toLowerCase().includes(q)
-  ))
-})
+const loadSuppliers = async () => {
+  const seq = ++supplierRequestSeq
+  loadingSuppliers.value = true
+  try {
+    const response = await api.get('/proveedores', {
+      params: {
+        page: supplierPage.value,
+        per_page: supplierPerPage.value,
+        estado: supplierEstadoFilter.value,
+        condicion_credito: supplierCreditoFilter.value,
+        q: search.value.trim() || undefined,
+      }
+    })
+    if (seq !== supplierRequestSeq) return
+
+    const payload = response.data
+    if (Array.isArray(payload)) {
+      paginatedSuppliers.value = payload
+      supplierTotal.value = payload.length
+      supplierLastPage.value = 1
+    } else {
+      const rows = Array.isArray(payload?.data) ? payload.data : []
+      paginatedSuppliers.value = rows
+      supplierTotal.value = Number(payload?.total ?? rows.length)
+      supplierLastPage.value = Math.max(1, Number(payload?.last_page ?? 1))
+    }
+  } catch (err) {
+    if (seq !== supplierRequestSeq) return
+    console.error('Error loading suppliers:', err)
+    error.value = 'No se pudo cargar la lista de proveedores.'
+  } finally {
+    if (seq === supplierRequestSeq) {
+      loadingSuppliers.value = false
+    }
+  }
+}
+
+const resetSupplierFilters = () => {
+  clearTimeout(supplierSearchDebounce)
+  search.value = ''
+  supplierEstadoFilter.value = 'todos'
+  supplierCreditoFilter.value = 'todos'
+  if (supplierPage.value !== 1) {
+    supplierPage.value = 1
+  } else {
+    void loadSuppliers()
+  }
+}
 
 const filteredDigemidRecords = computed(() => {
   const q = search.value.toLowerCase().trim()
@@ -837,7 +1042,10 @@ const loadData = async () => {
     totalCompras.value = Number(purchasesRes.data?.total ?? 0)
     digemidRecords.value = Array.isArray(digemidRes.data) ? digemidRes.data : (digemidRes.data.data || [])
 
-    await loadDigemidAlerts()
+    await Promise.all([
+      loadDigemidAlerts(),
+      isSuppliersRoute.value ? loadSuppliers() : Promise.resolve(),
+    ])
   } catch (err) {
     console.error('Error loading supply data:', err)
     error.value = 'No se pudo cargar el modulo de abastecimiento.'
@@ -1039,6 +1247,42 @@ const onImportFileSelected = async (event: Event) => {
     }
   }
 }
+
+watch([supplierEstadoFilter, supplierCreditoFilter, supplierPerPage], () => {
+  if (!isSuppliersRoute.value) return
+  if (supplierPage.value !== 1) {
+    supplierPage.value = 1
+  } else {
+    void loadSuppliers()
+  }
+})
+
+watch(supplierPage, () => {
+  if (!isSuppliersRoute.value) return
+  void loadSuppliers()
+})
+
+watch(search, () => {
+  if (!isSuppliersRoute.value) return
+  clearTimeout(supplierSearchDebounce)
+  supplierSearchDebounce = setTimeout(() => {
+    if (supplierPage.value !== 1) {
+      supplierPage.value = 1
+    } else {
+      void loadSuppliers()
+    }
+  }, 250)
+})
+
+watch(isSuppliersRoute, (active) => {
+  if (active) {
+    void loadSuppliers()
+  }
+})
+
+onBeforeUnmount(() => {
+  clearTimeout(supplierSearchDebounce)
+})
 
 onMounted(loadData)
 </script>

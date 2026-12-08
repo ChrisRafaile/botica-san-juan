@@ -20,12 +20,19 @@ import {
 
 const { notifySuccess, notifyError } = useAdminToast()
 
-const hoy = new Date()
-const mesAnterior = new Date(hoy.getFullYear(), hoy.getMonth() - 1, 1)
-const dosDigitos = (n: number) => String(n).padStart(2, '0')
+const mesActualLima = (fecha = new Date()): string => {
+  const partes = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'America/Lima',
+    year: 'numeric',
+    month: '2-digit',
+  }).formatToParts(fecha)
+  const anio = partes.find((p) => p.type === 'year')?.value ?? String(fecha.getFullYear())
+  const numeroMes = partes.find((p) => p.type === 'month')?.value ?? String(fecha.getMonth() + 1).padStart(2, '0')
+  return `${anio}-${numeroMes}`
+}
 
 const modo = ref<'mes' | 'rango'>('mes')
-const mes = ref(`${mesAnterior.getFullYear()}-${dosDigitos(mesAnterior.getMonth() + 1)}`)
+const mes = ref(mesActualLima())
 const desde = ref('')
 const hasta = ref('')
 const incluirNotasVenta = ref(false)

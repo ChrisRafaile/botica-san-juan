@@ -1,11 +1,11 @@
 {
     "sistema": "API Botica San Juan",
-    "version": "0.11.0",
-    "generado": "2026-12-07T23:05:44+00:00",
+    "version": "0.12.0",
+    "generado": "2026-12-07T22:27:52-05:00",
     "resumen": {
-        "dominios": 41,
-        "operaciones": 182,
-        "operaciones_con_token": 151,
+        "dominios": 42,
+        "operaciones": 183,
+        "operaciones_con_token": 152,
         "operaciones_publicas": 31
     },
     "dominios": {
@@ -19,7 +19,7 @@
         ],
         "AlertaVencimiento": [
             {
-                "operacion": "GET /api/inventario/vencimientos?bucket=<=30",
+                "operacion": "GET /api/inventario/vencimientos?bucket=<=30&q=...&page=1&per_page=25",
                 "metodo": "GET",
                 "ruta": "/api/inventario/vencimientos",
                 "acceso": "token Bearer"
@@ -555,6 +555,14 @@
                 "metodo": "POST",
                 "ruta": "/api/interacciones/evaluar",
                 "acceso": "publico"
+            }
+        ],
+        "KardexProducto": [
+            {
+                "operacion": "kardexProducto.show",
+                "metodo": "GET",
+                "ruta": "/api/inventario/productos/{producto}/kardex",
+                "acceso": "token Bearer"
             }
         ],
         "MediosPagoQr": [

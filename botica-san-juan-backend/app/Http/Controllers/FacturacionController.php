@@ -12,6 +12,7 @@ use App\Services\Sunat\EnvioComprobante;
 use App\Services\Sunat\RepresentacionImpresa;
 use App\Services\Sunat\RespaldoComprobante;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
 
 class FacturacionController extends Controller
@@ -29,6 +30,13 @@ class FacturacionController extends Controller
 
     public function index(Request $request)
     {
+        $validated = $request->validate([
+            'desde'    => ['nullable', 'date_format:Y-m-d'],
+            'hasta'    => ['nullable', 'date_format:Y-m-d'],
+            'page'     => ['nullable', 'integer', 'min:1'],
+            'per_page' => ['nullable', 'integer', 'min:1', 'max:100'],
+        ]);
+
         $query = ComprobanteElectronico::query()
             ->with(['pedido.usuario'])
             ->orderByDesc('fecha_emision');
@@ -57,15 +65,46 @@ class FacturacionController extends Controller
             $query->where('estado_sunat', $request->input('estado_sunat'));
         }
 
-        $shouldPaginate = $request->has('page') || $request->has('per_page') || $request->boolean('paginate');
-        $result = $shouldPaginate
-            ? $query->paginate(max(1, min((int) $request->input('per_page', 20), 100)))
-            : $query->get();
-
-        if ($shouldPaginate) {
-            $result->getCollection()->transform(fn ($doc) => $this->transformDoc($doc));
-            return $result;
+        if (! empty($validated['desde'])) {
+            $desde = Carbon::createFromFormat('Y-m-d', $validated['desde'], 'America/Lima')->startOfDay();
+            $query->where('fecha_emision', '>=', $desde);
         }
+
+        if (! empty($validated['hasta'])) {
+            $hasta = Carbon::createFromFormat('Y-m-d', $validated['hasta'], 'America/Lima')->endOfDay();
+            $query->where('fecha_emision', '<=', $hasta);
+        }
+
+        $shouldPaginate = $request->has('page') || $request->has('per_page') || $request->boolean('paginate');
+        if ($shouldPaginate) {
+            $conteos = (clone $query)
+                ->reorder()
+                ->selectRaw("
+                    COUNT(*) AS total,
+                    SUM(CASE WHEN estado_sunat = 'aceptada' THEN 1 ELSE 0 END) AS aceptadas,
+                    SUM(CASE WHEN estado_sunat = 'pendiente' THEN 1 ELSE 0 END) AS pendientes,
+                    SUM(CASE WHEN estado_sunat = 'rechazada' THEN 1 ELSE 0 END) AS rechazadas,
+                    SUM(CASE WHEN estado_sunat = 'observada' THEN 1 ELSE 0 END) AS observadas,
+                    SUM(CASE WHEN estado_sunat = 'en_proceso' THEN 1 ELSE 0 END) AS en_proceso
+                ")
+                ->first();
+
+            $result = $query->paginate(max(1, min((int) ($validated['per_page'] ?? 20), 100)));
+            $result->getCollection()->transform(fn ($doc) => $this->transformDoc($doc));
+
+            return response()->json(array_merge($result->toArray(), [
+                'resumen' => [
+                    'total'      => (int) ($conteos->total ?? 0),
+                    'aceptadas'  => (int) ($conteos->aceptadas ?? 0),
+                    'pendientes' => (int) ($conteos->pendientes ?? 0),
+                    'rechazadas' => (int) ($conteos->rechazadas ?? 0),
+                    'observadas' => (int) ($conteos->observadas ?? 0),
+                    'en_proceso' => (int) ($conteos->en_proceso ?? 0),
+                ],
+            ]));
+        }
+
+        $result = $query->get();
 
         return $result->map(fn ($doc) => $this->transformDoc($doc));
     }

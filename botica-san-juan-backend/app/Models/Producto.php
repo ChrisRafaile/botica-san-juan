@@ -70,6 +70,48 @@ class Producto extends Model
         'afecto_igv' => 'boolean',
     ];
 
+    protected $appends = [
+        'imagen_url',
+    ];
+
+    /**
+     * URL absoluta lista para web y Tauri (`tauri.localhost`).
+     *
+     * `imagen` conserva el valor original almacenado en la base para no romper
+     * comandos ni contratos previos; `imagen_url` resuelve cualquier ruta
+     * relativa (`/storage/...`, `storage/...`, `productos/...`, `images/...`)
+     * contra `APP_URL`.
+     */
+    public function getImagenUrlAttribute(): ?string
+    {
+        return self::resolverImagenUrl($this->attributes['imagen'] ?? null);
+    }
+
+    public static function resolverImagenUrl(?string $imagen): ?string
+    {
+        $valor = trim((string) $imagen);
+        if ($valor === '') {
+            return null;
+        }
+
+        if (preg_match('#^(https?://|data:|blob:)#i', $valor)) {
+            return $valor;
+        }
+
+        if (str_starts_with($valor, '//')) {
+            return 'https:'.$valor;
+        }
+
+        $relativa = ltrim($valor, '/');
+        if (str_starts_with($relativa, 'productos/')) {
+            $relativa = 'storage/'.$relativa;
+        }
+
+        $base = rtrim((string) config('app.url', ''), '/');
+
+        return $base !== '' ? "{$base}/{$relativa}" : "/{$relativa}";
+    }
+
     /* ======================================================================
        Afectación al IGV
        ======================================================================

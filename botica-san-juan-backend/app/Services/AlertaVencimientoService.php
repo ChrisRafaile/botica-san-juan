@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Lote;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Str;
 
 /**
  * Diagnóstico de vencimientos por lote (regla FEFO y semáforo 30/60/90d).
@@ -47,12 +48,16 @@ class AlertaVencimientoService
      *   lotes: array<int, array<string, mixed>>
      * }
      */
-    public function obtenerAlertas(?string $bucket = null): array
-    {
+    public function obtenerAlertas(
+        ?string $bucket = null,
+        ?string $busqueda = null,
+        ?int $page = null,
+        ?int $perPage = null,
+    ): array {
         // Se excluyen únicamente los lotes agotados o retirados; los vencidos
         // con stock físico remanente deben seguir visibles para su retiro.
         $lotes = Lote::query()
-            ->with('producto:id,nombre,concentracion,presentacion,laboratorio')
+            ->with('producto:id,nombre,concentracion,presentacion,laboratorio,codigo_barras,codigo_digemid')
             ->where('cantidad_actual', '>', 0)
             ->whereIn('estado', self::ESTADOS_CON_EXISTENCIA)
             ->orderByRaw('fecha_vencimiento ASC NULLS LAST')
@@ -97,16 +102,39 @@ class AlertaVencimientoService
                 'valor_en_riesgo'   => $valor,
                 'estado'            => $lote->estado,
                 'producto'          => $lote->producto ? [
-                    'id'            => $lote->producto->id,
-                    'nombre'        => $lote->producto->nombre,
-                    'concentracion' => $lote->producto->concentracion,
-                    'presentacion'  => $lote->producto->presentacion,
-                    'laboratorio'   => $lote->producto->laboratorio,
+                    'id'             => $lote->producto->id,
+                    'nombre'         => $lote->producto->nombre,
+                    'concentracion'  => $lote->producto->concentracion,
+                    'presentacion'   => $lote->producto->presentacion,
+                    'laboratorio'    => $lote->producto->laboratorio,
+                    'codigo_barras'  => $lote->producto->codigo_barras,
+                    'codigo_digemid' => $lote->producto->codigo_digemid,
                 ] : null,
             ];
         });
 
         $filtrados = $this->filtrarPorBucket($transformados, $bucket);
+        $filtrados = $this->filtrarPorBusqueda($filtrados, $busqueda)->values();
+
+        $totalFiltrados = $filtrados->count();
+        $paginar = $page !== null || $perPage !== null;
+
+        if ($paginar) {
+            $porPagina = max(1, min((int) ($perPage ?? 25), 100));
+            $ultimaPagina = max(1, (int) ceil($totalFiltrados / $porPagina));
+            $paginaActual = max(1, min((int) ($page ?? 1), $ultimaPagina));
+            $offset = ($paginaActual - 1) * $porPagina;
+            $items = $filtrados->slice($offset, $porPagina)->values()->all();
+            $from = $totalFiltrados > 0 ? $offset + 1 : null;
+            $to = $totalFiltrados > 0 ? $offset + count($items) : null;
+        } else {
+            $porPagina = $totalFiltrados > 0 ? $totalFiltrados : 25;
+            $ultimaPagina = 1;
+            $paginaActual = 1;
+            $items = $filtrados->all();
+            $from = $totalFiltrados > 0 ? 1 : null;
+            $to = $totalFiltrados > 0 ? $totalFiltrados : null;
+        }
 
         return [
             'resumen' => [
@@ -114,8 +142,48 @@ class AlertaVencimientoService
                 'valor_en_riesgo_90d' => round($valorEnRiesgo90d, 2),
                 'valor_vencido'       => round($valorVencido, 2),
             ],
-            'lotes' => $filtrados->values()->all(),
+            'lotes' => $items,
+            'paginacion' => [
+                'current_page' => $paginaActual,
+                'last_page'    => $ultimaPagina,
+                'per_page'     => $porPagina,
+                'total'        => $totalFiltrados,
+                'from'         => $from,
+                'to'           => $to,
+            ],
         ];
+    }
+
+    private function filtrarPorBusqueda(Collection $lotes, ?string $busqueda): Collection
+    {
+        $termino = trim((string) $busqueda);
+        if ($termino === '') {
+            return $lotes;
+        }
+
+        $needle = mb_strtolower(Str::ascii($termino));
+
+        return $lotes->filter(function (array $lote) use ($needle, $termino) {
+            $campos = [
+                $lote['codigo_lote'] ?? '',
+                $lote['producto']['nombre'] ?? '',
+                $lote['producto']['codigo_barras'] ?? '',
+                $lote['producto']['codigo_digemid'] ?? '',
+                $lote['producto']['laboratorio'] ?? '',
+            ];
+
+            foreach ($campos as $campo) {
+                if ($campo !== '' && str_contains(mb_strtolower(Str::ascii((string) $campo)), $needle)) {
+                    return true;
+                }
+            }
+
+            if (ctype_digit($termino) && (int) $termino === (int) ($lote['producto_id'] ?? 0)) {
+                return true;
+            }
+
+            return false;
+        });
     }
 
     private function clasificarBucket(?int $dias, string $estado): string

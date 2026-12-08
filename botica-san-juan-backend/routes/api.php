@@ -682,6 +682,11 @@ Route::middleware(['auth:sanctum', 'admin', 'throttle:api', 'audit.critical'])->
     Route::post('/lotes/{lote}/ajustar', [PosController::class, 'ajustarLote']);
 });
 
+/* Visor de lotes actuales y Kardex por producto. Solo lectura, solo admin. */
+Route::middleware(['auth:sanctum', 'admin', 'throttle:api'])->prefix('inventario')->group(function () {
+    Route::get('/productos/{producto}/kardex', [\App\Http\Controllers\KardexProductoController::class, 'show'])->whereNumber('producto');
+});
+
 /* Ajuste desde Inventario: reparte la diferencia entre los lotes y deja un
    movimiento por lote. Ver AjusteInventarioController. */
 Route::middleware(['auth:sanctum', 'admin', 'throttle:api', 'audit.critical'])->prefix('inventario')->group(function () {

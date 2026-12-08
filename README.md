@@ -18,7 +18,7 @@ con control de lotes, trazabilidad de vencimientos y facturación electrónica S
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-4169E1?style=flat-square&logo=postgresql&logoColor=white)
 ![Tauri](https://img.shields.io/badge/Tauri-2-24C8DB?style=flat-square&logo=tauri&logoColor=white)
 ![Tests](https://img.shields.io/badge/tests-1041%20passing-22C55E?style=flat-square)
-![Versión](https://img.shields.io/badge/versión-1.0.6-0F766E?style=flat-square)
+![Versión](https://img.shields.io/badge/versión-1.0.7-0F766E?style=flat-square)
 
 </div>
 
@@ -57,7 +57,7 @@ de artículos.
 
 Arquitectura en capas con API REST sin estado. El desacople entre Frontend y
 Backend permite que la misma API atienda al navegador, a la aplicación de
-escritorio (Tauri 2, v1.0.6) y al portal público del cliente. La firma y el
+escritorio (Tauri 2, v1.0.7) y al portal público del cliente. La firma y el
 envío a la SUNAT viven en un microservicio propio que custodia el certificado.
 
 ```
@@ -199,7 +199,7 @@ Los mensajes de commit siguen la convención
 
 | Componente | Estado |
 |---|:---:|
-| v1.0.6 desplegada: Vercel (front), Render (API y `servicio-sunat`) y Neon (PostgreSQL 16) | Operativa |
+| v1.0.7 desplegada: Vercel (front), Render (API y `servicio-sunat`) y Neon (PostgreSQL 16) | Operativa |
 | Fotos de producto estandarizadas (WebP 600×600 sobre blanco, «Quitar fondo»), foto desde el escáner y sugerencia de nombre y marca por código de barras | Operativa |
 | Campanita de notificaciones (pedidos web, recetas, SUNAT, stock y caja para el personal; estado del pedido, receta y comprobante para el cliente), corrección de monto inicial y anulación de apertura de caja, escáner con consenso de 3 lecturas, Asistente operativo en vivo e indicador En línea / Sin conexión | Operativa desde v1.0.3 |
 | Catálogo real de SYSVGES: 1 221 productos, 121 proveedores, 76 309 unidades en 1 134 lotes activos | Operativa en Neon |
@@ -207,7 +207,7 @@ Los mensajes de commit siguen la convención
 | Seguridad: roles, doble factor, auditoría y cambio de contraseña desde Mi Perfil | Operativa |
 | Panel administrativo con 16 vistas | Operativa |
 | Punto de venta con lotes FEFO, lector de códigos y cámara | Operativa |
-| App de escritorio Tauri 2 (v1.0.6) con impresión ESC/POS 80/58 mm y respaldo HTML | Operativa; instalador NSIS |
+| App de escritorio Tauri 2 (v1.0.7) con impresión ESC/POS 80/58 mm y respaldo HTML | Operativa; instalador NSIS |
 | Integración con la SUNAT | Beta: boletas firmadas y aceptadas por la SUNAT beta (CDR código 0). Producción pendiente del certificado digital real |
 | Registro de ventas para el contador desde `comprobantes_electronicos` (tipo 01/03/07/08, serie, número, DNI/RUC, base gravada, exonerado, inafecto, IGV, total, estado SUNAT) en Excel y CSV, y paquete contable ZIP del mes con XML firmados y CDR | Operativa desde v1.0.4 |
 | Nota de venta en el POS (NV01-0000001): descuenta stock FEFO y suma a la caja, sin SUNAT; ticket térmico sin QR y encabezado igual a SYSVGES | Operativa desde v1.0.5 |
@@ -215,6 +215,7 @@ Los mensajes de commit siguen la convención
 | Compras como factura del proveedor: cabecera (factura, guía, condición de pago, con o sin IGV), ítems con cajas × unidades, lote, vencimiento, descuento y precio de venta; al recibir entran al inventario por lote | Operativa desde v1.0.6 |
 | Listado de compras paginado en el servidor (10/25/50) con filtros por proveedor, estado, fechas y documento; detalle de las compras históricas de SYSVGES por sus lotes | Operativa desde v1.0.6 |
 | Lote y vencimiento inicial al crear un producto con stock (`LOTE-INICIAL` por defecto) | Operativa desde v1.0.6 |
+| Visor de lotes y Kardex por producto en Inventario (hora de Lima `-05:00`), buscador y paginación en Alertas de vencimiento, filtros/paginación en Proveedores, Comprobantes y Envíos SUNAT, y corrección de carga de fotos en web y Tauri | Operativa desde v1.0.7 |
 | Corte final con SYSVGES | Pendiente: `legado:comparar-sysvfarm` listo; falta una lectura en vivo de la PC de la botica |
 
 <br />

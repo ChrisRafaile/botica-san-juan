@@ -139,6 +139,7 @@ const guardar = async (medio: MedioQr) => {
               :src="formulario[medio.valor].vista"
               :alt="`QR de ${medio.etiqueta}`"
               class="h-full w-full object-contain"
+              @error="formulario[medio.valor].vista = ''"
             />
             <QrCode
               v-else

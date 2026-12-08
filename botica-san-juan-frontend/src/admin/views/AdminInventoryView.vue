@@ -29,6 +29,7 @@ import { useRoute } from 'vue-router'
 import api from '@/services/api'
 import { useAdminToast } from '../composables/useAdminToast'
 import {
+  Eye,
   Minus,
   PackageOpen,
   Pill,
@@ -48,6 +49,7 @@ import BoticaStat from '../components/ui/BoticaStat.vue'
 import BoticaButton from '../components/ui/BoticaButton.vue'
 import BoticaEstadoVacio from '../components/ui/BoticaEstadoVacio.vue'
 import PanelAlertasVencimiento from '../components/PanelAlertasVencimiento.vue'
+import ModalLotesKardex from '../components/ModalLotesKardex.vue'
 
 interface InventoryProduct {
   id: number
@@ -116,6 +118,8 @@ const categoryFilter = ref<'all' | string>('all')
 const stockFilter = ref<'all' | 'critical' | 'low' | 'normal'>('all')
 const showModal = ref(false)
 const selectedProductId = ref<number | null>(null)
+const showKardexModal = ref(false)
+const kardexProduct = ref<InventoryProduct | null>(null)
 const stockDelta = ref(1)
 /* Todo ajuste queda en el kardex con su motivo (mínimo 5 caracteres). */
 const motivoAjuste = ref('')
@@ -300,6 +304,15 @@ const openAdjustModal = (product: InventoryProduct | null) => {
 
 const closeModal = () => {
   showModal.value = false
+}
+
+const openKardexModal = (product: InventoryProduct) => {
+  kardexProduct.value = product
+  showKardexModal.value = true
+}
+
+const closeKardexModal = () => {
+  showKardexModal.value = false
 }
 
 const saveStockAdjustment = async () => {
@@ -722,8 +735,18 @@ onMounted(fetchInventory)
                 tamano="sm"
                 variante="fantasma"
                 :icono="SlidersHorizontal"
+                title="Ajustar stock"
                 :etiqueta-accesible="`Ajustar stock de ${product.nombre}`"
                 @click="openAdjustModal(product)"
+              />
+              <BoticaButton
+                tamano="sm"
+                variante="fantasma"
+                :icono="Eye"
+                title="Ver lotes y movimientos (Kardex)"
+                data-prueba="btn-ver-kardex"
+                :etiqueta-accesible="`Ver lotes y movimientos (Kardex) de ${product.nombre}`"
+                @click="openKardexModal(product)"
               />
             </div>
           </li>
@@ -870,8 +893,18 @@ onMounted(fetchInventory)
                       tamano="sm"
                       variante="fantasma"
                       :icono="SlidersHorizontal"
+                      title="Ajustar stock"
                       :etiqueta-accesible="`Ajustar stock de ${product.nombre}`"
                       @click="openAdjustModal(product)"
+                    />
+                    <BoticaButton
+                      tamano="sm"
+                      variante="fantasma"
+                      :icono="Eye"
+                      title="Ver lotes y movimientos (Kardex)"
+                      data-prueba="btn-ver-kardex"
+                      :etiqueta-accesible="`Ver lotes y movimientos (Kardex) de ${product.nombre}`"
+                      @click="openKardexModal(product)"
                     />
                   </div>
                 </td>
@@ -1050,5 +1083,11 @@ onMounted(fetchInventory)
         </div>
       </Transition>
     </Teleport>
+    <!-- Visor de lotes y Kardex del producto -->
+    <ModalLotesKardex
+      :abierto="showKardexModal"
+      :producto="kardexProduct"
+      @cerrar="closeKardexModal"
+    />
   </div>
 </template>
