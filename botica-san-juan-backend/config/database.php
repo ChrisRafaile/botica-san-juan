@@ -100,6 +100,9 @@ return [
                DB_SSLMODE=require y que una base mal configurada falle en vez
                de caer en claro sin avisar. */
             'sslmode' => env('DB_SSLMODE', 'prefer'),
+            /* La sesión de PostgreSQL en la misma zona que la aplicación, para
+               que NOW() y CURRENT_DATE de las consultas den la hora de Lima. */
+            'timezone' => env('DB_TIMEZONE', env('APP_TIMEZONE', 'America/Lima')),
         ],
 
         'sqlsrv' => [

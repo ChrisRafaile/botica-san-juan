@@ -174,6 +174,23 @@ class SincronizacionVentasOfflineTest extends TestCase
         $this->assertNotNull($pedido->registrado_offline_en);
     }
 
+    public function test_la_hora_del_navegador_en_utc_se_guarda_en_hora_de_lima(): void
+    {
+        $this->operador();
+        $producto = $this->producto();
+
+        // El navegador manda toISOString(): 15:30 UTC = 10:30 en Lima.
+        $utc = now('UTC')->subDay()->setTime(15, 30)->format('Y-m-d\TH:i:s.v\Z');
+
+        $this->postJson(self::RUTA, [
+            'ventas' => [$this->venta($producto, ['registrada_en' => $utc])],
+        ])->assertOk();
+
+        $pedido = Pedido::whereNotNull('uuid_local')->firstOrFail();
+        $this->assertSame('10:30', $pedido->fecha->format('H:i'));
+        $this->assertSame('10:30', $pedido->fresh()->fecha->format('H:i'));
+    }
+
     // -------------------------------------------------------- idempotencia
 
     public function test_reenviar_el_mismo_uuid_no_duplica_la_venta_ni_el_comprobante(): void

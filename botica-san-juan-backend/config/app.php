@@ -78,7 +78,10 @@ return [
     |
     */
 
-    'timezone' => 'UTC',
+    /* Hora de Lima: es la que va impresa en tickets y cierres, y la de
+       emisión (IssueDate/IssueTime) que se declara a la SUNAT. Las fechas se
+       guardan en esta hora; ver la migración 2026_12_08_120000. */
+    'timezone' => env('APP_TIMEZONE', 'America/Lima'),
 
     /*
     |--------------------------------------------------------------------------

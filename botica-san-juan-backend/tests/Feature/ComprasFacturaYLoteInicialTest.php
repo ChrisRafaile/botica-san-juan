@@ -98,6 +98,26 @@ class ComprasFacturaYLoteInicialTest extends TestCase
         $this->assertSame(0, Lote::where('producto_id', $sin)->count());
     }
 
+    public function test_acepta_los_nombres_alternativos_del_lote_inicial(): void
+    {
+        $id = $this->comoAdmin()->postJson('/api/productos', [
+            'nombre' => 'GASA', 'laboratorio' => 'X', 'presentacion' => 'Unidad', 'tipo' => 'UNIDAD',
+            'stock' => 12, 'precio' => 1,
+            'lote_numero' => 'g-01', 'fecha_vencimiento' => '2028-02-29', 'costo_unitario' => 0.4,
+        ])->assertCreated()->json('id');
+
+        $lote = Lote::where('producto_id', $id)->sole();
+        $this->assertSame(['G-01', '2028-02-29', 12], [$lote->codigo_lote, $lote->fecha_vencimiento->toDateString(), $lote->cantidad_actual]);
+        $this->assertEqualsWithDelta(0.4, (float) $lote->costo_unitario, 0.0001);
+
+        // Si vienen los dos, mandan los del formulario.
+        $otro = $this->comoAdmin()->postJson('/api/productos', [
+            'nombre' => 'GASA 2', 'laboratorio' => 'X', 'presentacion' => 'Unidad', 'tipo' => 'UNIDAD',
+            'stock' => 3, 'precio' => 1, 'lote_inicial_codigo' => 'FORM', 'lote_numero' => 'ALIAS',
+        ])->assertCreated()->json('id');
+        $this->assertSame('FORM', Lote::where('producto_id', $otro)->value('codigo_lote'));
+    }
+
     // ------------------------------------------------------------ listado
 
     public function test_el_listado_pagina_y_filtra_por_proveedor_estado_fechas_y_documento(): void

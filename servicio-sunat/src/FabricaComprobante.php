@@ -226,8 +226,12 @@ final class FabricaComprobante
     {
         $cruda = (string) ($payload['fecha_emision'] ?? 'now');
 
+        /* IssueDate/IssueTime van en hora de Lima. Una fecha sin desfase se toma
+           como hora de Lima y una con desfase (…Z, +00:00) se convierte. */
+        $zona = new \DateTimeZone(getenv('APP_TIMEZONE') ?: 'America/Lima');
+
         try {
-            return new DateTime($cruda);
+            return (new DateTime($cruda, $zona))->setTimezone($zona);
         } catch (\Throwable) {
             throw new InvalidArgumentException("fecha_emision no se pudo interpretar: '{$cruda}'.");
         }

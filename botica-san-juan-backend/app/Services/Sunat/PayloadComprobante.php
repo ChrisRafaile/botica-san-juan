@@ -94,7 +94,8 @@ class PayloadComprobante
             'cliente_documento' => $comprobante->cliente_documento,
             'cliente_tipo_doc' => $this->tipoDocumentoCliente($comprobante),
             'total' => (float) $comprobante->total,
-            'fecha_emision' => optional($comprobante->fecha_emision)->toDateTimeString(),
+            /* Con su desfase (-05:00): así el servicio no depende de su propia zona. */
+            'fecha_emision' => optional($comprobante->fecha_emision)->toIso8601String(),
             /* Sin detalle (p. ej. un comprobante heredado sin pedido con
                líneas) el arreglo va vacío y el microservicio degrada a una
                línea a partir del total: nunca se queda sin algo que enviar. */

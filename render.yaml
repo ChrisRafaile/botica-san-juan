@@ -50,6 +50,8 @@ services:
         value: Botica San Juan
       - key: APP_ENV
         value: production
+      - key: APP_TIMEZONE
+        value: America/Lima     # hora de tickets, cierres y emisión
       - key: APP_DEBUG
         value: "false"          # en produccion, un error no debe revelar el stack
       - key: LOG_CHANNEL
@@ -143,6 +145,8 @@ services:
     dockerfilePath: ./Dockerfile
     healthCheckPath: /salud
     envVars:
+      - key: APP_TIMEZONE
+        value: America/Lima     # IssueDate/IssueTime del XML
       - key: SUNAT_ENV
         sync: false             # beta | produccion
       - key: SERVICE_TOKEN

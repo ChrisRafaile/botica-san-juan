@@ -107,7 +107,9 @@ class SincronizacionVentasService
 
         try {
             return DB::transaction(function () use ($venta, $uuid, $operador, $dispositivo) {
-                $momentoVenta = CarbonImmutable::parse($venta['registrada_en']);
+                /* El navegador manda la hora en UTC (…Z): se pasa a la de Lima, que
+                   es en la que se guardan las fechas. */
+                $momentoVenta = CarbonImmutable::parse($venta['registrada_en'])->setTimezone(config('app.timezone'));
 
                 $pedido = $this->ventas->registrar(
                     items: $venta['items'],

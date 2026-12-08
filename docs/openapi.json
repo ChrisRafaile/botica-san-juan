@@ -15149,6 +15149,28 @@
                                             "null"
                                         ],
                                         "minimum": 0
+                                    },
+                                    "lote_numero": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "description": "Nombres alternativos para integraciones; los del formulario mandan.",
+                                        "maxLength": 60
+                                    },
+                                    "fecha_vencimiento": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "format": "date-time"
+                                    },
+                                    "costo_unitario": {
+                                        "type": [
+                                            "number",
+                                            "null"
+                                        ],
+                                        "minimum": 0
                                     }
                                 },
                                 "required": [

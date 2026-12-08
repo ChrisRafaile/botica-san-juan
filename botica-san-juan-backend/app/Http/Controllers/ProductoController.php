@@ -282,9 +282,13 @@ class ProductoController extends Controller
             'lote_inicial_codigo' => 'nullable|string|max:60',
             'lote_inicial_vencimiento' => 'nullable|date',
             'lote_inicial_costo' => 'nullable|numeric|min:0',
+            /* Nombres alternativos para integraciones; los del formulario mandan. */
+            'lote_numero' => 'nullable|string|max:60',
+            'fecha_vencimiento' => 'nullable|date',
+            'costo_unitario' => 'nullable|numeric|min:0',
         ]);
 
-        $data = $request->except(['imagen', 'quitar_imagen', '_method', 'lote_inicial_codigo', 'lote_inicial_vencimiento', 'lote_inicial_costo']);
+        $data = $request->except(['imagen', 'quitar_imagen', '_method', 'lote_inicial_codigo', 'lote_inicial_vencimiento', 'lote_inicial_costo', 'lote_numero', 'fecha_vencimiento', 'costo_unitario']);
         $data['concentracion'] = trim((string) ($data['concentracion'] ?? ''));
         $data['unidad_base'] = $data['unidad_base'] ?? 'unidad';
         $data['venta_fraccionada'] = (bool) ($data['venta_fraccionada'] ?? false);
@@ -304,9 +308,9 @@ class ProductoController extends Controller
 
         $producto = DB::transaction(function () use ($data, $request) {
             return $this->crearConLoteInicial($data, [
-                'codigo' => $request->input('lote_inicial_codigo'),
-                'vencimiento' => $request->input('lote_inicial_vencimiento'),
-                'costo' => $request->input('lote_inicial_costo'),
+                'codigo' => $request->filled('lote_inicial_codigo') ? $request->input('lote_inicial_codigo') : $request->input('lote_numero'),
+                'vencimiento' => $request->filled('lote_inicial_vencimiento') ? $request->input('lote_inicial_vencimiento') : $request->input('fecha_vencimiento'),
+                'costo' => $request->filled('lote_inicial_costo') ? $request->input('lote_inicial_costo') : $request->input('costo_unitario'),
             ], $request->user()?->id);
         });
 
