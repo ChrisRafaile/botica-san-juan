@@ -51,7 +51,7 @@ class ReporteContableController extends Controller
             function () use ($filas) {
                 echo $this->registro->aCsv($filas);
             },
-            $this->nombre('registro-ventas', $desde, $hasta, 'csv'),
+            RegistroVentasService::nombreArchivo($desde, $hasta, $notas, 'csv'),
             ['Content-Type' => 'text/csv; charset=UTF-8'],
         );
     }
@@ -66,7 +66,7 @@ class ReporteContableController extends Controller
             function () use ($contenido) {
                 echo $contenido;
             },
-            $this->nombre('registro-ventas', $desde, $hasta, 'xlsx'),
+            RegistroVentasService::nombreArchivo($desde, $hasta, $notas, 'xlsx'),
             ['Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'],
         );
     }
@@ -110,10 +110,5 @@ class ReporteContableController extends Controller
         $hasta = isset($datos['hasta']) ? Carbon::parse($datos['hasta']) : $desde->copy()->endOfMonth();
 
         return [$desde, $hasta, $notas];
-    }
-
-    private function nombre(string $base, Carbon $desde, Carbon $hasta, string $extension): string
-    {
-        return sprintf('%s-%s-al-%s.%s', $base, $desde->format('Y-m-d'), $hasta->format('Y-m-d'), $extension);
     }
 }

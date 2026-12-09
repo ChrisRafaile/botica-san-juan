@@ -1,6 +1,6 @@
 # Manual de usuario · Botica San Juan
 
-Versión 1.0.9 · diciembre de 2026
+Versión 1.0.10 · diciembre de 2026
 
 Este manual es para el dueño y para el personal de mostrador. Está ordenado
 por tareas: busque lo que va a hacer y siga los pasos en orden.
@@ -303,8 +303,9 @@ Factura, con o sin internet.
   aviso de la última venta.
 - **Cierre de caja:** el ticket de cierre lista el rango de notas del turno
   (por ejemplo, NV01-0000001 a NV01-0000004) aparte de las boletas.
-- **Para el contador:** solo entran en el Registro de ventas si marca
-  **Incluir notas de venta**.
+- **Para el contador:** no entran en el Excel oficial. Aparecen en el
+  **Excel interno (con Notas de Venta)**, que es solo para el control de la
+  botica (ver el capítulo 7).
 
 Si el cliente pide comprobante o la venta pasa de S/ 700 con su documento,
 emita **Boleta** o **Factura**.
@@ -584,15 +585,79 @@ en el bloque **Registro de ventas para el contador**.
 
 1. En **Periodo**, elija **Mes** (por defecto aparece el **mes actual** en hora
    de Lima) o **Rango de fechas**.
-2. Si quiere ver las ventas sin comprobante electrónico, marque **Incluir
-   notas de venta**.
-3. Pulse **Revisar** para ver los totales y los avisos antes de descargar.
-4. Descargue lo que necesite:
-   - **Excel (.xlsx):** el registro de ventas.
-   - **CSV:** el mismo registro, para otros programas.
+2. Pulse **Revisar** para ver los totales y los avisos antes de descargar.
+3. Descargue lo que necesite:
+   - **Excel (.xlsx):** el registro de ventas **oficial**, el que va al
+     contador. Se llama `Registro_Ventas_AAAA-MM.xlsx`, por ejemplo
+     `Registro_Ventas_2026-11.xlsx`.
+   - **Excel interno (con Notas de Venta):** el mismo registro más las ventas
+     de mostrador sin comprobante electrónico. Es para el control de la
+     botica, **no se manda al contador**. Se llama
+     `Registro_Ventas_Interno_AAAA-MM.xlsx`.
+   - **CSV:** el registro oficial, para otros programas
+     (`Registro_Ventas_AAAA-MM.csv`).
    - **Descargar paquete contable (ZIP):** el Excel, el CSV, todos los XML
      firmados y las constancias CDR del periodo, más un archivo **LEEME.txt**
-     que dice si falta algún archivo y por qué.
+     que dice si falta algún archivo y por qué
+     (`Paquete_Contable_AAAA-MM.zip`).
+
+La casilla **Incluir notas de venta** viene **desmarcada**: así el Excel, el
+CSV y el paquete salen como los necesita el contador. Para el control propio
+use el botón **Excel interno**. Si elige un rango que no es un mes completo,
+el nombre lleva las dos fechas, por ejemplo
+`Registro_Ventas_2026-11-01_al_2026-11-15.xlsx`.
+
+#### Dónde quedan los archivos
+
+- **En la web:** en la carpeta **Descargas** del navegador.
+- **En la app de escritorio (PC de caja):** se guardan ordenados por año y
+  mes en **Documentos\Botica San Juan\Contabilidad\2026\11-Noviembre**.
+  Al terminar aparece un aviso con la ruta y el botón **Abrir carpeta**, que
+  abre el Explorador de Windows con el archivo ya seleccionado. El botón
+  **Abrir carpeta contable** de la barra abre la carpeta del mes elegido en
+  cualquier momento.
+
+Debajo de los botones se ve **la fecha y hora de la última exportación** del
+mes elegido, para saber si ese mes ya se generó. En la web solo cuenta lo
+descargado desde ese mismo equipo y navegador.
+
+#### Mandar el registro al contador por WhatsApp (el 1ro de cada mes)
+
+1. Elija el mes anterior (por ejemplo, el 1 de diciembre elija noviembre).
+2. Pulse **Excel (.xlsx)**. En la app de escritorio pulse **Abrir carpeta** en
+   el aviso para tener el archivo a la mano.
+3. Pulse **Copiar resumen para WhatsApp**. Se copia un texto como este:
+
+   ```
+   *Registro de ventas · Noviembre 2026*
+   Botica San Juan
+
+   Comprobantes emitidos: 120
+   Base gravada: S/ 8,500.00
+   Exonerado: S/ 320.00
+   IGV: S/ 1,530.00
+   *Total: S/ 10,350.00*
+   ```
+
+4. En el chat del contador, adjunte el Excel y pegue el resumen
+   (**Ctrl + V**). El resumen siempre es el del registro oficial, aunque
+   tenga marcada la casilla de notas de venta.
+
+#### Generación automática el 1ro de cada mes (app de escritorio)
+
+En **Configuración → Contabilidad** hay dos opciones, que se guardan en ese
+equipo al cambiarlas:
+
+- **Generar automáticamente el Excel de ventas del mes anterior el 1ro de
+  cada mes** (activado por defecto en la app de escritorio). Al iniciar
+  sesión un administrador en un mes nuevo, si el archivo
+  `Registro_Ventas_AAAA-MM.xlsx` del mes anterior aún no está en la carpeta,
+  se descarga y se guarda solo. Aparece un aviso con **Abrir carpeta** y
+  **Copiar resumen**: solo falta adjuntarlo en WhatsApp.
+- **Carpeta base:** vacía usa **Documentos\Botica San Juan\Contabilidad**.
+  Para tener copia en la nube, escriba una ruta completa de OneDrive, por
+  ejemplo `C:\Users\Botica\OneDrive\Contabilidad`. El botón **Abrir** la
+  muestra en el Explorador.
 
 El registro trae, por cada comprobante: fecha, tipo (01 factura, 03 boleta,
 07 nota de crédito, 08 nota de débito), serie, número, tipo y número de

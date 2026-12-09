@@ -2,11 +2,24 @@ import { readonly, ref } from 'vue'
 
 export type AdminToastType = 'success' | 'error' | 'info'
 
+export interface AccionToast {
+  etiqueta: string
+  accion: () => void | Promise<void>
+}
+
 export interface AdminToast {
   id: number
   title: string
   message?: string
   type: AdminToastType
+  /** Botones bajo el mensaje (p. ej. «Abrir carpeta»). */
+  acciones?: AccionToast[]
+}
+
+export interface OpcionesToast {
+  acciones?: AccionToast[]
+  /** Milisegundos visible; con acciones conviene más tiempo para alcanzar a pulsar. */
+  duracionMs?: number
 }
 
 const toasts = ref<AdminToast[]>([])
@@ -26,16 +39,19 @@ const pushToast = (toast: Omit<AdminToast, 'id'>, durationMs = 3200) => {
 }
 
 export const useAdminToast = () => {
-  const notifySuccess = (title: string, message?: string) => {
-    pushToast({ title, message, type: 'success' })
+  const conAcciones = (opciones?: OpcionesToast) =>
+    opciones?.acciones?.length ? { acciones: opciones.acciones } : {}
+
+  const notifySuccess = (title: string, message?: string, opciones?: OpcionesToast) => {
+    pushToast({ title, message, type: 'success', ...conAcciones(opciones) }, opciones?.duracionMs ?? (opciones?.acciones?.length ? 12000 : 3200))
   }
 
-  const notifyError = (title: string, message?: string) => {
-    pushToast({ title, message, type: 'error' }, 4200)
+  const notifyError = (title: string, message?: string, opciones?: OpcionesToast) => {
+    pushToast({ title, message, type: 'error', ...conAcciones(opciones) }, opciones?.duracionMs ?? 4200)
   }
 
-  const notifyInfo = (title: string, message?: string) => {
-    pushToast({ title, message, type: 'info' })
+  const notifyInfo = (title: string, message?: string, opciones?: OpcionesToast) => {
+    pushToast({ title, message, type: 'info', ...conAcciones(opciones) }, opciones?.duracionMs ?? (opciones?.acciones?.length ? 12000 : 3200))
   }
 
   return {

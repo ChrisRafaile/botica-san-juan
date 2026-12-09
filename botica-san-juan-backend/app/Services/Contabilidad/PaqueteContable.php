@@ -38,7 +38,6 @@ class PaqueteContable
     public function generar(CarbonInterface $desde, CarbonInterface $hasta, bool $incluirNotasVenta = false): array
     {
         $resultado = $this->registro->generar($desde, $hasta, $incluirNotasVenta);
-        $periodo = $desde->format('Y-m-d').'-al-'.$hasta->format('Y-m-d');
 
         $ruta = tempnam(sys_get_temp_dir(), 'paquete');
         $zip = new ZipArchive;
@@ -46,8 +45,8 @@ class PaqueteContable
             throw new RuntimeException('No se pudo crear el paquete contable.');
         }
 
-        $zip->addFromString("registro-ventas-{$periodo}.xlsx", $this->registro->aXlsx($resultado['filas'], 'Registro de ventas'));
-        $zip->addFromString("registro-ventas-{$periodo}.csv", $this->registro->aCsv($resultado['filas']));
+        $zip->addFromString(RegistroVentasService::nombreArchivo($desde, $hasta, $incluirNotasVenta, 'xlsx'), $this->registro->aXlsx($resultado['filas'], 'Registro de ventas'));
+        $zip->addFromString(RegistroVentasService::nombreArchivo($desde, $hasta, $incluirNotasVenta, 'csv'), $this->registro->aCsv($resultado['filas']));
 
         $xml = 0;
         $cdr = 0;
@@ -99,7 +98,7 @@ class PaqueteContable
 
         return [
             'ruta' => $ruta,
-            'nombre' => "paquete-contable-{$periodo}.zip",
+            'nombre' => 'Paquete_Contable_'.RegistroVentasService::etiquetaPeriodo($desde, $hasta).'.zip',
             'xml' => $xml,
             'cdr' => $cdr,
             'faltantes' => $faltantes,

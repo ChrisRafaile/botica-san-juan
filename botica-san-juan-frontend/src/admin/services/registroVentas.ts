@@ -1,10 +1,13 @@
 import api from '@/services/api'
+import { esEscritorio } from '@/services/impresionNativa'
+import { etiquetaPeriodo, guardarEnCarpetaContable, nombreExportacion, registrarExportacion } from './exportacionContable'
 
 /**
  * Registro de ventas del contador y paquete contable del mes.
  *
  * Las descargas van por el cliente HTTP como blob: un <a href> directo no
- * llevaría el token de sesión.
+ * llevaría el token de sesión. En el navegador se bajan a Descargas; en la
+ * app de escritorio se guardan en la carpeta contable del mes.
  */
 
 export type FormatoRegistro = 'xlsx' | 'csv' | 'paquete'
@@ -55,12 +58,6 @@ const TIPOS_MIME: Record<FormatoRegistro, string> = {
   paquete: 'application/zip',
 }
 
-const NOMBRES_POR_DEFECTO: Record<FormatoRegistro, string> = {
-  xlsx: 'registro-ventas.xlsx',
-  csv: 'registro-ventas.csv',
-  paquete: 'paquete-contable.zip',
-}
-
 function parametros(periodo: PeriodoRegistro): Record<string, string> {
   const p: Record<string, string> = {}
   if (periodo.mes) p.mes = periodo.mes
@@ -80,14 +77,28 @@ export async function consultarRegistro(periodo: PeriodoRegistro): Promise<Respu
   return data
 }
 
-export async function descargarRegistro(formato: FormatoRegistro, periodo: PeriodoRegistro): Promise<string> {
+export interface ResultadoDescarga {
+  nombre: string
+  /** Solo en escritorio: ruta completa del archivo guardado. */
+  ruta?: string
+  carpeta?: string
+}
+
+/** Pide el archivo a la API; el nombre lleva el periodo (`Registro_Ventas_2026-11.xlsx`). */
+export async function obtenerArchivoRegistro(formato: FormatoRegistro, periodo: PeriodoRegistro): Promise<{ blob: Blob; nombre: string }> {
   const res = await api.get(`/reportes/registro-ventas/${formato}`, {
     params: parametros(periodo),
     responseType: 'blob',
     timeout: 120000,
   })
-  const nombre = nombreDeArchivo(res.headers?.['content-disposition'], NOMBRES_POR_DEFECTO[formato])
-  const url = URL.createObjectURL(new Blob([res.data], { type: TIPOS_MIME[formato] }))
+  // El nombre se arma aquí con el mismo criterio que la API: así sale bien
+  // aunque la API desplegada aún mande el nombre antiguo.
+  const nombre = nombreExportacion(formato, periodo)
+  return { blob: new Blob([res.data], { type: TIPOS_MIME[formato] }), nombre }
+}
+
+function bajarEnNavegador(blob: Blob, nombre: string): void {
+  const url = URL.createObjectURL(blob)
   const enlace = document.createElement('a')
   enlace.href = url
   enlace.download = nombre
@@ -95,5 +106,16 @@ export async function descargarRegistro(formato: FormatoRegistro, periodo: Perio
   enlace.click()
   document.body.removeChild(enlace)
   URL.revokeObjectURL(url)
-  return nombre
+}
+
+export async function descargarRegistro(formato: FormatoRegistro, periodo: PeriodoRegistro): Promise<ResultadoDescarga> {
+  const { blob, nombre } = await obtenerArchivoRegistro(formato, periodo)
+  if (esEscritorio()) {
+    const guardado = await guardarEnCarpetaContable(blob, nombre, periodo)
+    registrarExportacion(etiquetaPeriodo(periodo), nombre, guardado.ruta)
+    return { nombre, ruta: guardado.ruta, carpeta: guardado.carpeta }
+  }
+  bajarEnNavegador(blob, nombre)
+  registrarExportacion(etiquetaPeriodo(periodo), nombre)
+  return { nombre }
 }

@@ -26,6 +26,7 @@ import { useAuthStore } from '../../stores/auth'
 import AdminSidebar from '../components/AdminSidebar.vue'
 import AdminTopbar from '../components/AdminTopbar.vue'
 import AdminToastStack from '../components/AdminToastStack.vue'
+import { useExportacionAutomatica } from '../composables/useExportacionAutomatica'
 import AsistenteBoticaWidget from '../../components/AsistenteBoticaWidget.vue'
 import DialogoConfirmacion from '../../components/DialogoConfirmacion.vue'
 /* Estilos heredados de las vistas del panel (.btn-primary, .admin-theme…).
@@ -86,6 +87,18 @@ function alPulsarTecla(evento: KeyboardEvent): void {
     cajonAbierto.value = false
   }
 }
+
+/* Excel de ventas del mes anterior para el contador: en la app de escritorio,
+   al entrar un administrador en un mes nuevo se genera si aún no está en la
+   carpeta contable. En el navegador no hace nada. */
+const exportacionAutomatica = useExportacionAutomatica()
+watch(
+  () => usuario.value?.rol,
+  (rol) => {
+    if (rol === 'administrador') void exportacionAutomatica.revisar()
+  },
+  { immediate: true },
+)
 
 /* Al navegar en móvil se cierra el cajón: dejarlo abierto tapando la vista
    recién cargada es el error clásico de los paneles responsive. */

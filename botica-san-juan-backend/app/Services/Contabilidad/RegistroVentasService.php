@@ -44,6 +44,35 @@ class RegistroVentasService
 
     public const COLUMNAS_IMPORTE = ['base_gravada', 'exonerado', 'inafecto', 'igv', 'total'];
 
+    /**
+     * Periodo para el nombre de los archivos: `AAAA-MM` si es un mes
+     * calendario completo (lo normal, el contador pide el mes), o
+     * `AAAA-MM-DD_al_AAAA-MM-DD` para un rango. El frontend arma el mismo
+     * nombre en `registroVentas.ts`: cambiar uno obliga a cambiar el otro.
+     */
+    public static function etiquetaPeriodo(CarbonInterface $desde, CarbonInterface $hasta): string
+    {
+        $mesCompleto = $desde->day === 1
+            && $desde->format('Y-m') === $hasta->format('Y-m')
+            && $hasta->day === $hasta->daysInMonth;
+
+        return $mesCompleto
+            ? $desde->format('Y-m')
+            : $desde->format('Y-m-d').'_al_'.$hasta->format('Y-m-d');
+    }
+
+    /**
+     * `Registro_Ventas_2026-11.xlsx` es el oficial para el contador; con
+     * notas de venta es `Registro_Ventas_Interno_2026-11.xlsx`, el control
+     * propio de la botica, para que nunca se confundan al mandarlos.
+     */
+    public static function nombreArchivo(CarbonInterface $desde, CarbonInterface $hasta, bool $incluirNotasVenta, string $extension): string
+    {
+        $base = $incluirNotasVenta ? 'Registro_Ventas_Interno_' : 'Registro_Ventas_';
+
+        return $base.self::etiquetaPeriodo($desde, $hasta).'.'.$extension;
+    }
+
     /** Catálogo 01: el sistema guarda el nombre; acepta también el código. */
     private const TIPOS = [
         'factura' => '01', '01' => '01',

@@ -30,6 +30,7 @@ const respuesta = {
 
 describe('RegistroVentasContable', () => {
   beforeEach(() => {
+    localStorage.clear()
     vi.mocked(api.get).mockReset()
     notifyError.mockReset()
     notifySuccess.mockReset()
@@ -68,13 +69,14 @@ describe('RegistroVentasContable', () => {
   })
 
   it.each([
-    ['registro-xlsx', 'xlsx', 'registro-ventas-2026-11-01-al-2026-11-30.xlsx'],
-    ['registro-csv', 'csv', 'registro-ventas-2026-11-01-al-2026-11-30.csv'],
-    ['registro-paquete', 'paquete', 'paquete-contable-2026-11-01-al-2026-11-30.zip'],
-  ])('el botón %s descarga el formato %s como blob con el nombre del servidor', async (boton, formato, nombre) => {
+    ['registro-xlsx', 'xlsx', 'Registro_Ventas_2026-11.xlsx'],
+    ['registro-csv', 'csv', 'Registro_Ventas_2026-11.csv'],
+    ['registro-paquete', 'paquete', 'Paquete_Contable_2026-11.zip'],
+  ])('el botón %s descarga el formato %s como blob con el nombre del periodo', async (boton, formato, nombre) => {
     vi.mocked(api.get).mockResolvedValue({
       data: new Blob(['x']),
-      headers: { 'content-disposition': `attachment; filename=${nombre}` },
+      // Aunque la API desplegada mande el nombre antiguo, sale el del periodo.
+      headers: { 'content-disposition': 'attachment; filename=registro-ventas-2026-11-01-al-2026-11-30.xlsx' },
     })
     const w = mount(RegistroVentasContable)
     await w.find('[data-test="registro-mes"]').setValue('2026-11')
@@ -87,6 +89,69 @@ describe('RegistroVentasContable', () => {
     }))
     expect(notifySuccess).toHaveBeenCalledWith(expect.any(String), nombre)
     expect(notifyError).not.toHaveBeenCalled()
+  })
+
+  it('el Excel oficial va sin notas de venta por defecto y el interno las incluye', async () => {
+    vi.mocked(api.get).mockResolvedValue({ data: new Blob(['x']), headers: {} })
+    const w = mount(RegistroVentasContable)
+    await w.find('[data-test="registro-mes"]').setValue('2026-11')
+
+    const check = w.find('input[type="checkbox"]').element as HTMLInputElement
+    expect(check.checked).toBe(false)
+
+    await w.find('[data-test="registro-xlsx"]').trigger('click')
+    await flushPromises()
+    expect(api.get).toHaveBeenLastCalledWith('/reportes/registro-ventas/xlsx', expect.objectContaining({ params: { mes: '2026-11' } }))
+    expect(notifySuccess).toHaveBeenLastCalledWith(expect.any(String), 'Registro_Ventas_2026-11.xlsx')
+
+    await w.find('[data-test="registro-interno"]').trigger('click')
+    await flushPromises()
+    expect(api.get).toHaveBeenLastCalledWith('/reportes/registro-ventas/xlsx', expect.objectContaining({
+      params: { mes: '2026-11', incluir_notas_venta: '1' },
+    }))
+    expect(notifySuccess).toHaveBeenLastCalledWith(expect.any(String), 'Registro_Ventas_Interno_2026-11.xlsx')
+  })
+
+  it('copia al portapapeles el resumen oficial del periodo para WhatsApp', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    vi.stubGlobal('navigator', { clipboard: { writeText } })
+    vi.mocked(api.get).mockResolvedValue({ data: respuesta })
+    const w = mount(RegistroVentasContable)
+    await w.find('[data-test="registro-mes"]').setValue('2026-11')
+    await w.find('input[type="checkbox"]').setValue(true)
+
+    await w.find('[data-test="registro-whatsapp"]').trigger('click')
+    await flushPromises()
+
+    // Aunque el check de notas esté marcado, el resumen es el del contador.
+    expect(api.get).toHaveBeenCalledWith('/reportes/registro-ventas', { params: { mes: '2026-11' } })
+    const texto = writeText.mock.calls[0]?.[0] as string
+    expect(texto).toContain('Noviembre 2026')
+    expect(texto).toContain('Comprobantes emitidos: 1')
+    expect(texto).toContain('Base gravada: S/ 100.00')
+    expect(texto).toContain('Exonerado: S/ 0.00')
+    expect(texto).toContain('IGV: S/ 18.00')
+    expect(texto).toContain('Total: S/ 118.00')
+    expect(notifySuccess).toHaveBeenCalledWith('Resumen copiado', expect.stringContaining('Noviembre 2026'))
+  })
+
+  it('muestra la fecha de la última exportación del periodo elegido', async () => {
+    vi.mocked(api.get).mockResolvedValue({ data: new Blob(['x']), headers: {} })
+    const w = mount(RegistroVentasContable)
+    await w.find('[data-test="registro-mes"]').setValue('2026-10')
+    await flushPromises()
+    expect(w.find('[data-test="registro-ultima-exportacion"]').text()).toContain('Octubre 2026 aún no se ha exportado')
+
+    await w.find('[data-test="registro-xlsx"]').trigger('click')
+    await flushPromises()
+    const indicador = w.find('[data-test="registro-ultima-exportacion"]').text()
+    expect(indicador).toContain('Última exportación de Octubre 2026')
+    expect(indicador).toContain('Registro_Ventas_2026-10.xlsx')
+  })
+
+  it('en el navegador no muestra el botón de carpeta contable', () => {
+    const w = mount(RegistroVentasContable)
+    expect(w.find('[data-test="registro-abrir-carpeta"]').exists()).toBe(false)
   })
 
   it('avisa si la descarga del paquete falla', async () => {

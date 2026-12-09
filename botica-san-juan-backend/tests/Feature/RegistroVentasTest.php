@@ -144,7 +144,7 @@ class RegistroVentasTest extends TestCase
         $this->assertSame("\u{FEFF}Fecha emisión;Tipo comprobante;Serie;Número;Tipo doc. cliente;N° doc. cliente;Razón social / Nombre;Base imponible gravada;Exonerado;Inafecto;IGV;Total;Estado SUNAT", $lineas[0]);
         $this->assertSame('03/11/2026;01;F001;5;RUC;20123456789;DROGUERIA SAC;100.00;0.00;0.00;18.00;118.00;aceptado', $lineas[1]);
         $this->assertCount(4, $lineas);
-        $this->assertStringContainsString('registro-ventas-2026-11-01-al-2026-11-30.csv', $r->headers->get('Content-Disposition'));
+        $this->assertStringContainsString('Registro_Ventas_2026-11.csv', $r->headers->get('Content-Disposition'));
     }
 
     public function test_excel_es_un_xlsx_valido_con_las_filas_y_el_total(): void
@@ -172,13 +172,30 @@ class RegistroVentasTest extends TestCase
         $this->assertSame('1', $r->headers->get('X-Paquete-Cdr'));
 
         $archivos = $this->leerZip((string) file_get_contents($r->getFile()->getPathname()));
-        $this->assertArrayHasKey('registro-ventas-2026-11-01-al-2026-11-30.xlsx', $archivos);
-        $this->assertArrayHasKey('registro-ventas-2026-11-01-al-2026-11-30.csv', $archivos);
+        $this->assertArrayHasKey('Registro_Ventas_2026-11.xlsx', $archivos);
+        $this->assertArrayHasKey('Registro_Ventas_2026-11.csv', $archivos);
         $this->assertSame(self::XML_FACTURA, $archivos['xml/20000000001-01-F001-00000005.xml']);
         $this->assertSame('PK-cdr-F001-5', $archivos['cdr/R-20000000001-01-F001-00000005.zip']);
         $this->assertStringContainsString('B001-12: sin constancia de recepción (estado pendiente)', $archivos['LEEME.txt']);
         $this->assertStringContainsString('B001-13: el XML firmado no se conservó', $archivos['LEEME.txt']);
         $this->assertCount(5, $archivos);
+    }
+
+    public function test_los_nombres_llevan_el_periodo_y_separan_el_oficial_del_interno(): void
+    {
+        $this->sembrarNoviembre();
+
+        $oficial = $this->comoAdmin()->get('/api/reportes/registro-ventas/xlsx?mes=2026-11')->assertOk();
+        $this->assertStringContainsString('Registro_Ventas_2026-11.xlsx', $oficial->headers->get('Content-Disposition'));
+
+        $interno = $this->comoAdmin()->get('/api/reportes/registro-ventas/xlsx?mes=2026-11&incluir_notas_venta=1')->assertOk();
+        $this->assertStringContainsString('Registro_Ventas_Interno_2026-11.xlsx', $interno->headers->get('Content-Disposition'));
+
+        $rango = $this->comoAdmin()->get('/api/reportes/registro-ventas/csv?desde=2026-11-01&hasta=2026-11-15')->assertOk();
+        $this->assertStringContainsString('Registro_Ventas_2026-11-01_al_2026-11-15.csv', $rango->headers->get('Content-Disposition'));
+
+        $paquete = $this->comoAdmin()->get('/api/reportes/registro-ventas/paquete?mes=2026-11')->assertOk();
+        $this->assertStringContainsString('Paquete_Contable_2026-11.zip', $paquete->headers->get('Content-Disposition'));
     }
 
     public function test_un_cliente_no_puede_descargar_el_registro_ni_el_paquete(): void

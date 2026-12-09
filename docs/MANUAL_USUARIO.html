@@ -53,7 +53,7 @@ hr { border: 0; border-top: 1px solid #e2e8f0; margin: 2rem 0; }
 <button type="button" onclick="window.print()">Imprimir o guardar en PDF</button></div>
 <main>
 <h1 id="manual-de-usuario--botica-san-juan">Manual de usuario · Botica San Juan</h1>
-<p>Versión 1.0.9 · diciembre de 2026</p>
+<p>Versión 1.0.10 · diciembre de 2026</p>
 <p>Este manual es para el dueño y para el personal de mostrador. Está ordenado
 por tareas: busque lo que va a hacer y siga los pasos en orden.</p>
 <blockquote>
@@ -417,8 +417,9 @@ Factura, con o sin internet.</p>
   aviso de la última venta.</li>
 <li><strong>Cierre de caja:</strong> el ticket de cierre lista el rango de notas del turno
   (por ejemplo, NV01-0000001 a NV01-0000004) aparte de las boletas.</li>
-<li><strong>Para el contador:</strong> solo entran en el Registro de ventas si marca
-  <strong>Incluir notas de venta</strong>.</li>
+<li><strong>Para el contador:</strong> no entran en el Excel oficial. Aparecen en el
+  <strong>Excel interno (con Notas de Venta)</strong>, que es solo para el control de la
+  botica (ver el capítulo 7).</li>
 </ul>
 <p>Si el cliente pide comprobante o la venta pasa de S/ 700 con su documento,
 emita <strong>Boleta</strong> o <strong>Factura</strong>.</p>
@@ -691,16 +692,76 @@ en el bloque <strong>Registro de ventas para el contador</strong>.</p>
 <ol>
 <li>En <strong>Periodo</strong>, elija <strong>Mes</strong> (por defecto aparece el <strong>mes actual</strong> en hora
    de Lima) o <strong>Rango de fechas</strong>.</li>
-<li>Si quiere ver las ventas sin comprobante electrónico, marque <strong>Incluir
-   notas de venta</strong>.</li>
 <li>Pulse <strong>Revisar</strong> para ver los totales y los avisos antes de descargar.</li>
 <li>Descargue lo que necesite:
-   - <strong>Excel (.xlsx):</strong> el registro de ventas.
-   - <strong>CSV:</strong> el mismo registro, para otros programas.
+   - <strong>Excel (.xlsx):</strong> el registro de ventas <strong>oficial</strong>, el que va al
+     contador. Se llama <code>Registro_Ventas_AAAA-MM.xlsx</code>, por ejemplo
+     <code>Registro_Ventas_2026-11.xlsx</code>.
+   - <strong>Excel interno (con Notas de Venta):</strong> el mismo registro más las ventas
+     de mostrador sin comprobante electrónico. Es para el control de la
+     botica, <strong>no se manda al contador</strong>. Se llama
+     <code>Registro_Ventas_Interno_AAAA-MM.xlsx</code>.
+   - <strong>CSV:</strong> el registro oficial, para otros programas
+     (<code>Registro_Ventas_AAAA-MM.csv</code>).
    - <strong>Descargar paquete contable (ZIP):</strong> el Excel, el CSV, todos los XML
      firmados y las constancias CDR del periodo, más un archivo <strong>LEEME.txt</strong>
-     que dice si falta algún archivo y por qué.</li>
+     que dice si falta algún archivo y por qué
+     (<code>Paquete_Contable_AAAA-MM.zip</code>).</li>
 </ol>
+<p>La casilla <strong>Incluir notas de venta</strong> viene <strong>desmarcada</strong>: así el Excel, el
+CSV y el paquete salen como los necesita el contador. Para el control propio
+use el botón <strong>Excel interno</strong>. Si elige un rango que no es un mes completo,
+el nombre lleva las dos fechas, por ejemplo
+<code>Registro_Ventas_2026-11-01_al_2026-11-15.xlsx</code>.</p>
+<h4 id="dónde-quedan-los-archivos">Dónde quedan los archivos</h4>
+<ul>
+<li><strong>En la web:</strong> en la carpeta <strong>Descargas</strong> del navegador.</li>
+<li><strong>En la app de escritorio (PC de caja):</strong> se guardan ordenados por año y
+  mes en <strong>Documentos\Botica San Juan\Contabilidad\2026\11-Noviembre</strong>.
+  Al terminar aparece un aviso con la ruta y el botón <strong>Abrir carpeta</strong>, que
+  abre el Explorador de Windows con el archivo ya seleccionado. El botón
+  <strong>Abrir carpeta contable</strong> de la barra abre la carpeta del mes elegido en
+  cualquier momento.</li>
+</ul>
+<p>Debajo de los botones se ve <strong>la fecha y hora de la última exportación</strong> del
+mes elegido, para saber si ese mes ya se generó. En la web solo cuenta lo
+descargado desde ese mismo equipo y navegador.</p>
+<h4 id="mandar-el-registro-al-contador-por-whatsapp-el-1ro-de-cada-mes">Mandar el registro al contador por WhatsApp (el 1ro de cada mes)</h4>
+<ol>
+<li>Elija el mes anterior (por ejemplo, el 1 de diciembre elija noviembre).</li>
+<li>Pulse <strong>Excel (.xlsx)</strong>. En la app de escritorio pulse <strong>Abrir carpeta</strong> en
+   el aviso para tener el archivo a la mano.</li>
+<li>Pulse <strong>Copiar resumen para WhatsApp</strong>. Se copia un texto como este:</li>
+</ol>
+<p>```
+   <em>Registro de ventas · Noviembre 2026</em>
+   Botica San Juan</p>
+<p>Comprobantes emitidos: 120
+   Base gravada: S/ 8,500.00
+   Exonerado: S/ 320.00
+   IGV: S/ 1,530.00
+   <em>Total: S/ 10,350.00</em>
+   ```</p>
+<ol start="4">
+<li>En el chat del contador, adjunte el Excel y pegue el resumen
+   (<strong>Ctrl + V</strong>). El resumen siempre es el del registro oficial, aunque
+   tenga marcada la casilla de notas de venta.</li>
+</ol>
+<h4 id="generación-automática-el-1ro-de-cada-mes-app-de-escritorio">Generación automática el 1ro de cada mes (app de escritorio)</h4>
+<p>En <strong>Configuración → Contabilidad</strong> hay dos opciones, que se guardan en ese
+equipo al cambiarlas:</p>
+<ul>
+<li><strong>Generar automáticamente el Excel de ventas del mes anterior el 1ro de
+  cada mes</strong> (activado por defecto en la app de escritorio). Al iniciar
+  sesión un administrador en un mes nuevo, si el archivo
+  <code>Registro_Ventas_AAAA-MM.xlsx</code> del mes anterior aún no está en la carpeta,
+  se descarga y se guarda solo. Aparece un aviso con <strong>Abrir carpeta</strong> y
+  <strong>Copiar resumen</strong>: solo falta adjuntarlo en WhatsApp.</li>
+<li><strong>Carpeta base:</strong> vacía usa <strong>Documentos\Botica San Juan\Contabilidad</strong>.
+  Para tener copia en la nube, escriba una ruta completa de OneDrive, por
+  ejemplo <code>C:\Users\Botica\OneDrive\Contabilidad</code>. El botón <strong>Abrir</strong> la
+  muestra en el Explorador.</li>
+</ul>
 <p>El registro trae, por cada comprobante: fecha, tipo (01 factura, 03 boleta,
 07 nota de crédito, 08 nota de débito), serie, número, tipo y número de
 documento del cliente (DNI o RUC), razón social, base gravada, exonerado,

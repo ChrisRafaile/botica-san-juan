@@ -1,11 +1,15 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Permisos de la ventana del POS: lo básico de Tauri y la impresión en la ticketera. Nada de sistema de archivos, shell ni red nativa.",
+  "description": "Permisos de la ventana del POS: lo básico de Tauri, la impresión en la ticketera y las exportaciones contables (solo archivos Registro_Ventas_* y Paquete_Contable_* en la carpeta contable). Nada de sistema de archivos general, shell ni red nativa.",
   "windows": ["main"],
   "permissions": [
     "core:default",
     "allow-listar-impresoras",
-    "allow-imprimir-ticket-termico"
+    "allow-imprimir-ticket-termico",
+    "allow-guardar-exportacion-contable",
+    "allow-estado-exportacion-contable",
+    "allow-abrir-carpeta-contable",
+    "allow-mostrar-en-explorador"
   ]
 }

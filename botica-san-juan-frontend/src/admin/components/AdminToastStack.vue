@@ -22,10 +22,24 @@
               </p>
               <p
                 v-if="toast.message"
-                class="mt-1 text-sm opacity-90"
+                class="mt-1 break-words text-sm opacity-90"
               >
                 {{ toast.message }}
               </p>
+              <div
+                v-if="toast.acciones?.length"
+                class="mt-3 flex flex-wrap gap-2"
+              >
+                <button
+                  v-for="accion in toast.acciones"
+                  :key="accion.etiqueta"
+                  type="button"
+                  class="rounded-lg bg-superficie-hundida px-3 py-1.5 text-xs font-semibold text-texto-primario ring-1 ring-borde-sutil transition hover:bg-superficie-interactiva-activa"
+                  @click="accion.accion()"
+                >
+                  {{ accion.etiqueta }}
+                </button>
+              </div>
             </div>
             <button
               class="rounded-md p-1 opacity-60 transition hover:bg-neutro-950/5 hover:opacity-100"

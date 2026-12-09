@@ -346,6 +346,8 @@
 
     <ConfigMediosQr />
 
+    <ConfigContabilidad />
+
     <section class="rounded-2xl bg-superficie-elevada p-6 shadow-lg ring-1 ring-borde-sutil/80">
       <h2 class="mb-4 flex items-center text-xl font-bold text-texto-primario">
         <Users class="mr-2 h-6 w-6 text-texto-marca" /> Usuarios
@@ -369,6 +371,7 @@
 
 <script setup lang="ts">
 import ConfigMediosQr from '../components/ConfigMediosQr.vue'
+import ConfigContabilidad from '../components/ConfigContabilidad.vue'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useAdminToast } from '../composables/useAdminToast'
 import {
