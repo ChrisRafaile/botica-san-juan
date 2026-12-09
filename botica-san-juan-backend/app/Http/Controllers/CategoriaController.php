@@ -82,7 +82,8 @@ class CategoriaController extends Controller
             $categoria->descripcion = $validated['descripcion'];
         }
 
-        if (array_key_exists('color', $validated)) {
+        /* La columna no admite NULL: un color vacío conserva el actual. */
+        if (array_key_exists('color', $validated) && $validated['color'] !== null) {
             $categoria->color = $validated['color'];
         }
 

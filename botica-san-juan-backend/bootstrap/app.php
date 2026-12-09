@@ -24,11 +24,25 @@ return Application::configure(basePath: dirname(__DIR__))
         // X-Forwarded-For, y no la que el cliente quiera anteponer.
         $middleware->trustProxies(at: '*');
 
+        // La misma sustitución de `use()` se había llevado también TrimStrings
+        // y ConvertEmptyStringsToNull. Sin ellos, un campo vacío de un
+        // formulario (sobre todo multipart) llegaba como "": `nullable|numeric`
+        // lo dejaba pasar sin validar y el cast decimal del modelo o la columna
+        // numeric de PostgreSQL respondían con un 500 (producto 4555, 9-dic).
+        // Las contraseñas nunca se recortan: un espacio puede ser parte de ella.
+        $middleware->trimStrings(except: [
+            'current_password',
+            'password',
+            'password_confirmation',
+        ]);
+
         $middleware->use([
             \Illuminate\Http\Middleware\TrustProxies::class,
             \App\Http\Middleware\AttachRequestId::class,
             \App\Http\Middleware\HandleCors::class,
             \App\Http\Middleware\SecurityHeaders::class,
+            \Illuminate\Foundation\Http\Middleware\TrimStrings::class,
+            \Illuminate\Foundation\Http\Middleware\ConvertEmptyStringsToNull::class,
         ]);
 
         $middleware->alias([

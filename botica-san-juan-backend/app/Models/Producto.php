@@ -273,8 +273,10 @@ class Producto extends Model
 
             if (! array_key_exists($tipo, self::TIPOS_AFECTACION)) {
                 $tipo = self::GRAVADO;
-                $producto->tipo_afectacion_igv = $tipo;
             }
+            /* Siempre se asigna: si llegó vacía (null) la columna NOT NULL la
+               rechazaría aunque aquí ya se decidió que es gravado. */
+            $producto->tipo_afectacion_igv = $tipo;
 
             $producto->afecto_igv = $tipo === self::GRAVADO;
 

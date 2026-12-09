@@ -293,6 +293,7 @@ class ProductoController extends Controller
         $data['concentracion'] = trim((string) ($data['concentracion'] ?? ''));
         $data['unidad_base'] = $data['unidad_base'] ?? 'unidad';
         $data['venta_fraccionada'] = (bool) ($data['venta_fraccionada'] ?? false);
+        $data = $this->sinNulosEnColumnasObligatorias($data);
 
         if (!$data['venta_fraccionada']) {
             $data['unidades_por_blister'] = null;
@@ -416,6 +417,7 @@ class ProductoController extends Controller
         if (array_key_exists('concentracion', $data)) {
             $data['concentracion'] = trim((string) ($data['concentracion'] ?? ''));
         }
+        $data = $this->sinNulosEnColumnasObligatorias($data);
         if (array_key_exists('venta_fraccionada', $data) && !$data['venta_fraccionada']) {
             $data['unidades_por_blister'] = null;
             $data['blisters_por_caja'] = null;
@@ -649,6 +651,22 @@ class ProductoController extends Controller
         if ($normalizados !== []) {
             $request->merge($normalizados);
         }
+    }
+
+    /**
+     * Columnas NOT NULL con valor por defecto que el formulario puede mandar
+     * vacías (null desde ConvertEmptyStringsToNull). No se escriben: al crear
+     * toman el default de la tabla y al editar conservan el valor actual.
+     */
+    private function sinNulosEnColumnasObligatorias(array $data): array
+    {
+        foreach (['unidad_base', 'stock_minimo', 'stock_reposicion'] as $campo) {
+            if (array_key_exists($campo, $data) && $data[$campo] === null) {
+                unset($data[$campo]);
+            }
+        }
+
+        return $data;
     }
 
     private function guardarImagenSubida(Request $request): string

@@ -68,6 +68,14 @@ class CompraService
                 'fecha_ingreso', 'fecha_vencimiento_pago', 'condicion_pago', 'precios_incluyen_igv', 'observaciones', 'total',
                 'descuento_tipo', 'descuento_valor', 'percepcion_pct', 'flete',
             ])->all();
+            /* Columnas NOT NULL con valor por defecto: vacías (null) no se
+               escriben, así una compra nueva toma el default de la tabla y una
+               editada conserva el que tenía. */
+            foreach (['tipo_documento', 'condicion_pago', 'descuento_tipo', 'descuento_valor', 'percepcion_pct', 'flete', 'precios_incluyen_igv', 'total'] as $campo) {
+                if (array_key_exists($campo, $cabecera) && $cabecera[$campo] === null) {
+                    unset($cabecera[$campo]);
+                }
+            }
             /* La recepción la hace recibir(): aquí la compra queda en borrador
                (o anulada) para que el stock entre una sola vez. */
             $cabecera['estado'] = $estadoPedido === 'recibida' ? 'borrador' : $estadoPedido;

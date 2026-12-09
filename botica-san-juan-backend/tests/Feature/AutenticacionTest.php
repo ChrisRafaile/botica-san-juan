@@ -30,6 +30,15 @@ class AutenticacionTest extends TestCase
         $this->assertNotEmpty($respuesta->json('token'));
     }
 
+    public function test_la_contrasena_no_se_recorta_al_iniciar_sesion(): void
+    {
+        $this->crearCliente(['password' => ' Clave#Segura2026 ']);
+
+        /* TrimStrings excluye `password`: los espacios son parte de la clave. */
+        $this->postJson('/api/login', ['dni' => '20000002', 'password' => ' Clave#Segura2026 '])->assertOk();
+        $this->postJson('/api/login', ['dni' => '20000002', 'password' => 'Clave#Segura2026'])->assertStatus(401);
+    }
+
     public function test_la_contrasena_nunca_se_expone_en_la_respuesta(): void
     {
         $this->crearCliente();

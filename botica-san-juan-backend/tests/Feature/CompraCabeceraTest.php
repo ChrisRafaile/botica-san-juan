@@ -66,6 +66,17 @@ class CompraCabeceraTest extends TestCase
         $this->assertStringStartsWith('2026-12-09', (string) $r->json('fecha_ingreso'));
     }
 
+    public function test_campos_de_cabecera_vacios_toman_el_valor_por_defecto(): void
+    {
+        $this->comoAdmin()->postJson('/api/compras', $this->datos([
+            'tipo_documento' => '', 'condicion_pago' => '', 'descuento_tipo' => '', 'descuento_valor' => '',
+            'percepcion_pct' => '', 'flete' => '',
+        ]))->assertCreated()
+            ->assertJsonPath('tipo_documento', 'factura')
+            ->assertJsonPath('condicion_pago', 'contado')
+            ->assertJsonPath('total', '200.00');
+    }
+
     public function test_descuento_en_soles_no_pasa_del_total(): void
     {
         $this->comoAdmin()->postJson('/api/compras', $this->datos(['descuento_tipo' => 'monto', 'descuento_valor' => 500]))

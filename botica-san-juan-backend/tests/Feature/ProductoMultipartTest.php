@@ -117,4 +117,109 @@ class ProductoMultipartTest extends TestCase
         $this->assertFalse((bool) $creado->requiere_receta);
         $this->assertFalse((bool) $creado->venta_fraccionada);
     }
+
+    /**
+     * Regresión del 9-dic-2026 (producto 4555, Bonagermin): con venta por
+     * fracción marcada y «Precio por blister» y «Precio por caja» vacíos, el
+     * modal manda esos campos como texto vacío. La pila global no convierte
+     * "" en null, `nullable|numeric` deja pasar "" y el cast decimal:2
+     * reventaba con un 500 («Unable to cast value to a decimal»).
+     */
+    public function test_editar_con_fraccion_y_precios_de_blister_y_caja_vacios(): void
+    {
+        $producto = $this->producto([
+            'nombre' => 'Bonagermin 2000MILLONES X10 AMP.BEBIBLE',
+            'concentracion' => '',
+            'precio' => 3.00,
+            'unidades_por_blister' => 1,
+            'blisters_por_caja' => 10,
+        ]);
+
+        /* El mismo formulario que mandó el POS: sin categoría (no se envía),
+           concentración vacía y los dos precios fraccionados vacíos. */
+        $this->actualizar($producto, [
+            'nombre' => 'Bonagermin 2000 millones x10 amp. bebible',
+            'concentracion' => '',
+            'adicional' => '',
+            'laboratorio' => 'Medifarma',
+            'presentacion' => 'Caja x 100 tabletas',
+            'tipo' => 'MEDICAMENTO',
+            'codigo_digemid' => '',
+            'codigo_barras' => '',
+            'principio_activo' => '',
+            'indicaciones' => '',
+            'requiere_receta' => '0',
+            'laboratorio_fabricante' => '',
+            'tipo_afectacion_igv' => '10',
+            'base_legal_exoneracion' => '',
+            'unidad_base' => 'unidad',
+            'venta_fraccionada' => '1',
+            'unidades_por_blister' => '1',
+            'blisters_por_caja' => '10',
+            'precio_blister' => '',
+            'precio_caja' => '',
+            'stock' => '120',
+            'precio' => '3.00',
+        ])->assertOk();
+
+        $producto->refresh();
+        $this->assertSame('Bonagermin 2000 millones x10 amp. bebible', $producto->nombre);
+        $this->assertSame('3.00', $producto->precio);
+        $this->assertNull($producto->precio_blister);
+        $this->assertNull($producto->precio_caja);
+        $this->assertSame(1, $producto->unidades_por_blister);
+        $this->assertSame(10, $producto->blisters_por_caja);
+    }
+
+    public function test_crear_con_fraccion_y_precios_de_blister_y_caja_vacios(): void
+    {
+        $this->withHeader('Authorization', 'Bearer '.$this->token())
+            ->withHeader('Accept', 'application/json')
+            ->post('/api/productos', [
+                'nombre' => 'Bonagermin 2000 millones x10',
+                'concentracion' => '',
+                'laboratorio' => 'Sanofi',
+                'presentacion' => 'Caja x 10 ampollas',
+                'tipo' => 'MEDICAMENTO',
+                'stock' => '0',
+                'precio' => '3.00',
+                'venta_fraccionada' => '1',
+                'unidades_por_blister' => '1',
+                'blisters_por_caja' => '10',
+                'precio_blister' => '',
+                'precio_caja' => '',
+            ])->assertCreated();
+
+        $creado = Producto::where('nombre', 'Bonagermin 2000 millones x10')->firstOrFail();
+        $this->assertNull($creado->precio_blister);
+        $this->assertNull($creado->precio_caja);
+    }
+
+    public function test_un_precio_de_blister_que_no_es_numero_sigue_dando_422(): void
+    {
+        $this->actualizar($this->producto(), ['venta_fraccionada' => '1', 'precio_blister' => 'abc'])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('precio_blister');
+    }
+
+    public function test_unidad_base_y_afectacion_vacias_conservan_valores_validos(): void
+    {
+        $producto = $this->producto(['unidad_base' => 'blister', 'stock_minimo' => 5, 'stock_reposicion' => 12]);
+
+        $this->actualizar($producto, [
+            'nombre' => '  Paracetamol 500 mg  ',
+            'unidad_base' => '',
+            'tipo_afectacion_igv' => '',
+            'stock_minimo' => '',
+            'stock_reposicion' => '',
+        ])->assertOk();
+
+        $producto->refresh();
+        /* TrimStrings recorta; ConvertEmptyStringsToNull vuelve null lo vacío. */
+        $this->assertSame('Paracetamol 500 mg', $producto->nombre);
+        $this->assertSame('blister', $producto->unidad_base);
+        $this->assertSame('10', $producto->tipo_afectacion_igv);
+        $this->assertSame(5, $producto->stock_minimo);
+        $this->assertSame(12, $producto->stock_reposicion);
+    }
 }

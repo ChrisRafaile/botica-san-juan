@@ -120,6 +120,10 @@ class ProveedorController extends Controller
 
         foreach (['ruc', 'contacto', 'telefono', 'email', 'direccion', 'dias_credito', 'activo'] as $field) {
             if (array_key_exists($field, $validated)) {
+                /* dias_credito y activo son NOT NULL: vacíos conservan su valor. */
+                if ($validated[$field] === null && in_array($field, ['dias_credito', 'activo'], true)) {
+                    continue;
+                }
                 $proveedor->{$field} = $validated[$field];
             }
         }
