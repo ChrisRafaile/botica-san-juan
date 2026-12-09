@@ -5,6 +5,9 @@ import { createPinia, setActivePinia } from 'pinia'
 import api from '@/services/api'
 import { useAuthStore } from '@/stores/auth'
 import {
+  ESPERA_NAVEGACION_MS,
+  ESPERA_OPERACION_MS,
+  EVENTO_OPERACION,
   INTERVALO_BANDEJA_MS,
   reiniciarBandejaNotificaciones,
   useBandejaNotificaciones,
@@ -124,6 +127,53 @@ describe('useBandejaNotificaciones', () => {
 
     window.dispatchEvent(new Event('focus'))
     await flushPromises()
+    expect(api.get).toHaveBeenCalledWith('/notificaciones/no-leidas', expect.anything())
+    w.unmount()
+  })
+
+  it('tras una operación clave refresca una sola vez, juntando las seguidas', async () => {
+    vi.useFakeTimers()
+    conSesion()
+    let contador = 2
+    respuestas(() => contador)
+    const { bandeja, w } = montarConsumidor()
+    await flushPromises()
+    vi.mocked(api.get).mockClear()
+
+    contador = 3
+    window.dispatchEvent(new CustomEvent(EVENTO_OPERACION, { detail: { url: '/pos/ventas' } }))
+    window.dispatchEvent(new CustomEvent(EVENTO_OPERACION, { detail: { url: '/caja/movimientos' } }))
+    await vi.advanceTimersByTimeAsync(ESPERA_OPERACION_MS - 100)
+    expect(api.get).not.toHaveBeenCalled()
+
+    await vi.advanceTimersByTimeAsync(200)
+    const consultasContador = vi.mocked(api.get).mock.calls.filter(([url]) => url === '/notificaciones/no-leidas')
+    expect(consultasContador).toHaveLength(1)
+    /* El contador cambió: trae también la lista. */
+    expect(api.get).toHaveBeenCalledWith('/notificaciones', expect.anything())
+    expect(bandeja().noLeidas.value).toBe(2)
+    w.unmount()
+  })
+
+  it('al cambiar de pantalla refresca como mucho una vez cada 20 s', async () => {
+    vi.useFakeTimers()
+    conSesion()
+    respuestas(() => 2)
+    const { bandeja, w } = montarConsumidor()
+    await flushPromises()
+    vi.mocked(api.get).mockClear()
+
+    /* Recién cargada: navegar enseguida no repite la consulta. */
+    bandeja().refrescarPorNavegacion()
+    await flushPromises()
+    expect(api.get).not.toHaveBeenCalled()
+
+    await vi.advanceTimersByTimeAsync(ESPERA_NAVEGACION_MS)
+    vi.mocked(api.get).mockClear()
+    bandeja().refrescarPorNavegacion()
+    bandeja().refrescarPorNavegacion()
+    await flushPromises()
+    expect(api.get).toHaveBeenCalledTimes(1)
     expect(api.get).toHaveBeenCalledWith('/notificaciones/no-leidas', expect.anything())
     w.unmount()
   })

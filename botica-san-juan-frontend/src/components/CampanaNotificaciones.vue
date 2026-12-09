@@ -4,7 +4,7 @@
  * ---------------------------------------------------------------------------
  * Lo usan la barra del panel administrativo y la cabecera del portal del
  * cliente. Los datos vienen de `useBandejaNotificaciones` (estado compartido,
- * sondeo cada 60 s).
+ * sondeo cada 60 s, al cambiar de pantalla y tras ventas, compras o ajustes).
  *
  * - El badge suma las no leídas y, si se pasa, un `extra` (en el portal: los
  *   pedidos con pago pendiente, que se muestran en el slot `antes`, fijo arriba
@@ -56,8 +56,17 @@ const props = withDefaults(
 
 const emit = defineEmits<{ abrir: []; cerrar: [] }>()
 
-const { notificaciones, noLeidas, cargando, error, cargadaUnaVez, cargar, marcarLeida, marcarTodas } =
-  useBandejaNotificaciones()
+const {
+  notificaciones,
+  noLeidas,
+  cargando,
+  error,
+  cargadaUnaVez,
+  cargar,
+  refrescarPorNavegacion,
+  marcarLeida,
+  marcarTodas,
+} = useBandejaNotificaciones()
 
 const router = useRouter()
 const route = useRoute()
@@ -145,7 +154,10 @@ function alPulsarTecla(evento: KeyboardEvent): void {
    es el error clásico de los desplegables. */
 watch(
   () => route?.fullPath,
-  () => cerrar(),
+  () => {
+    cerrar()
+    refrescarPorNavegacion()
+  },
 )
 
 onMounted(() => {

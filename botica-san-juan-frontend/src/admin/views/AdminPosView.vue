@@ -1365,9 +1365,14 @@ const etiquetaForma: Record<string, string> = {
     </section>
 
     <!-- ================= Columna derecha: totales y cobro ================= -->
+    <!-- pb-20 y lg:overflow-y-auto: el botón flotante del Asistente
+         (fixed bottom-4 right-4, ~44 px) ocupa la esquina inferior derecha;
+         la columna reserva ese hueco para que Cobrar y los atajos nunca
+         queden debajo de él, y si la ventana es baja se desplaza. -->
     <aside
-      class="flex w-full shrink-0 flex-col gap-3 lg:w-80"
+      class="flex w-full shrink-0 flex-col gap-3 pb-20 lg:min-h-0 lg:w-80 lg:overflow-y-auto"
       aria-label="Resumen y cobro"
+      data-prueba="columna-cobro"
     >
       <!-- Cliente -->
       <div class="rounded-xl border border-borde-sutil bg-superficie-elevada p-3">
@@ -1395,8 +1400,9 @@ const etiquetaForma: Record<string, string> = {
         </div>
       </div>
 
-      <!-- Totales -->
-      <div class="flex-1 rounded-xl border border-borde-sutil bg-superficie-elevada p-4">
+      <!-- Totales: sin flex-1, para que Cobrar quede justo debajo del Total
+           y no empujado al fondo de la pantalla. -->
+      <div class="shrink-0 rounded-xl border border-borde-sutil bg-superficie-elevada p-4">
         <dl class="space-y-2 text-sm">
           <div class="flex justify-between">
             <dt class="text-texto-secundario">
@@ -1459,28 +1465,31 @@ const etiquetaForma: Record<string, string> = {
       <div class="shrink-0 space-y-2">
         <button
           type="button"
-          class="flex h-14 w-full items-center justify-center gap-2 rounded-xl bg-botica-700 text-base font-semibold text-white shadow-sm transition-colors hover:bg-botica-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-anillo-foco disabled:cursor-not-allowed disabled:opacity-55"
+          data-prueba="boton-cobrar"
+          class="flex h-16 w-full items-center justify-center gap-2.5 rounded-xl bg-botica-700 text-lg font-bold tracking-wide text-white shadow-lg shadow-botica-700/30 ring-2 ring-botica-500/40 ring-offset-2 ring-offset-superficie-base transition hover:bg-botica-800 hover:shadow-xl active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-anillo-foco disabled:cursor-not-allowed disabled:opacity-55 disabled:shadow-none disabled:ring-0 motion-reduce:transition-none"
           :disabled="!lineas.length || registrando"
           @click="cobrar()"
         >
           <Receipt
-            class="size-5"
+            class="size-6"
             aria-hidden="true"
           />
           {{ registrando ? 'Registrando…' : 'Cobrar' }}
-          <kbd class="ml-1 rounded bg-superficie-elevada/20 px-1.5 py-0.5 font-mono text-xs">F4</kbd>
+          <kbd class="ml-1 rounded-md bg-white/20 px-2 py-0.5 font-mono text-sm font-semibold">F4</kbd>
         </button>
 
         <button
           type="button"
-          class="flex w-full items-center justify-center gap-1.5 text-xs text-texto-terciario transition-colors hover:text-texto-secundario"
+          data-prueba="boton-atajos"
+          class="flex w-full items-center justify-center gap-2 rounded-lg border border-borde-sutil bg-superficie-elevada px-3 py-2 text-sm font-medium text-texto-secundario transition-colors hover:border-borde-marca hover:text-texto-primario motion-reduce:transition-none"
           @click="panelAtajos = !panelAtajos"
         >
           <Keyboard
-            class="size-3.5"
+            class="size-4"
             aria-hidden="true"
           />
-          Atajos de teclado (F1)
+          Atajos de teclado
+          <kbd class="rounded bg-superficie-interactiva px-1.5 py-0.5 font-mono text-xs font-semibold text-texto-primario">F1</kbd>
         </button>
       </div>
 

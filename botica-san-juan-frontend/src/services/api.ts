@@ -147,6 +147,20 @@ api.interceptors.request.use(
 // --------------------------------------------------------------------------
 // Respuesta: manejo centralizado de errores
 // --------------------------------------------------------------------------
+/* Escrituras que pueden generar un aviso en la campanita (rechazo SUNAT,
+   diferencia de caja, pedido nuevo…) o cambiar el stock. La bandeja escucha
+   el evento y se refresca; las notificaciones mismas no se tocan aquí. */
+const RUTAS_CON_AVISOS = /^\/?(pos|compras|caja|inventario|conteos|facturacion|pedidos|pagos|recetas|v1|productos)(\/|$)/
+const METODOS_DE_ESCRITURA = new Set(['POST', 'PUT', 'PATCH', 'DELETE'])
+
+function anunciarOperacion(config: InternalAxiosRequestConfig): void {
+  const metodo = config.method?.toUpperCase() ?? ''
+  const url = config.url ?? ''
+  if (!METODOS_DE_ESCRITURA.has(metodo) || !RUTAS_CON_AVISOS.test(url)) return
+  if (typeof window === 'undefined') return
+  window.dispatchEvent(new CustomEvent('botica:operacion', { detail: { url } }))
+}
+
 api.interceptors.response.use(
   (response: AxiosResponse): AxiosResponse => {
     logger.debug('Respuesta HTTP', {
@@ -154,6 +168,7 @@ api.interceptors.response.use(
       url: response.config.url,
       method: response.config.method?.toUpperCase(),
     })
+    anunciarOperacion(response.config)
     return response
   },
   async (error: AxiosError): Promise<AxiosError> => {

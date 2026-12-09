@@ -32,10 +32,13 @@ Schedule::command('queue:work --queue=default,correos --stop-when-empty --max-ti
 /*
  * Aviso consolidado de inventario (stock crítico y lotes por vencer) para la
  * campanita del personal. Uno por día: la clave lleva la fecha, así que
- * ejecutarlo también a mano no lo duplica.
+ * ejecutarlo de nuevo no lo duplica. Cada 30 minutos de 07:00 a 22:00 (hora de
+ * Lima): la primera pasada lo crea y las demás actualizan sus cifras si el
+ * stock cambió. Son tres conteos: no pesa en la base.
  */
 Schedule::command('notificaciones:alertas-inventario')
-    ->dailyAt('07:00')
+    ->everyThirtyMinutes()
+    ->between('07:00', '22:00')
     ->withoutOverlapping()
     ->name('notificaciones:alertas-inventario');
 

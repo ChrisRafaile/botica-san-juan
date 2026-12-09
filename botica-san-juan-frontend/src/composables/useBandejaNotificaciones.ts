@@ -16,6 +16,13 @@
  *   contador cambia.
  * - Con la pestaña oculta no se sondea; al volver (visibilidad o foco) se
  *   refresca enseguida, sin esperar al siguiente ciclo.
+ * - Al cambiar de pantalla se consulta el contador, como mucho una vez cada
+ *   20 s (navegar rápido por el menú no dispara una ráfaga).
+ * - Tras una operación que puede generar avisos (venta, compra, caja,
+ *   inventario, facturación, pedidos) se refresca 1,5 s después; varias
+ *   seguidas se juntan en una sola consulta. `api.ts` las anuncia con el
+ *   evento `botica:operacion`, para no importar este módulo desde el cliente
+ *   HTTP.
  * - Sin sesión no se consulta nada: un visitante del catálogo no tiene bandeja
  *   y cada 401 sería ruido.
  * - Marcar una o todas es optimista: el número baja al instante y, si el
@@ -43,6 +50,12 @@ export interface Notificacion {
 
 /** Cada cuánto se pregunta el contador con la pestaña visible. */
 export const INTERVALO_BANDEJA_MS = 60_000
+/** Mínimo entre dos refrescos por cambio de pantalla. */
+export const ESPERA_NAVEGACION_MS = 20_000
+/** Pausa tras una operación, para juntar varias en una consulta. */
+export const ESPERA_OPERACION_MS = 1_500
+/** Evento que `api.ts` emite tras una escritura que puede generar avisos. */
+export const EVENTO_OPERACION = 'botica:operacion'
 export const LIMITE_BANDEJA = 20
 
 const SILENCIAR = { 'X-Silenciar-Aviso': '1' }
@@ -57,6 +70,8 @@ const cargadaUnaVez = ref(false)
 
 let suscriptores = 0
 let temporizador: number | undefined
+let temporizadorOperacion: number | undefined
+let ultimoRefrescoNavegacion = 0
 let cargaEnCurso: Promise<void> | null = null
 let consultarSesion: () => boolean = () => false
 
@@ -222,23 +237,48 @@ function alRecuperarFoco(): void {
   void refrescar()
 }
 
+function alOperar(): void {
+  if (temporizadorOperacion !== undefined) window.clearTimeout(temporizadorOperacion)
+  temporizadorOperacion = window.setTimeout(() => {
+    temporizadorOperacion = undefined
+    void refrescar()
+  }, ESPERA_OPERACION_MS)
+}
+
+/** Al cambiar de pantalla: refresca si pasó la espera mínima desde el último. */
+function refrescarPorNavegacion(): void {
+  if (!cargadaUnaVez.value || (typeof document !== 'undefined' && document.hidden)) return
+  const ahora = Date.now()
+  if (ahora - ultimoRefrescoNavegacion < ESPERA_NAVEGACION_MS) return
+  ultimoRefrescoNavegacion = ahora
+  void refrescar()
+}
+
 function arrancar(): void {
   document.addEventListener('visibilitychange', alCambiarVisibilidad)
   window.addEventListener('focus', alRecuperarFoco)
+  window.addEventListener(EVENTO_OPERACION, alOperar)
+  ultimoRefrescoNavegacion = Date.now()
   void cargar()
   programarSondeo()
 }
 
 function parar(): void {
   detenerSondeo()
+  if (temporizadorOperacion !== undefined) {
+    window.clearTimeout(temporizadorOperacion)
+    temporizadorOperacion = undefined
+  }
   document.removeEventListener('visibilitychange', alCambiarVisibilidad)
   window.removeEventListener('focus', alRecuperarFoco)
+  window.removeEventListener(EVENTO_OPERACION, alOperar)
 }
 
 /** Solo para pruebas: deja el módulo como recién cargado. */
 export function reiniciarBandejaNotificaciones(): void {
   parar()
   suscriptores = 0
+  ultimoRefrescoNavegacion = 0
   cargaEnCurso = null
   cargando.value = false
   consultarSesion = () => false
@@ -277,6 +317,7 @@ export function useBandejaNotificaciones() {
     cargadaUnaVez: computed(() => cargadaUnaVez.value),
     cargar,
     refrescar,
+    refrescarPorNavegacion,
     marcarLeida,
     marcarTodas,
   }

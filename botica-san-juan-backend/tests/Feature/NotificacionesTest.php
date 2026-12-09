@@ -260,6 +260,57 @@ class NotificacionesTest extends TestCase
         $this->assertSame([], $this->tiposDe($this->cliente));
     }
 
+    public function test_consolidado_actualiza_sus_cifras_sin_volver_a_marcarse_no_leido(): void
+    {
+        $agotado = $this->producto(['nombre' => 'Agotado', 'stock' => 0, 'stock_minimo' => 5]);
+        $this->artisan('notificaciones:alertas-inventario')->assertSuccessful();
+
+        $aviso = Notificacion::where('tipo', 'stock_critico')->sole();
+        $aviso->forceFill(['leida_en' => now()])->save();
+        $creado = $aviso->created_at->toIso8601String();
+
+        // Llega mercadería del agotado y otro producto cae bajo su mínimo.
+        $agotado->update(['stock' => 3]);
+        $this->producto(['nombre' => 'Bajo', 'stock' => 2, 'stock_minimo' => 5]);
+        $this->artisan('notificaciones:alertas-inventario')->assertSuccessful();
+
+        $aviso->refresh();
+        $this->assertSame(1, Notificacion::where('tipo', 'stock_critico')->count());
+        $this->assertSame(2, $aviso->datos['stock_critico']);
+        $this->assertSame(0, $aviso->datos['agotados']);
+        $this->assertSame('aviso', $aviso->nivel, 'Sin agotados ni vencidos deja de ser crítico.');
+        $this->assertStringContainsString('Corte de las', $aviso->mensaje);
+        $this->assertNotNull($aviso->leida_en, 'Actualizar cifras no lo vuelve a poner como no leído.');
+        $this->assertSame($creado, $aviso->created_at->toIso8601String());
+    }
+
+    public function test_el_consolidado_de_hoy_archiva_el_del_dia_anterior(): void
+    {
+        $this->producto(['nombre' => 'Agotado', 'stock' => 0, 'stock_minimo' => 5]);
+        $ayer = now()->subDay()->toDateString();
+        Notificacion::create([
+            'usuario_id' => $this->admin->id,
+            'tipo' => 'stock_critico',
+            'titulo' => 'Alertas de inventario del día',
+            'mensaje' => 'Cifras de ayer.',
+            'nivel' => 'critico',
+            'clave_unica' => 'stock_critico:'.$ayer,
+        ]);
+        $otroAviso = Notificacion::create([
+            'usuario_id' => $this->admin->id,
+            'tipo' => 'caja_monto_inicial',
+            'titulo' => 'Monto inicial corregido',
+            'mensaje' => 'No se toca.',
+            'nivel' => 'aviso',
+        ]);
+
+        $this->artisan('notificaciones:alertas-inventario')->assertSuccessful();
+
+        $this->assertNotNull(Notificacion::where('clave_unica', 'stock_critico:'.$ayer)->value('leida_en'));
+        $this->assertNull(Notificacion::where('clave_unica', 'stock_critico:'.now()->toDateString())->value('leida_en'));
+        $this->assertNull($otroAviso->fresh()->leida_en);
+    }
+
     public function test_consolidado_incluye_lotes_por_vencer(): void
     {
         $producto = $this->producto(['nombre' => 'Por vencer', 'stock' => 50, 'stock_minimo' => 5]);
