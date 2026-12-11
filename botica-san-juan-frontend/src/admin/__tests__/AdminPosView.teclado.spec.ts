@@ -203,6 +203,7 @@ describe('AdminPosView · flujo 100 % teclado', () => {
     const filas = wrapper!.findAll('[role="option"]')
     expect(filas[2]!.attributes('aria-selected')).toBe('true')
     expect(filas[2]!.classes()).toContain('bg-superficie-seleccionada')
+    expect(filas[2]!.attributes('class')).toContain('var(--marco-seleccionado)')
     expect(filas[0]!.classes()).not.toContain('bg-superficie-seleccionada')
     expect(scrollIntoView).toHaveBeenLastCalledWith({ block: 'nearest' })
     expect(scrollIntoView.mock.contexts.at(-1)).toBe(filas[2]!.element)
@@ -233,6 +234,8 @@ describe('AdminPosView · flujo 100 % teclado', () => {
     await flushPromises()
     pulsar('Enter')
     await flushPromises()
+
+    expect(wrapper!.find('[data-prueba="boton-cobrar"]').text()).toContain('F4 / F7')
 
     pulsar('F7')
     await flushPromises()

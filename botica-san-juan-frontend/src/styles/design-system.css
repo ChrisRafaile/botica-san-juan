@@ -215,6 +215,8 @@
      más la barra izquierda tiene que leerse de un vistazo. */
   --superficie-seleccionada: var(--color-botica-100);
   --borde-seleccionado: var(--color-botica-600);
+  /* Marco completo de 2 px: con flechas, el tinte solo no basta en claro. */
+  --marco-seleccionado: var(--color-botica-600);
   /* Lienzo claro de estudio para empaques farmacéuticos con fondo blanco. */
   --superficie-foto: var(--color-neutro-0);
 
@@ -274,6 +276,7 @@
   /* En oscuro el fondo de siempre ya se distinguía; se suma la misma barra. */
   --superficie-seleccionada: color-mix(in oklab, var(--color-botica-500) 18%, transparent);
   --borde-seleccionado: var(--color-botica-400);
+  --marco-seleccionado: transparent;
   --superficie-foto: var(--color-neutro-0);
 
   --texto-primario: var(--color-neutro-100);

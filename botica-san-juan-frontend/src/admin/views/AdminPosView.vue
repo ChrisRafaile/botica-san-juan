@@ -1088,7 +1088,7 @@ const etiquetaForma: Record<string, string> = {
             :aria-selected="indice === indiceMarcado"
             class="cursor-pointer px-4 py-2.5 transition-colors duration-[var(--mov-rapido)] ease-[var(--curva-entrada)]"
             :class="indice === indiceMarcado
-              ? 'bg-superficie-seleccionada shadow-[inset_4px_0_0_var(--borde-seleccionado)]'
+              ? 'bg-superficie-seleccionada shadow-[inset_4px_0_0_var(--borde-seleccionado),inset_0_0_0_2px_var(--marco-seleccionado)]'
               : 'hover:bg-superficie-interactiva'"
             @mouseenter="indiceMarcado = indice"
             @click="agregarProducto(producto)"
@@ -1393,7 +1393,7 @@ const etiquetaForma: Record<string, string> = {
             :key="linea.clave"
             class="cursor-default px-4 py-3 transition-colors"
             :class="lineaSeleccionada === linea.clave
-              ? 'bg-superficie-seleccionada shadow-[inset_4px_0_0_var(--borde-seleccionado)]'
+              ? 'bg-superficie-seleccionada shadow-[inset_4px_0_0_var(--borde-seleccionado),inset_0_0_0_2px_var(--marco-seleccionado)]'
               : 'hover:bg-superficie-interactiva'"
             @click="lineaSeleccionada = linea.clave"
           >
@@ -1613,7 +1613,7 @@ const etiquetaForma: Record<string, string> = {
             aria-hidden="true"
           />
           {{ registrando ? 'Registrando…' : 'Cobrar' }}
-          <kbd class="ml-1 rounded-md bg-white/20 px-2 py-0.5 font-mono text-sm font-semibold">F4</kbd>
+          <kbd class="ml-1 rounded-md bg-white/20 px-2 py-0.5 font-mono text-sm font-semibold">F4 / F7</kbd>
         </button>
 
         <button
