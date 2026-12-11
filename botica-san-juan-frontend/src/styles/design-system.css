@@ -210,6 +210,11 @@
   --superficie-hundida: var(--color-neutro-50);
   --superficie-interactiva: var(--color-neutro-100);
   --superficie-interactiva-activa: var(--color-botica-50);
+  /* Fila marcada de una lista que se recorre con teclado (resultados y
+     carrito del POS). botica-50 casi no se distingue del blanco; el fondo
+     más la barra izquierda tiene que leerse de un vistazo. */
+  --superficie-seleccionada: var(--color-botica-100);
+  --borde-seleccionado: var(--color-botica-600);
   /* Lienzo claro de estudio para empaques farmacéuticos con fondo blanco. */
   --superficie-foto: var(--color-neutro-0);
 
@@ -266,6 +271,9 @@
   --superficie-hundida: oklch(0.178 0.008 166);
   --superficie-interactiva: oklch(0.272 0.009 165);
   --superficie-interactiva-activa: color-mix(in oklab, var(--color-botica-500) 18%, transparent);
+  /* En oscuro el fondo de siempre ya se distinguía; se suma la misma barra. */
+  --superficie-seleccionada: color-mix(in oklab, var(--color-botica-500) 18%, transparent);
+  --borde-seleccionado: var(--color-botica-400);
   --superficie-foto: var(--color-neutro-0);
 
   --texto-primario: var(--color-neutro-100);
@@ -312,6 +320,7 @@
   --color-superficie-hundida: var(--superficie-hundida);
   --color-superficie-interactiva: var(--superficie-interactiva);
   --color-superficie-interactiva-activa: var(--superficie-interactiva-activa);
+  --color-superficie-seleccionada: var(--superficie-seleccionada);
   --color-superficie-foto: var(--superficie-foto);
 
   --color-texto-primario: var(--texto-primario);

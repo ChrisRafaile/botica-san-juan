@@ -12,16 +12,16 @@
  * Atajos, calcados de la lógica del sistema anterior:
  *   F2        buscar producto
  *   ↑ ↓       moverse por los resultados
- *   Enter     agregar el producto marcado
+ *   Enter     pedir la cantidad del producto marcado; Enter otra vez la agrega
  *   1 2 3     elegir presentación mientras se navega (unidad/blíster/caja)
  *   F11       editar el precio unitario (P.U.) de la línea seleccionada
- *   F4        cobrar
+ *   F4 / F7   cobrar (F7 es la tecla de cobro en SYSVGES)
  *   F8        datos del cliente
  *   Supr      quitar la línea seleccionada
  *   Esc       cerrar el panel abierto o limpiar la búsqueda
  *
  * El foco vuelve siempre al cuadro de búsqueda después de agregar: la
- * secuencia natural es escribir, Enter, escribir, Enter, sin tocar nada más.
+ * secuencia natural es escribir, Enter, cantidad, Enter, sin tocar nada más.
  */
 
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
@@ -92,6 +92,7 @@ function elegirCategoria(id: number | null) {
 const termino = ref('')
 const campoBusqueda = ref<HTMLInputElement | null>(null)
 const indiceMarcado = ref(0)
+const listaResultados = ref<HTMLElement | null>(null)
 const lineaSeleccionada = ref<string | null>(null)
 
 /* Edición del P.U.: clic en el precio de la línea o F11 sobre la seleccionada.
@@ -315,6 +316,8 @@ watch(termino, (valor) => {
          esta. */
       await buscar(valor, !offline.enLinea)
       indiceMarcado.value = 0
+      /* Una búsqueda nueva empieza arriba, donde está la marca. */
+      if (listaResultados.value) listaResultados.value.scrollTop = 0
     } catch {
       notifyError('Búsqueda fallida', 'No se pudo consultar el catálogo.')
     }
@@ -324,6 +327,22 @@ watch(termino, (valor) => {
 const productoMarcado = computed<ProductoPos | undefined>(
   () => resultados.value[indiceMarcado.value],
 )
+
+/**
+ * Mueve la marca con ↑/↓ y lleva la fila a la vista. Va aquí y no en un
+ * watch del índice porque el ratón también mueve la marca (mouseenter), y
+ * desplazar la lista bajo el puntero la haría saltar.
+ */
+function moverMarca(delta: number) {
+  const total = resultados.value.length
+  if (!total) return
+  indiceMarcado.value = Math.min(Math.max(indiceMarcado.value + delta, 0), total - 1)
+  nextTick(() => {
+    listaResultados.value
+      ?.querySelector<HTMLElement>(`[data-indice="${indiceMarcado.value}"]`)
+      ?.scrollIntoView({ block: 'nearest' })
+  })
+}
 
 /* ---------------------------------------------------------------------------
    Agregar al carrito
@@ -336,7 +355,7 @@ function formaPorDefecto(producto: ProductoPos): FormaVenta | undefined {
   return producto.formas_venta.find((f) => f.disponible) ?? producto.formas_venta[0]
 }
 
-function agregarProducto(producto: ProductoPos, forma?: FormaVenta) {
+function agregarProducto(producto: ProductoPos, forma?: FormaVenta, cantidad = 1) {
   const elegida = forma ?? formaPorDefecto(producto)
 
   if (!elegida) {
@@ -358,12 +377,84 @@ function agregarProducto(producto: ProductoPos, forma?: FormaVenta) {
       'Sin stock suficiente',
       `${producto.nombre}: no alcanza para una ${elegida.unidad_venta} completa.`,
     )
+  } else if (producto.stock_disponible > 0 && cantidad > elegida.maximo_vendible) {
+    /* Con stock sin verificar (sin conexión, stock < 0) no hay con qué comparar. */
+    notifyError(
+      'Sin stock suficiente',
+      `${producto.nombre}: se pidieron ${cantidad} y alcanza para ${elegida.maximo_vendible}. Se agregó igual: confírmalo antes de cobrar.`,
+    )
   }
 
-  agregar(producto, elegida, 1)
+  agregar(producto, elegida, cantidad)
   termino.value = ''
   limpiarBusqueda()
   enfocarBusqueda()
+}
+
+/* ---------------------------------------------------------------------------
+   Paso de cantidad (Enter sobre un resultado)
+   ---------------------------------------------------------------------------
+   Como en SYSVGES: Enter sobre el producto pide la cantidad en la misma fila,
+   con el 1 ya seleccionado para escribir encima; Enter la agrega y devuelve
+   el foco al buscador limpio, Esc la descarta. El clic, las teclas 1/2/3 y el
+   lector de códigos siguen agregando 1 al instante. */
+
+/* Tope de una línea. Además de atajar un dedazo, ataja una lectura del lector
+   que caiga en este campo (que no está marcado para él): un código de barras
+   tiene 8 o más dígitos y no pasa como cantidad. */
+const CANTIDAD_MAXIMA = 999
+
+const cantidadPendiente = ref<{ producto: ProductoPos; forma: FormaVenta } | null>(null)
+const cantidadEnEdicion = ref('1')
+
+function campoCantidad(): HTMLInputElement | null {
+  return document.querySelector<HTMLInputElement>('[data-prueba="cantidad-pendiente"]')
+}
+
+function seleccionarCantidad() {
+  nextTick(() => {
+    const campo = campoCantidad()
+    campo?.focus()
+    campo?.select()
+  })
+}
+
+function pedirCantidad(producto: ProductoPos) {
+  const forma = formaPorDefecto(producto)
+  if (!forma) {
+    notifyError('Sin presentaciones', 'El producto no tiene forma de venta configurada.')
+    return
+  }
+  cantidadPendiente.value = { producto, forma }
+  cantidadEnEdicion.value = '1'
+  seleccionarCantidad()
+}
+
+function confirmarCantidad() {
+  const pendiente = cantidadPendiente.value
+  if (!pendiente) return
+
+  const texto = cantidadEnEdicion.value.trim()
+  const cantidad = Number(texto)
+  if (!/^\d+$/.test(texto) || cantidad < 1 || cantidad > CANTIDAD_MAXIMA) {
+    notifyError('Cantidad no válida', `Escribe un número entero entre 1 y ${CANTIDAD_MAXIMA}.`)
+    seleccionarCantidad()
+    return
+  }
+
+  cantidadPendiente.value = null
+  agregarProducto(pendiente.producto, pendiente.forma, cantidad)
+}
+
+function cancelarCantidad() {
+  cantidadPendiente.value = null
+  enfocarBusqueda()
+}
+
+/* Si el foco se va con el ratón a otra parte, el paso se descarta sin robarle
+   el foco a lo que se pulsó. Al confirmar o cancelar ya llega en null. */
+function alSalirDeCantidad() {
+  cantidadPendiente.value = null
 }
 
 /* ---------------------------------------------------------------------------
@@ -398,7 +489,8 @@ async function alEscanear(codigo: string): Promise<void> {
 useLectorCodigoBarras((codigo) => void alEscanear(codigo), {
   /* Con el cobro, un modal o la cámara abiertos, una lectura no debe meter
      productos en una venta que ya se está cerrando. */
-  activo: () => !panelCobro.value && !ventaDeContingencia.value && !confirmacionParcial.value && !escanerAbierto.value,
+  activo: () => !panelCobro.value && !ventaDeContingencia.value && !confirmacionParcial.value && !escanerAbierto.value
+    && !cantidadPendiente.value,
 })
 
 function leidoPorCamara(codigo: string): void {
@@ -743,6 +835,19 @@ function alPulsar(evento: KeyboardEvent) {
     return
   }
 
+  /* Con el paso de cantidad abierto, Enter confirma y Esc descarta; el resto
+     de teclas son para escribir el número, no atajos. */
+  if (cantidadPendiente.value) {
+    if (evento.key === 'Enter') {
+      evento.preventDefault()
+      confirmarCantidad()
+    } else if (evento.key === 'Escape') {
+      evento.preventDefault()
+      cancelarCantidad()
+    }
+    return
+  }
+
   switch (evento.key) {
     case 'F2':
       evento.preventDefault()
@@ -750,6 +855,7 @@ function alPulsar(evento: KeyboardEvent) {
       break
 
     case 'F4':
+    case 'F7':
       evento.preventDefault()
       cobrar()
       break
@@ -776,21 +882,21 @@ function alPulsar(evento: KeyboardEvent) {
     case 'ArrowDown':
       if (resultados.value.length) {
         evento.preventDefault()
-        indiceMarcado.value = Math.min(indiceMarcado.value + 1, resultados.value.length - 1)
+        moverMarca(1)
       }
       break
 
     case 'ArrowUp':
       if (resultados.value.length) {
         evento.preventDefault()
-        indiceMarcado.value = Math.max(indiceMarcado.value - 1, 0)
+        moverMarca(-1)
       }
       break
 
     case 'Enter':
       if (productoMarcado.value && resultados.value.length) {
         evento.preventDefault()
-        agregarProducto(productoMarcado.value)
+        pedirCantidad(productoMarcado.value)
       }
       break
 
@@ -954,9 +1060,13 @@ const etiquetaForma: Record<string, string> = {
       </div>
 
       <!-- Resultados de búsqueda -->
+      <!-- scroll-fino + gutter estable: WebView2 dibuja barras superpuestas que
+           solo aparecen con el ratón; fijar ancho y color deja la barra visible
+           para quien navega con flechas. -->
       <div
         v-if="resultados.length"
-        class="max-h-72 shrink-0 overflow-y-auto rounded-xl border border-borde-sutil bg-superficie-elevada shadow-[var(--elev-2)]"
+        ref="listaResultados"
+        class="scroll-fino max-h-72 shrink-0 overflow-y-auto rounded-xl border border-borde-sutil bg-superficie-elevada shadow-[var(--elev-2)] [scrollbar-gutter:stable]"
         role="listbox"
         aria-label="Resultados de búsqueda"
       >
@@ -974,9 +1084,12 @@ const etiquetaForma: Record<string, string> = {
             v-for="(producto, indice) in resultados"
             :key="producto.id"
             role="option"
+            :data-indice="indice"
             :aria-selected="indice === indiceMarcado"
             class="cursor-pointer px-4 py-2.5 transition-colors duration-[var(--mov-rapido)] ease-[var(--curva-entrada)]"
-            :class="indice === indiceMarcado ? 'bg-superficie-interactiva-activa' : 'hover:bg-superficie-interactiva'"
+            :class="indice === indiceMarcado
+              ? 'bg-superficie-seleccionada shadow-[inset_4px_0_0_var(--borde-seleccionado)]'
+              : 'hover:bg-superficie-interactiva'"
             @mouseenter="indiceMarcado = indice"
             @click="agregarProducto(producto)"
           >
@@ -1071,6 +1184,29 @@ const etiquetaForma: Record<string, string> = {
                   class="text-texto-terciario"
                 >×{{ forma.factor_unidades }}</span>
               </button>
+            </div>
+
+            <!-- Paso de cantidad: lo abre Enter sobre esta fila. -->
+            <div
+              v-if="cantidadPendiente && cantidadPendiente.producto.id === producto.id"
+              class="mt-2 flex items-center gap-2 text-xs text-texto-secundario"
+              @click.stop
+            >
+              <label
+                for="cantidad-pendiente"
+                class="font-medium text-texto-primario"
+              >Cantidad ({{ etiquetaForma[cantidadPendiente.forma.unidad_venta] }})</label>
+              <input
+                id="cantidad-pendiente"
+                v-model="cantidadEnEdicion"
+                data-prueba="cantidad-pendiente"
+                type="text"
+                inputmode="numeric"
+                autocomplete="off"
+                class="cifras-tabulares h-9 w-20 rounded-lg border border-borde-marca bg-superficie-elevada px-2 text-center text-base font-semibold text-texto-primario outline-none focus:ring-2 focus:ring-botica-500/30"
+                @blur="alSalirDeCantidad"
+              >
+              <span>Enter agrega · Esc cancela</span>
             </div>
 
             <!-- Lo que el vendedor le dice al cliente sin ir al anaquel: qué
@@ -1256,7 +1392,9 @@ const etiquetaForma: Record<string, string> = {
             v-for="linea in lineas"
             :key="linea.clave"
             class="cursor-default px-4 py-3 transition-colors"
-            :class="lineaSeleccionada === linea.clave ? 'bg-superficie-interactiva-activa' : 'hover:bg-superficie-interactiva'"
+            :class="lineaSeleccionada === linea.clave
+              ? 'bg-superficie-seleccionada shadow-[inset_4px_0_0_var(--borde-seleccionado)]'
+              : 'hover:bg-superficie-interactiva'"
             @click="lineaSeleccionada = linea.clave"
           >
             <div class="flex items-start justify-between gap-3">
@@ -1662,9 +1800,9 @@ const etiquetaForma: Record<string, string> = {
                 v-for="atajo in [
                   ['F2', 'Ir al buscador'],
                   ['↑ ↓', 'Moverse por los resultados'],
-                  ['Enter', 'Agregar el producto marcado'],
+                  ['Enter', 'Cantidad del producto marcado · Enter agrega'],
                   ['1 2 3', 'Elegir presentación'],
-                  ['F4', 'Cobrar'],
+                  ['F4 / F7', 'Cobrar'],
                   ['F8', 'Datos del cliente'],
                   ['F11', 'Editar precio de la línea'],
                   ['Supr', 'Quitar la línea seleccionada'],
