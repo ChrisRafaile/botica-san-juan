@@ -7,7 +7,7 @@
     },
     "servers": [
         {
-            "url": "http://localhost/api"
+            "url": "https://botica-san-juan-api.onrender.com/api"
         }
     ],
     "security": [
@@ -34,33 +34,6 @@
                         "$ref": "#/components/responses/AuthenticationException"
                     }
                 }
-            }
-        },
-        "/test": {
-            "get": {
-                "operationId": "sistema.prueba",
-                "responses": {
-                    "200": {
-                        "description": "",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "type": "object",
-                                    "properties": {
-                                        "message": {
-                                            "type": "string",
-                                            "const": "API is working"
-                                        }
-                                    },
-                                    "required": [
-                                        "message"
-                                    ]
-                                }
-                            }
-                        }
-                    }
-                },
-                "security": []
             }
         },
         "/health": {
@@ -3844,7 +3817,7 @@
                 "security": []
             },
             "put": {
-                "operationId": "categoria.update_124",
+                "operationId": "categoria.update_122",
                 "tags": [
                     "Categoria"
                 ],
@@ -3887,7 +3860,7 @@
                 }
             },
             "patch": {
-                "operationId": "categoria.update_125",
+                "operationId": "categoria.update_123",
                 "tags": [
                     "Categoria"
                 ],
@@ -5563,7 +5536,7 @@
                 }
             },
             "put": {
-                "operationId": "compra.update_136",
+                "operationId": "compra.update_134",
                 "tags": [
                     "Compra"
                 ],
@@ -5817,7 +5790,7 @@
                 }
             },
             "patch": {
-                "operationId": "compra.update_137",
+                "operationId": "compra.update_135",
                 "tags": [
                     "Compra"
                 ],
@@ -8120,7 +8093,7 @@
                 "security": []
             },
             "put": {
-                "operationId": "digemidCatalogo.update_142",
+                "operationId": "digemidCatalogo.update_140",
                 "tags": [
                     "DigemidCatalogo"
                 ],
@@ -8206,7 +8179,7 @@
                 }
             },
             "patch": {
-                "operationId": "digemidCatalogo.update_143",
+                "operationId": "digemidCatalogo.update_141",
                 "tags": [
                     "DigemidCatalogo"
                 ],
@@ -11728,124 +11701,6 @@
                                 }
                             }
                         }
-                    },
-                    "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
-                    }
-                }
-            }
-        },
-        "/pagos/{referencia}/simular": {
-            "post": {
-                "operationId": "pago.simular",
-                "description": "Solo disponible en entornos de desarrollo y pruebas locales.\n\nCabecera `Idempotency-Key` (opcional, string de 8 a 120 caracteres alfanum\u00e9ricos o `_ . : -`):\nEvita ejecuciones duplicadas de simulaci\u00f3n.\n- `400 Bad Request`: Clave con formato inv\u00e1lido.\n- `422 Unprocessable Content`: Conflicto de idempotencia (`codigo: \"idempotencia_conflicto\"`).\n- `409 Conflict`: Petici\u00f3n en curso (`Retry-After: 1`).\n- Reproducci\u00f3n: Respuesta original con cabecera `Idempotency-Replayed: true`.",
-                "summary": "Resuelve un cobro en modo simulado sin recibir ni registrar n\u00famero de tarjeta ni CVV",
-                "tags": [
-                    "Pago"
-                ],
-                "parameters": [
-                    {
-                        "name": "referencia",
-                        "in": "path",
-                        "required": true,
-                        "schema": {
-                            "type": "string"
-                        }
-                    }
-                ],
-                "requestBody": {
-                    "content": {
-                        "application/json": {
-                            "schema": {
-                                "type": "object",
-                                "properties": {
-                                    "resultado": {
-                                        "type": [
-                                            "string",
-                                            "null"
-                                        ],
-                                        "enum": [
-                                            "aprobar",
-                                            "rechazar",
-                                            null
-                                        ]
-                                    },
-                                    "marca_tarjeta": {
-                                        "type": [
-                                            "string",
-                                            "null"
-                                        ],
-                                        "enum": [
-                                            "visa",
-                                            "mastercard",
-                                            "amex",
-                                            "desconocida",
-                                            null
-                                        ]
-                                    },
-                                    "ultimos4": {
-                                        "type": [
-                                            "string",
-                                            "null"
-                                        ],
-                                        "pattern": "^\\d{4}$"
-                                    }
-                                }
-                            }
-                        }
-                    }
-                },
-                "responses": {
-                    "200": {
-                        "description": "",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "type": "string"
-                                }
-                            }
-                        }
-                    },
-                    "403": {
-                        "description": "",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "type": "object",
-                                    "properties": {
-                                        "message": {
-                                            "type": "string",
-                                            "const": "El pago no pertenece al usuario autenticado."
-                                        }
-                                    },
-                                    "required": [
-                                        "message"
-                                    ]
-                                }
-                            }
-                        }
-                    },
-                    "404": {
-                        "description": "",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "type": "object",
-                                    "properties": {
-                                        "message": {
-                                            "type": "string",
-                                            "const": "Recurso no encontrado."
-                                        }
-                                    },
-                                    "required": [
-                                        "message"
-                                    ]
-                                }
-                            }
-                        }
-                    },
-                    "422": {
-                        "$ref": "#/components/responses/ValidationException"
                     },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
@@ -16938,7 +16793,7 @@
                 "security": []
             },
             "put": {
-                "operationId": "producto.update_119",
+                "operationId": "producto.update_117",
                 "summary": "Update the specified resource in storage",
                 "tags": [
                     "Producto"
@@ -17179,7 +17034,7 @@
                 }
             },
             "patch": {
-                "operationId": "producto.update_120",
+                "operationId": "producto.update_118",
                 "summary": "Update the specified resource in storage",
                 "tags": [
                     "Producto"
@@ -18017,7 +17872,7 @@
                 }
             },
             "put": {
-                "operationId": "proveedor.update_132",
+                "operationId": "proveedor.update_130",
                 "tags": [
                     "Proveedor"
                 ],
@@ -18117,7 +17972,7 @@
                 }
             },
             "patch": {
-                "operationId": "proveedor.update_133",
+                "operationId": "proveedor.update_131",
                 "tags": [
                     "Proveedor"
                 ],
@@ -20211,7 +20066,7 @@
                 "security": []
             },
             "put": {
-                "operationId": "subcategoria.update_128",
+                "operationId": "subcategoria.update_126",
                 "tags": [
                     "Subcategoria"
                 ],
@@ -20254,7 +20109,7 @@
                 }
             },
             "patch": {
-                "operationId": "subcategoria.update_129",
+                "operationId": "subcategoria.update_127",
                 "tags": [
                     "Subcategoria"
                 ],

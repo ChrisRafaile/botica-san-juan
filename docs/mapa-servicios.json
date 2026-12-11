@@ -1,12 +1,12 @@
 {
     "sistema": "API Botica San Juan",
     "version": "0.13.0",
-    "generado": "2026-12-11T15:04:28-05:00",
+    "generado": "2026-12-11T15:07:58-05:00",
     "resumen": {
         "dominios": 43,
-        "operaciones": 189,
-        "operaciones_con_token": 158,
-        "operaciones_publicas": 31
+        "operaciones": 187,
+        "operaciones_con_token": 157,
+        "operaciones_publicas": 30
     },
     "dominios": {
         "AjusteInventario": [
@@ -195,13 +195,13 @@
                 "acceso": "publico"
             },
             {
-                "operacion": "categoria.update_124",
+                "operacion": "categoria.update_122",
                 "metodo": "PUT",
                 "ruta": "/api/categorias/{id}",
                 "acceso": "token Bearer"
             },
             {
-                "operacion": "categoria.update_125",
+                "operacion": "categoria.update_123",
                 "metodo": "PATCH",
                 "ruta": "/api/categorias/{id}",
                 "acceso": "token Bearer"
@@ -285,13 +285,13 @@
                 "acceso": "token Bearer"
             },
             {
-                "operacion": "compra.update_136",
+                "operacion": "compra.update_134",
                 "metodo": "PUT",
                 "ruta": "/api/compras/{id}",
                 "acceso": "token Bearer"
             },
             {
-                "operacion": "compra.update_137",
+                "operacion": "compra.update_135",
                 "metodo": "PATCH",
                 "ruta": "/api/compras/{id}",
                 "acceso": "token Bearer"
@@ -453,13 +453,13 @@
                 "acceso": "publico"
             },
             {
-                "operacion": "digemidCatalogo.update_142",
+                "operacion": "digemidCatalogo.update_140",
                 "metodo": "PUT",
                 "ruta": "/api/digemid-catalogo/{id}",
                 "acceso": "token Bearer"
             },
             {
-                "operacion": "digemidCatalogo.update_143",
+                "operacion": "digemidCatalogo.update_141",
                 "metodo": "PATCH",
                 "ruta": "/api/digemid-catalogo/{id}",
                 "acceso": "token Bearer"
@@ -648,12 +648,6 @@
                 "operacion": "Estado real del pago. Es lo que consulta la pantalla de procesamiento:\nel frontend nunca decide por si mismo que una compra fue exitosa",
                 "metodo": "GET",
                 "ruta": "/api/pagos/{referencia}/estado",
-                "acceso": "token Bearer"
-            },
-            {
-                "operacion": "Resuelve un cobro en modo simulado sin recibir ni registrar número de tarjeta ni CVV",
-                "metodo": "POST",
-                "ruta": "/api/pagos/{referencia}/simular",
                 "acceso": "token Bearer"
             },
             {
@@ -951,13 +945,13 @@
                 "acceso": "token Bearer"
             },
             {
-                "operacion": "proveedor.update_132",
+                "operacion": "proveedor.update_130",
                 "metodo": "PUT",
                 "ruta": "/api/proveedores/{id}",
                 "acceso": "token Bearer"
             },
             {
-                "operacion": "proveedor.update_133",
+                "operacion": "proveedor.update_131",
                 "metodo": "PATCH",
                 "ruta": "/api/proveedores/{id}",
                 "acceso": "token Bearer"
@@ -1089,13 +1083,13 @@
                 "acceso": "publico"
             },
             {
-                "operacion": "subcategoria.update_128",
+                "operacion": "subcategoria.update_126",
                 "metodo": "PUT",
                 "ruta": "/api/subcategorias/{id}",
                 "acceso": "token Bearer"
             },
             {
-                "operacion": "subcategoria.update_129",
+                "operacion": "subcategoria.update_127",
                 "metodo": "PATCH",
                 "ruta": "/api/subcategorias/{id}",
                 "acceso": "token Bearer"
@@ -1203,12 +1197,6 @@
                 "metodo": "GET",
                 "ruta": "/api/user",
                 "acceso": "token Bearer"
-            },
-            {
-                "operacion": "sistema.prueba",
-                "metodo": "GET",
-                "ruta": "/api/test",
-                "acceso": "publico"
             },
             {
                 "operacion": "sistema.health",
