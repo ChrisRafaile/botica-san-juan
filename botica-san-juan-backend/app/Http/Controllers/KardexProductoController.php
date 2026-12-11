@@ -19,7 +19,7 @@ use Illuminate\Http\Request;
 class KardexProductoController extends Controller
 {
     private const LIMITE_MOVIMIENTOS_DEFECTO = 200;
-    private const LIMITE_MOVIMIENTOS_MAXIMO = 500;
+    public const LIMITE_MOVIMIENTOS_MAXIMO = 500;
 
     public function show(Request $request, Producto $producto): JsonResponse
     {

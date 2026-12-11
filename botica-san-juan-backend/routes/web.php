@@ -36,13 +36,15 @@ Route::get('/login', function () {
 | arrastrar, en lugar de abrirse en el navegador.
 */
 Route::get('/docs/openapi.json', function () {
-    $generador = app(\Dedoc\Scramble\Generator::class);
+    $generador = app(\Dedoc\Scramble\CacheableGenerator::class);
     $configuracion = \Dedoc\Scramble\Scramble::getGeneratorConfig('default');
 
-    /* Se genera en el momento, no se lee un archivo exportado antes: un
-       esquema guardado se desactualiza en silencio y el grafo mostraría
-       servicios que ya no existen. El archivo versionado en docs/ sirve para
-       consultar sin levantar el servidor; esta ruta es la fuente viva. */
+    /* Sale de la cache de Scramble, que el arranque del contenedor llena con
+       `scramble:cache` a partir de las rutas desplegadas: no es un archivo
+       exportado a mano que se desactualice en silencio. Generarlo aqui en cada
+       peticion tardaba unos 30 s y chocaba con max_execution_time (500 en
+       Render). Sin cache, CacheableGenerator lo genera como antes. El archivo
+       versionado en docs/ sirve para consultar sin levantar el servidor. */
     $documento = $generador->generate($configuracion)->spec();
 
     return response()->json($documento, 200, [

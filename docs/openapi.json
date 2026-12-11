@@ -2,7 +2,7 @@
     "openapi": "3.1.0",
     "info": {
         "title": "API Botica San Juan",
-        "version": "0.12.0",
+        "version": "0.13.0",
         "description": "Servicios del sistema de gesti\u00f3n de la Botica San Juan: cat\u00e1logo, inventario, punto de venta, pedidos del portal, sincronizaci\u00f3n de ventas en contingencia y facturaci\u00f3n electr\u00f3nica. Las rutas protegidas esperan un token Bearer emitido por /api/login."
     },
     "servers": [
@@ -3970,6 +3970,613 @@
                 }
             }
         },
+        "/clientes": {
+            "get": {
+                "operationId": "cliente.index",
+                "tags": [
+                    "Cliente"
+                ],
+                "parameters": [
+                    {
+                        "name": "q",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "maxLength": 120
+                        }
+                    },
+                    {
+                        "name": "per_page",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "integer",
+                                "null"
+                            ],
+                            "minimum": 1,
+                            "maximum": 100
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "current_page": {
+                                            "type": "integer",
+                                            "minimum": 1
+                                        },
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/Cliente"
+                                            }
+                                        },
+                                        "first_page_url": {
+                                            "type": [
+                                                "string",
+                                                "null"
+                                            ]
+                                        },
+                                        "from": {
+                                            "type": [
+                                                "integer",
+                                                "null"
+                                            ],
+                                            "minimum": 1
+                                        },
+                                        "last_page_url": {
+                                            "type": [
+                                                "string",
+                                                "null"
+                                            ]
+                                        },
+                                        "last_page": {
+                                            "type": "integer",
+                                            "minimum": 1
+                                        },
+                                        "links": {
+                                            "type": "array",
+                                            "description": "Generated paginator links.",
+                                            "items": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "url": {
+                                                        "type": [
+                                                            "string",
+                                                            "null"
+                                                        ]
+                                                    },
+                                                    "label": {
+                                                        "type": "string"
+                                                    },
+                                                    "active": {
+                                                        "type": "boolean"
+                                                    }
+                                                },
+                                                "required": [
+                                                    "url",
+                                                    "label",
+                                                    "active"
+                                                ]
+                                            }
+                                        },
+                                        "next_page_url": {
+                                            "type": [
+                                                "string",
+                                                "null"
+                                            ]
+                                        },
+                                        "path": {
+                                            "type": [
+                                                "string",
+                                                "null"
+                                            ],
+                                            "description": "Base path for paginator generated URLs."
+                                        },
+                                        "per_page": {
+                                            "type": "integer",
+                                            "description": "Number of items shown per page.",
+                                            "minimum": 0
+                                        },
+                                        "prev_page_url": {
+                                            "type": [
+                                                "string",
+                                                "null"
+                                            ]
+                                        },
+                                        "to": {
+                                            "type": [
+                                                "integer",
+                                                "null"
+                                            ],
+                                            "description": "Number of the last item in the slice.",
+                                            "minimum": 1
+                                        },
+                                        "total": {
+                                            "type": "integer",
+                                            "description": "Total number of items being paginated.",
+                                            "minimum": 0
+                                        }
+                                    },
+                                    "required": [
+                                        "current_page",
+                                        "data",
+                                        "first_page_url",
+                                        "from",
+                                        "last_page_url",
+                                        "last_page",
+                                        "links",
+                                        "next_page_url",
+                                        "path",
+                                        "per_page",
+                                        "prev_page_url",
+                                        "to",
+                                        "total"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            },
+            "post": {
+                "operationId": "cliente.store",
+                "tags": [
+                    "Cliente"
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "tipo_documento": {
+                                        "type": "string",
+                                        "enum": [
+                                            "dni",
+                                            "ruc",
+                                            "ce"
+                                        ]
+                                    },
+                                    "numero_documento": {
+                                        "type": "string",
+                                        "maxLength": 15
+                                    },
+                                    "nombre": {
+                                        "type": "string",
+                                        "maxLength": 255
+                                    },
+                                    "direccion": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "maxLength": 255
+                                    },
+                                    "distrito": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "maxLength": 100
+                                    },
+                                    "provincia": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "maxLength": 100
+                                    },
+                                    "departamento": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "maxLength": 100
+                                    },
+                                    "ubigeo": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "maxLength": 6
+                                    },
+                                    "telefono": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "maxLength": 30
+                                    },
+                                    "correo": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "format": "email",
+                                        "maxLength": 150
+                                    },
+                                    "estado_sunat": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "maxLength": 30
+                                    },
+                                    "condicion_sunat": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "maxLength": 30
+                                    }
+                                },
+                                "required": [
+                                    "tipo_documento",
+                                    "numero_documento",
+                                    "nombre"
+                                ]
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/clientes/consultar/{tipo}/{numero}": {
+            "get": {
+                "operationId": "cliente.consultar",
+                "summary": "GET /clientes/consultar/{tipo}/{numero}",
+                "tags": [
+                    "Cliente"
+                ],
+                "parameters": [
+                    {
+                        "name": "tipo",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "numero",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "anyOf": [
+                                        {
+                                            "type": "string"
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "tipo_documento": {
+                                                            "type": "string"
+                                                        },
+                                                        "numero_documento": {
+                                                            "type": "string"
+                                                        },
+                                                        "nombre": {
+                                                            "type": "string"
+                                                        },
+                                                        "direccion": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "distrito": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "provincia": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "departamento": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "ubigeo": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "estado_sunat": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "condicion_sunat": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "fuente": {
+                                                            "type": "string"
+                                                        },
+                                                        "cliente_id": {
+                                                            "type": [
+                                                                "integer",
+                                                                "null"
+                                                            ]
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "tipo_documento",
+                                                        "numero_documento",
+                                                        "nombre",
+                                                        "direccion",
+                                                        "distrito",
+                                                        "provincia",
+                                                        "departamento",
+                                                        "ubigeo",
+                                                        "estado_sunat",
+                                                        "condicion_sunat",
+                                                        "fuente",
+                                                        "cliente_id"
+                                                    ]
+                                                }
+                                            },
+                                            "required": [
+                                                "data"
+                                            ]
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/clientes/{cliente}": {
+            "put": {
+                "operationId": "cliente.update",
+                "tags": [
+                    "Cliente"
+                ],
+                "parameters": [
+                    {
+                        "name": "cliente",
+                        "in": "path",
+                        "required": true,
+                        "description": "The cliente ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "tipo_documento": {
+                                        "type": "string",
+                                        "enum": [
+                                            "dni",
+                                            "ruc",
+                                            "ce"
+                                        ]
+                                    },
+                                    "numero_documento": {
+                                        "type": "string",
+                                        "maxLength": 15
+                                    },
+                                    "nombre": {
+                                        "type": "string",
+                                        "maxLength": 255
+                                    },
+                                    "direccion": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "maxLength": 255
+                                    },
+                                    "distrito": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "maxLength": 100
+                                    },
+                                    "provincia": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "maxLength": 100
+                                    },
+                                    "departamento": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "maxLength": 100
+                                    },
+                                    "ubigeo": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "maxLength": 6
+                                    },
+                                    "telefono": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "maxLength": 30
+                                    },
+                                    "correo": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "format": "email",
+                                        "maxLength": 150
+                                    },
+                                    "estado_sunat": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "maxLength": 30
+                                    },
+                                    "condicion_sunat": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "maxLength": 30
+                                    }
+                                },
+                                "required": [
+                                    "tipo_documento",
+                                    "numero_documento",
+                                    "nombre"
+                                ]
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/Cliente"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            },
+            "delete": {
+                "operationId": "cliente.destroy",
+                "tags": [
+                    "Cliente"
+                ],
+                "parameters": [
+                    {
+                        "name": "cliente",
+                        "in": "path",
+                        "required": true,
+                        "description": "The cliente ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "const": "Cliente eliminado."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
         "/facturacion/comisiones": {
             "get": {
                 "operationId": "comision.index",
@@ -4500,6 +5107,19 @@
                                         ],
                                         "maxLength": 32
                                     },
+                                    "tipo_documento": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "enum": [
+                                            "factura",
+                                            "liquidacion",
+                                            "boleta",
+                                            "guia_remision",
+                                            null
+                                        ]
+                                    },
                                     "numero_factura": {
                                         "type": [
                                             "string",
@@ -4518,12 +5138,54 @@
                                         "type": "string",
                                         "format": "date-time"
                                     },
+                                    "fecha_ingreso": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "format": "date-time"
+                                    },
                                     "fecha_vencimiento_pago": {
                                         "type": [
                                             "string",
                                             "null"
                                         ],
                                         "format": "date-time"
+                                    },
+                                    "descuento_tipo": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "enum": [
+                                            "pct",
+                                            "monto",
+                                            null
+                                        ]
+                                    },
+                                    "descuento_valor": {
+                                        "type": [
+                                            "number",
+                                            "null"
+                                        ],
+                                        "minimum": 0,
+                                        "maximum": 1000000
+                                    },
+                                    "percepcion_pct": {
+                                        "type": [
+                                            "number",
+                                            "null"
+                                        ],
+                                        "minimum": 0,
+                                        "maximum": 10
+                                    },
+                                    "flete": {
+                                        "type": [
+                                            "number",
+                                            "null"
+                                        ],
+                                        "minimum": 0,
+                                        "maximum": 1000000
                                     },
                                     "condicion_pago": {
                                         "type": [
@@ -4732,6 +5394,84 @@
                                             ],
                                             "format": "date-time"
                                         },
+                                        "numero_factura": {
+                                            "type": [
+                                                "string",
+                                                "null"
+                                            ]
+                                        },
+                                        "guia_remision": {
+                                            "type": [
+                                                "string",
+                                                "null"
+                                            ]
+                                        },
+                                        "fecha_vencimiento_pago": {
+                                            "type": [
+                                                "string",
+                                                "null"
+                                            ],
+                                            "format": "date"
+                                        },
+                                        "condicion_pago": {
+                                            "type": "string"
+                                        },
+                                        "precios_incluyen_igv": {
+                                            "type": "boolean"
+                                        },
+                                        "subtotal": {
+                                            "type": [
+                                                "string",
+                                                "null"
+                                            ]
+                                        },
+                                        "igv": {
+                                            "type": [
+                                                "string",
+                                                "null"
+                                            ]
+                                        },
+                                        "recibida_en": {
+                                            "type": [
+                                                "string",
+                                                "null"
+                                            ],
+                                            "format": "date-time"
+                                        },
+                                        "usuario_id": {
+                                            "type": [
+                                                "integer",
+                                                "null"
+                                            ]
+                                        },
+                                        "tipo_documento": {
+                                            "type": "string"
+                                        },
+                                        "fecha_ingreso": {
+                                            "type": [
+                                                "string",
+                                                "null"
+                                            ],
+                                            "format": "date"
+                                        },
+                                        "descuento_tipo": {
+                                            "type": "string"
+                                        },
+                                        "descuento_valor": {
+                                            "type": "string"
+                                        },
+                                        "descuento_monto": {
+                                            "type": "string"
+                                        },
+                                        "percepcion_pct": {
+                                            "type": "string"
+                                        },
+                                        "percepcion_monto": {
+                                            "type": "string"
+                                        },
+                                        "flete": {
+                                            "type": "string"
+                                        },
                                         "editable": {
                                             "type": "boolean"
                                         },
@@ -4790,6 +5530,23 @@
                                         "observaciones",
                                         "created_at",
                                         "updated_at",
+                                        "numero_factura",
+                                        "guia_remision",
+                                        "fecha_vencimiento_pago",
+                                        "condicion_pago",
+                                        "precios_incluyen_igv",
+                                        "subtotal",
+                                        "igv",
+                                        "recibida_en",
+                                        "usuario_id",
+                                        "tipo_documento",
+                                        "fecha_ingreso",
+                                        "descuento_tipo",
+                                        "descuento_valor",
+                                        "descuento_monto",
+                                        "percepcion_pct",
+                                        "percepcion_monto",
+                                        "flete",
                                         "editable",
                                         "lotes"
                                     ]
@@ -4837,6 +5594,19 @@
                                         ],
                                         "maxLength": 32
                                     },
+                                    "tipo_documento": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "enum": [
+                                            "factura",
+                                            "liquidacion",
+                                            "boleta",
+                                            "guia_remision",
+                                            null
+                                        ]
+                                    },
                                     "numero_factura": {
                                         "type": [
                                             "string",
@@ -4855,12 +5625,54 @@
                                         "type": "string",
                                         "format": "date-time"
                                     },
+                                    "fecha_ingreso": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "format": "date-time"
+                                    },
                                     "fecha_vencimiento_pago": {
                                         "type": [
                                             "string",
                                             "null"
                                         ],
                                         "format": "date-time"
+                                    },
+                                    "descuento_tipo": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "enum": [
+                                            "pct",
+                                            "monto",
+                                            null
+                                        ]
+                                    },
+                                    "descuento_valor": {
+                                        "type": [
+                                            "number",
+                                            "null"
+                                        ],
+                                        "minimum": 0,
+                                        "maximum": 1000000
+                                    },
+                                    "percepcion_pct": {
+                                        "type": [
+                                            "number",
+                                            "null"
+                                        ],
+                                        "minimum": 0,
+                                        "maximum": 10
+                                    },
+                                    "flete": {
+                                        "type": [
+                                            "number",
+                                            "null"
+                                        ],
+                                        "minimum": 0,
+                                        "maximum": 1000000
                                     },
                                     "condicion_pago": {
                                         "type": [
@@ -5036,6 +5848,19 @@
                                         ],
                                         "maxLength": 32
                                     },
+                                    "tipo_documento": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "enum": [
+                                            "factura",
+                                            "liquidacion",
+                                            "boleta",
+                                            "guia_remision",
+                                            null
+                                        ]
+                                    },
                                     "numero_factura": {
                                         "type": [
                                             "string",
@@ -5054,12 +5879,54 @@
                                         "type": "string",
                                         "format": "date-time"
                                     },
+                                    "fecha_ingreso": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "format": "date-time"
+                                    },
                                     "fecha_vencimiento_pago": {
                                         "type": [
                                             "string",
                                             "null"
                                         ],
                                         "format": "date-time"
+                                    },
+                                    "descuento_tipo": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "enum": [
+                                            "pct",
+                                            "monto",
+                                            null
+                                        ]
+                                    },
+                                    "descuento_valor": {
+                                        "type": [
+                                            "number",
+                                            "null"
+                                        ],
+                                        "minimum": 0,
+                                        "maximum": 1000000
+                                    },
+                                    "percepcion_pct": {
+                                        "type": [
+                                            "number",
+                                            "null"
+                                        ],
+                                        "minimum": 0,
+                                        "maximum": 10
+                                    },
+                                    "flete": {
+                                        "type": [
+                                            "number",
+                                            "null"
+                                        ],
+                                        "minimum": 0,
+                                        "maximum": 1000000
                                     },
                                     "condicion_pago": {
                                         "type": [
@@ -10017,9 +10884,41 @@
         "/inventario/productos/{producto}/kardex": {
             "get": {
                 "operationId": "kardexProducto.show",
-                "description": "\u26a0\ufe0f Cannot generate request documentation: Cannot evaluate validation rules (1 evaluators failed):\n  [NodeRulesEvaluator] Cannot access private constant App\\Http\\Controllers\\KardexProductoController::LIMITE_MOVIMIENTOS_MAXIMO (at C:\\tareas universitarios\\TAREAS U\\Tareas Univ\\Ciclo 5\\Taller de programacion Web\\botica_san_juan\\botica-san-juan-backend\\vendor\\dedoc\\scramble\\src\\Support\\OperationExtensions\\RulesEvaluator\\ConstFetchEvaluator.php:42)",
                 "tags": [
                     "KardexProducto"
+                ],
+                "parameters": [
+                    {
+                        "name": "producto",
+                        "in": "path",
+                        "required": true,
+                        "description": "The producto ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "incluir_agotados",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "boolean",
+                                "null"
+                            ]
+                        }
+                    },
+                    {
+                        "name": "limit",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "integer",
+                                "null"
+                            ],
+                            "minimum": 1,
+                            "maximum": 500
+                        }
+                    }
                 ],
                 "responses": {
                     "200": {
@@ -10231,6 +11130,9 @@
                     "422": {
                         "$ref": "#/components/responses/ValidationException"
                     },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
                     }
@@ -10370,10 +11272,23 @@
         "/notificaciones": {
             "get": {
                 "operationId": "notificacion.index",
-                "description": "\u26a0\ufe0f Cannot generate request documentation: Cannot evaluate validation rules (1 evaluators failed):\n  [NodeRulesEvaluator] Cannot access private constant App\\Http\\Controllers\\NotificacionController::LIMITE_MAXIMO (at C:\\tareas universitarios\\TAREAS U\\Tareas Univ\\Ciclo 5\\Taller de programacion Web\\botica_san_juan\\botica-san-juan-backend\\vendor\\dedoc\\scramble\\src\\Support\\OperationExtensions\\RulesEvaluator\\ConstFetchEvaluator.php:42)",
                 "summary": "GET /api/notificaciones?limite=20",
                 "tags": [
                     "Notificacion"
+                ],
+                "parameters": [
+                    {
+                        "name": "limite",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "integer",
+                                "null"
+                            ],
+                            "minimum": 1,
+                            "maximum": 50
+                        }
+                    }
                 ],
                 "responses": {
                     "200": {
@@ -10389,7 +11304,7 @@
                                                 "type": "object",
                                                 "properties": {
                                                     "id": {
-                                                        "type": "string"
+                                                        "type": "integer"
                                                     },
                                                     "tipo": {
                                                         "type": "string"
@@ -10401,7 +11316,10 @@
                                                         "type": "string"
                                                     },
                                                     "enlace": {
-                                                        "type": "string"
+                                                        "type": [
+                                                            "string",
+                                                            "null"
+                                                        ]
                                                     },
                                                     "nivel": {
                                                         "type": "string"
@@ -13046,6 +13964,12 @@
                                                                     "null"
                                                                 ]
                                                             },
+                                                            "indicaciones": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
                                                             "codigo_barras": {
                                                                 "type": [
                                                                     "string",
@@ -13114,6 +14038,28 @@
                                                                     }
                                                                 ]
                                                             },
+                                                            "lote_fefo": {
+                                                                "type": [
+                                                                    "object",
+                                                                    "null"
+                                                                ],
+                                                                "description": "El lote que saldr\u00e1 primero (FEFO), para dec\u00edrselo al\ncliente en el mostrador: \"vence en agosto del 2028\".",
+                                                                "properties": {
+                                                                    "codigo_lote": {
+                                                                        "type": "string"
+                                                                    },
+                                                                    "fecha_vencimiento": {
+                                                                        "type": [
+                                                                            "string",
+                                                                            "null"
+                                                                        ]
+                                                                    }
+                                                                },
+                                                                "required": [
+                                                                    "codigo_lote",
+                                                                    "fecha_vencimiento"
+                                                                ]
+                                                            },
                                                             "venta_fraccionada": {
                                                                 "type": "boolean"
                                                             },
@@ -13156,6 +14102,7 @@
                                                             "presentacion",
                                                             "laboratorio",
                                                             "principio_activo",
+                                                            "indicaciones",
                                                             "codigo_barras",
                                                             "imagen",
                                                             "imagen_url",
@@ -13168,6 +14115,7 @@
                                                             "stock_disponible",
                                                             "dias_para_vencer",
                                                             "nivel_vencimiento",
+                                                            "lote_fefo",
                                                             "venta_fraccionada",
                                                             "formas_venta"
                                                         ]
@@ -13263,6 +14211,12 @@
                                                             "null"
                                                         ]
                                                     },
+                                                    "indicaciones": {
+                                                        "type": [
+                                                            "string",
+                                                            "null"
+                                                        ]
+                                                    },
                                                     "codigo_barras": {
                                                         "type": [
                                                             "string",
@@ -13311,6 +14265,10 @@
                                                     "venta_fraccionada": {
                                                         "type": "boolean"
                                                     },
+                                                    "imagen": {
+                                                        "type": "string",
+                                                        "description": "La foto viaja para que el buscador sin red muestre la misma\nminiatura que con red. Solo la URL: el archivo se pide a R2\ncuando hay conexi\u00f3n y, si no la hay, queda el respaldo. Va\ntal cual la guarda la base, como en /pos/productos."
+                                                    },
                                                     "actualizado_en": {
                                                         "type": [
                                                             "string",
@@ -13325,6 +14283,7 @@
                                                     "presentacion",
                                                     "laboratorio",
                                                     "principio_activo",
+                                                    "indicaciones",
                                                     "codigo_barras",
                                                     "requiere_receta",
                                                     "afecto_igv",
@@ -13336,6 +14295,7 @@
                                                     "unidades_por_blister",
                                                     "blisters_por_caja",
                                                     "venta_fraccionada",
+                                                    "imagen",
                                                     "actualizado_en"
                                                 ]
                                             }
@@ -13675,6 +14635,15 @@
                                                 "cantidad": {
                                                     "type": "integer",
                                                     "minimum": 1
+                                                },
+                                                "precio_unitario": {
+                                                    "type": [
+                                                        "number",
+                                                        "null"
+                                                    ],
+                                                    "description": "Precio unitario editado en la caja (P.U.), por la forma de\nventa de la l\u00ednea y con IGV. Sin \u00e9l vale el de la ficha.",
+                                                    "minimum": 0.01,
+                                                    "maximum": 100000
                                                 }
                                             },
                                             "required": [
@@ -14095,7 +15064,10 @@
                                                     "const": "nota_venta"
                                                 },
                                                 "serie": {
-                                                    "type": "string"
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
                                                 },
                                                 "numero": {
                                                     "type": [
@@ -14550,7 +15522,10 @@
                                                     "const": "nota_venta"
                                                 },
                                                 "serie": {
-                                                    "type": "string"
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
                                                 },
                                                 "numero": {
                                                     "type": [
@@ -15787,6 +16762,13 @@
                                         ],
                                         "maxLength": 255
                                     },
+                                    "indicaciones": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "maxLength": 500
+                                    },
                                     "requiere_receta": {
                                         "type": [
                                             "boolean",
@@ -16108,6 +17090,13 @@
                                         ],
                                         "maxLength": 255
                                     },
+                                    "indicaciones": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "maxLength": 500
+                                    },
                                     "requiere_receta": {
                                         "type": [
                                             "boolean",
@@ -16341,6 +17330,13 @@
                                             "null"
                                         ],
                                         "maxLength": 255
+                                    },
+                                    "indicaciones": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "maxLength": 500
                                     },
                                     "requiere_receta": {
                                         "type": [
@@ -16628,6 +17624,40 @@
                     },
                     "422": {
                         "$ref": "#/components/responses/ValidationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/productos-principios-activos": {
+            "get": {
+                "operationId": "producto.principiosActivos",
+                "description": "GET /api/productos-principios-activos?q=para",
+                "summary": "Principios activos ya usados en el cat\u00e1logo, para autocompletar",
+                "tags": [
+                    "Producto"
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {}
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
                     },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
@@ -18349,7 +19379,7 @@
                                 "schema": {
                                     "type": "string"
                                 },
-                                "example": "attachment"
+                                "example": "attachment; filename=.zip"
                             }
                         }
                     },
@@ -18362,10 +19392,34 @@
         "/reportes/inventario": {
             "get": {
                 "operationId": "reporteInventario.index",
-                "description": "\u26a0\ufe0f Cannot generate request documentation: Cannot evaluate validation rules (1 evaluators failed):\n  [NodeRulesEvaluator] Cannot access private constant App\\Http\\Controllers\\ReporteInventarioController::MAX_POR_PAGINA (at C:\\tareas universitarios\\TAREAS U\\Tareas Univ\\Ciclo 5\\Taller de programacion Web\\botica_san_juan\\botica-san-juan-backend\\vendor\\dedoc\\scramble\\src\\Support\\OperationExtensions\\RulesEvaluator\\ConstFetchEvaluator.php:42)",
                 "summary": "GET /api/reportes/inventario?q=&estado=todos&page=1&per_page=25",
                 "tags": [
                     "ReporteInventario"
+                ],
+                "parameters": [
+                    {
+                        "name": "per_page",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "integer",
+                                "null"
+                            ],
+                            "minimum": 1,
+                            "maximum": 100
+                        }
+                    },
+                    {
+                        "name": "page",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "integer",
+                                "null"
+                            ],
+                            "minimum": 1
+                        }
+                    }
                 ],
                 "responses": {
                     "200": {
@@ -18705,6 +19759,14 @@
                                                                     "blister",
                                                                     "caja"
                                                                 ]
+                                                            },
+                                                            "precio_unitario": {
+                                                                "type": [
+                                                                    "number",
+                                                                    "null"
+                                                                ],
+                                                                "minimum": 0.01,
+                                                                "maximum": 100000
                                                             },
                                                             "cantidad": {
                                                                 "type": "integer",
@@ -20693,6 +21755,109 @@
                 },
                 "title": "CategoriaUpdateRequest"
             },
+            "Cliente": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer"
+                    },
+                    "tipo_documento": {
+                        "type": "string"
+                    },
+                    "numero_documento": {
+                        "type": "string"
+                    },
+                    "nombre": {
+                        "type": "string"
+                    },
+                    "direccion": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "distrito": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "provincia": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "departamento": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "ubigeo": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "telefono": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "correo": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "estado_sunat": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "condicion_sunat": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "created_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date-time"
+                    },
+                    "updated_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date-time"
+                    }
+                },
+                "required": [
+                    "id",
+                    "tipo_documento",
+                    "numero_documento",
+                    "nombre",
+                    "direccion",
+                    "distrito",
+                    "provincia",
+                    "departamento",
+                    "ubigeo",
+                    "telefono",
+                    "correo",
+                    "estado_sunat",
+                    "condicion_sunat",
+                    "created_at",
+                    "updated_at"
+                ],
+                "title": "Cliente"
+            },
             "Comision": {
                 "type": "object",
                 "properties": {
@@ -20801,6 +21966,84 @@
                             "null"
                         ],
                         "format": "date-time"
+                    },
+                    "numero_factura": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "guia_remision": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "fecha_vencimiento_pago": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date"
+                    },
+                    "condicion_pago": {
+                        "type": "string"
+                    },
+                    "precios_incluyen_igv": {
+                        "type": "boolean"
+                    },
+                    "subtotal": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "igv": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "recibida_en": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date-time"
+                    },
+                    "usuario_id": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
+                    },
+                    "tipo_documento": {
+                        "type": "string"
+                    },
+                    "fecha_ingreso": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date"
+                    },
+                    "descuento_tipo": {
+                        "type": "string"
+                    },
+                    "descuento_valor": {
+                        "type": "string"
+                    },
+                    "descuento_monto": {
+                        "type": "string"
+                    },
+                    "percepcion_pct": {
+                        "type": "string"
+                    },
+                    "percepcion_monto": {
+                        "type": "string"
+                    },
+                    "flete": {
+                        "type": "string"
                     }
                 },
                 "required": [
@@ -20812,7 +22055,24 @@
                     "total",
                     "observaciones",
                     "created_at",
-                    "updated_at"
+                    "updated_at",
+                    "numero_factura",
+                    "guia_remision",
+                    "fecha_vencimiento_pago",
+                    "condicion_pago",
+                    "precios_incluyen_igv",
+                    "subtotal",
+                    "igv",
+                    "recibida_en",
+                    "usuario_id",
+                    "tipo_documento",
+                    "fecha_ingreso",
+                    "descuento_tipo",
+                    "descuento_valor",
+                    "descuento_monto",
+                    "percepcion_pct",
+                    "percepcion_monto",
+                    "flete"
                 ],
                 "title": "Compra"
             },
@@ -20955,6 +22215,19 @@
                             "string",
                             "null"
                         ]
+                    },
+                    "xml_firmado_sha256": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "envio_en_curso_desde": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date-time"
                     }
                 },
                 "required": [
@@ -20984,7 +22257,9 @@
                     "cdr_recibido_en",
                     "cdr_hash",
                     "anulado_en",
-                    "motivo_anulacion"
+                    "motivo_anulacion",
+                    "xml_firmado_sha256",
+                    "envio_en_curso_desde"
                 ],
                 "title": "ComprobanteElectronico"
             },
@@ -21292,6 +22567,18 @@
                             "string",
                             "null"
                         ]
+                    },
+                    "nota_venta_serie": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "nota_venta_numero": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
                     }
                 },
                 "required": [
@@ -21325,7 +22612,9 @@
                     "dispositivo_origen",
                     "expira_en",
                     "anulado_en",
-                    "motivo_anulacion"
+                    "motivo_anulacion",
+                    "nota_venta_serie",
+                    "nota_venta_numero"
                 ],
                 "title": "Pedido"
             },
@@ -21546,6 +22835,12 @@
                             "null"
                         ]
                     },
+                    "indicaciones": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
                     "imagen_url": {
                         "type": [
                             "string",
@@ -21585,6 +22880,7 @@
                     "tipo_afectacion_igv",
                     "base_legal_exoneracion",
                     "principio_activo_id",
+                    "indicaciones",
                     "imagen_url"
                 ],
                 "title": "Producto"

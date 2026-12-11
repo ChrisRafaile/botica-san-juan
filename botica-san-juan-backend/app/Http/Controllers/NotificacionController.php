@@ -18,7 +18,7 @@ class NotificacionController extends Controller
 {
     private const LIMITE_POR_OMISION = 20;
 
-    private const LIMITE_MAXIMO = 50;
+    public const LIMITE_MAXIMO = 50;
 
     /**
      * GET /api/notificaciones?limite=20

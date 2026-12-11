@@ -18,7 +18,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 class ReporteInventarioController extends Controller
 {
     /** Tope de filas por página: suficiente para revisar, sin volcar el catálogo. */
-    private const MAX_POR_PAGINA = 100;
+    public const MAX_POR_PAGINA = 100;
 
     public function __construct(
         private readonly ReporteInventarioService $reporte,

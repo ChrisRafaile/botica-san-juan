@@ -51,6 +51,22 @@ php artisan route:cache
 php artisan view:cache
 
 # ---------------------------------------------------------------------------
+# Documentacion de la API
+# ---------------------------------------------------------------------------
+# Scramble tarda unos 30 s en analizar todas las rutas, y una peticion web
+# muere a los 30 s (max_execution_time): sin esto /docs/api y
+# /docs/openapi.json respondian 500 en Render. Scramble solo lee su cache, no
+# la llena; se llena aqui, por consola y sin limite de tiempo, para las dos
+# interfaces (Stoplight y Scalar). Las rutas solo cambian con un despliegue,
+# asi que el documento cacheado al arrancar es siempre el vigente.
+#
+# No tumba el arranque: sin cache, la documentacion vuelve a generarse por
+# peticion (lenta), pero la botica sigue vendiendo.
+echo "==> Cacheando la documentacion de la API"
+php artisan scramble:cache \
+    || echo "!!! No se pudo cachear la documentacion; /docs se generara por peticion"
+
+# ---------------------------------------------------------------------------
 # Esquema
 # ---------------------------------------------------------------------------
 # --force porque en produccion Laravel pide confirmacion interactiva y aqui no

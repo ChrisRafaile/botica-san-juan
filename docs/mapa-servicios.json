@@ -1,11 +1,11 @@
 {
     "sistema": "API Botica San Juan",
-    "version": "0.12.0",
-    "generado": "2026-12-07T22:27:52-05:00",
+    "version": "0.13.0",
+    "generado": "2026-12-11T15:04:28-05:00",
     "resumen": {
-        "dominios": 42,
-        "operaciones": 183,
-        "operaciones_con_token": 152,
+        "dominios": 43,
+        "operaciones": 189,
+        "operaciones_con_token": 158,
         "operaciones_publicas": 31
     },
     "dominios": {
@@ -210,6 +210,38 @@
                 "operacion": "categoria.destroy",
                 "metodo": "DELETE",
                 "ruta": "/api/categorias/{id}",
+                "acceso": "token Bearer"
+            }
+        ],
+        "Cliente": [
+            {
+                "operacion": "cliente.index",
+                "metodo": "GET",
+                "ruta": "/api/clientes",
+                "acceso": "token Bearer"
+            },
+            {
+                "operacion": "cliente.store",
+                "metodo": "POST",
+                "ruta": "/api/clientes",
+                "acceso": "token Bearer"
+            },
+            {
+                "operacion": "GET /clientes/consultar/{tipo}/{numero}",
+                "metodo": "GET",
+                "ruta": "/api/clientes/consultar/{tipo}/{numero}",
+                "acceso": "token Bearer"
+            },
+            {
+                "operacion": "cliente.update",
+                "metodo": "PUT",
+                "ruta": "/api/clientes/{cliente}",
+                "acceso": "token Bearer"
+            },
+            {
+                "operacion": "cliente.destroy",
+                "metodo": "DELETE",
+                "ruta": "/api/clientes/{cliente}",
                 "acceso": "token Bearer"
             }
         ],
@@ -890,6 +922,12 @@
                 "operacion": "Store multiple products in bulk",
                 "metodo": "POST",
                 "ruta": "/api/productos/bulk",
+                "acceso": "token Bearer"
+            },
+            {
+                "operacion": "Principios activos ya usados en el catálogo, para autocompletar",
+                "metodo": "GET",
+                "ruta": "/api/productos-principios-activos",
                 "acceso": "token Bearer"
             }
         ],
