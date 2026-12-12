@@ -28,6 +28,7 @@ use App\Http\Controllers\ConfiguracionFiscalController;
 use App\Http\Controllers\MediosPagoQrController;
 use App\Http\Controllers\NotificacionController;
 use App\Http\Controllers\PosController;
+use App\Support\PatronesRuta;
 use App\Http\Controllers\SincronizacionController;
 use App\Http\Controllers\PedidoDetalleController;
 use App\Http\Controllers\ProductoController;
@@ -522,7 +523,7 @@ Route::middleware(['auth:sanctum', 'throttle:api'])->group(function () {
 Route::middleware('throttle:publico')->prefix('catalogo')->group(function () {
     Route::get('/', [CatalogoPublicoController::class, 'index']);
     Route::get('destacados', [CatalogoPublicoController::class, 'destacados']);
-    Route::get('{producto}', [CatalogoPublicoController::class, 'show'])->whereNumber('producto');
+    Route::get('{producto}', [CatalogoPublicoController::class, 'show'])->where('producto', PatronesRuta::ID);
 });
 
 Route::middleware('throttle:api')->group(function () {
@@ -540,21 +541,26 @@ Route::middleware('throttle:api')->group(function () {
        productos/{producto} capturaria "facetas" como si fuera un id. */
     Route::get('productos/facetas', [ProductoController::class, 'facetas']);
 
-    /* `whereNumber` no es cosmetico. Sin el, CUALQUIER segmento que no sea un
+    /* La restriccion numerica no es cosmetica. Sin ella, CUALQUIER segmento que no sea un
        id cae aqui: `/api/productos/destacados` llegaba a `show('destacados')`,
        PostgreSQL intentaba convertir esa palabra en entero y la respuesta era
        un 500 «Server Error» en una ruta publica. Con la restriccion, lo que
        no es un numero simplemente no casa con esta ruta y devuelve 404, que
-       es la verdad: ese producto no existe. */
+       es la verdad: ese producto no existe. Y lleva tope de 18 cifras
+       (PatronesRuta::ID): `whereNumber` dejaba pasar un id de 20 cifras que
+       desbordaba el bigint de PostgreSQL y tambien terminaba en 500. */
     Route::apiResource('productos', ProductoController::class)
         ->only(['index', 'show'])
-        ->whereNumber('producto');
-    Route::apiResource('categorias', CategoriaController::class)->only(['index', 'show']);
-    Route::apiResource('subcategorias', SubcategoriaController::class)->only(['index', 'show']);
+        ->where(['producto' => PatronesRuta::ID]);
+    Route::apiResource('categorias', CategoriaController::class)->only(['index', 'show'])
+        ->where(['categoria' => PatronesRuta::ID]);
+    Route::apiResource('subcategorias', SubcategoriaController::class)->only(['index', 'show'])
+        ->where(['subcategoria' => PatronesRuta::ID]);
     Route::apiResource('proveedores', ProveedorController::class)->only(['index', 'show'])->middleware(['auth:sanctum', 'admin']);
     Route::apiResource('compras', CompraController::class)->only(['index', 'show'])->middleware(['auth:sanctum', 'admin']);
     Route::get('digemid-catalogo/alertas-cumplimiento', [DigemidCatalogoController::class, 'alertasCumplimiento']);
-    Route::apiResource('digemid-catalogo', DigemidCatalogoController::class)->only(['index', 'show']);
+    Route::apiResource('digemid-catalogo', DigemidCatalogoController::class)->only(['index', 'show'])
+        ->where(['digemid_catalogo' => PatronesRuta::ID]);
 
 });
 
@@ -567,7 +573,7 @@ Route::middleware(['auth:sanctum', 'admin', 'throttle:api', 'audit.critical'])->
 
     // Admin mutation routes
     Route::post('productos', [ProductoController::class, 'store']);
-    /* Mismo `whereNumber` que en las de lectura, y por dos motivos.
+    /* Misma restriccion numerica que en las de lectura, y por dos motivos.
        El evidente: un identificador que no es un numero revienta el casteo de
        PostgreSQL con un 500 en lugar de devolver 404.
        El que no se ve: mientras ESTAS rutas acepten cualquier cadena, la URI
@@ -575,20 +581,20 @@ Route::middleware(['auth:sanctum', 'admin', 'throttle:api', 'audit.critical'])->
        esa direccion devuelve 405 «metodo no permitido» en vez del 404 que
        corresponde. Restringir solo las de lectura arreglaba el 500 y dejaba
        el 405. */
-    Route::put('productos/{producto}', [ProductoController::class, 'update'])->whereNumber('producto');
-    Route::patch('productos/{producto}', [ProductoController::class, 'update'])->whereNumber('producto');
-    Route::delete('productos/{producto}', [ProductoController::class, 'destroy'])->whereNumber('producto');
+    Route::put('productos/{producto}', [ProductoController::class, 'update'])->where('producto', PatronesRuta::ID);
+    Route::patch('productos/{producto}', [ProductoController::class, 'update'])->where('producto', PatronesRuta::ID);
+    Route::delete('productos/{producto}', [ProductoController::class, 'destroy'])->where('producto', PatronesRuta::ID);
     Route::post('productos/bulk', [ProductoController::class, 'bulkStore']);
 
     Route::post('categorias', [CategoriaController::class, 'store']);
-    Route::put('categorias/{categoria}', [CategoriaController::class, 'update']);
-    Route::patch('categorias/{categoria}', [CategoriaController::class, 'update']);
-    Route::delete('categorias/{categoria}', [CategoriaController::class, 'destroy']);
+    Route::put('categorias/{categoria}', [CategoriaController::class, 'update'])->where('categoria', PatronesRuta::ID);
+    Route::patch('categorias/{categoria}', [CategoriaController::class, 'update'])->where('categoria', PatronesRuta::ID);
+    Route::delete('categorias/{categoria}', [CategoriaController::class, 'destroy'])->where('categoria', PatronesRuta::ID);
 
     Route::post('subcategorias', [SubcategoriaController::class, 'store']);
-    Route::put('subcategorias/{subcategoria}', [SubcategoriaController::class, 'update']);
-    Route::patch('subcategorias/{subcategoria}', [SubcategoriaController::class, 'update']);
-    Route::delete('subcategorias/{subcategoria}', [SubcategoriaController::class, 'destroy']);
+    Route::put('subcategorias/{subcategoria}', [SubcategoriaController::class, 'update'])->where('subcategoria', PatronesRuta::ID);
+    Route::patch('subcategorias/{subcategoria}', [SubcategoriaController::class, 'update'])->where('subcategoria', PatronesRuta::ID);
+    Route::delete('subcategorias/{subcategoria}', [SubcategoriaController::class, 'destroy'])->where('subcategoria', PatronesRuta::ID);
 
     Route::post('proveedores', [ProveedorController::class, 'store']);
     Route::put('proveedores/{proveedor}', [ProveedorController::class, 'update'])->whereNumber('proveedor');
@@ -604,9 +610,9 @@ Route::middleware(['auth:sanctum', 'admin', 'throttle:api', 'audit.critical'])->
 
     Route::post('digemid-catalogo/import', [DigemidCatalogoController::class, 'import']);
     Route::post('digemid-catalogo', [DigemidCatalogoController::class, 'store']);
-    Route::put('digemid-catalogo/{digemid_catalogo}', [DigemidCatalogoController::class, 'update']);
-    Route::patch('digemid-catalogo/{digemid_catalogo}', [DigemidCatalogoController::class, 'update']);
-    Route::delete('digemid-catalogo/{digemid_catalogo}', [DigemidCatalogoController::class, 'destroy']);
+    Route::put('digemid-catalogo/{digemid_catalogo}', [DigemidCatalogoController::class, 'update'])->where('digemid_catalogo', PatronesRuta::ID);
+    Route::patch('digemid-catalogo/{digemid_catalogo}', [DigemidCatalogoController::class, 'update'])->where('digemid_catalogo', PatronesRuta::ID);
+    Route::delete('digemid-catalogo/{digemid_catalogo}', [DigemidCatalogoController::class, 'destroy'])->where('digemid_catalogo', PatronesRuta::ID);
 
     // La exportacion consolida informacion comercial y financiera de toda la
     // botica: se restringe al rol administrador, no solo a estar autenticado.
