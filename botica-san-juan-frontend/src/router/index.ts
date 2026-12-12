@@ -1,4 +1,5 @@
 import { createRouter, createWebHistory } from 'vue-router'
+import { activarRecargaTrasDespliegue } from './recargaTrasDespliegue'
 import { useAuthStore } from '../stores/auth'
 
 const router = createRouter({
@@ -378,5 +379,9 @@ router.beforeEach((to, from, next) => {
     next()
   }
 })
+
+/* Tras un despliegue en Vercel, una pestaña abierta pide pantallas que ya no
+   existen. Ver recargaTrasDespliegue.ts. */
+activarRecargaTrasDespliegue(router)
 
 export default router
