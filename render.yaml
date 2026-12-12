@@ -124,6 +124,8 @@ services:
       # el seeder. Si no coinciden, el arranque omite las cuentas en silencio.
       - key: DEMO_ADMIN_PASSWORD
         sync: false             # cuenta de demostracion, DNI 10000001
+      - key: PAGOS_MOVILES_WEBHOOK_SECRET
+        sync: false             # token de MacroDroid para avisos de Yape/Plin (openssl rand -hex 32)
       - key: DEMO_CLIENTE_PASSWORD
         sync: false             # cuenta de demostracion, DNI 10000002
 

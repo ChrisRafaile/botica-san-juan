@@ -367,6 +367,7 @@ class PosController extends Controller
             'pagos.*.monto'            => ['nullable', 'numeric', 'min:0.01'],
             'pagos.*.monto_recibido'   => ['nullable', 'numeric', 'min:0'],
             'pagos.*.referencia'       => ['nullable', 'string', 'max:60'],
+            'pagos.*.notificacion_id'  => ['nullable', 'integer', 'min:1', 'max:999999999999999999'],
         ]);
 
         /* Si la caja ya cobró esta misma venta, se devuelve la que existe en
@@ -588,6 +589,9 @@ class PosController extends Controller
                 'monto_recibido' => $p->monto_recibido !== null ? (float) $p->monto_recibido : null,
                 'vuelto'         => $p->vuelto !== null ? (float) $p->vuelto : null,
                 'referencia'     => $p->referencia,
+                'remitente'      => $p->remitente,
+                'codigo_seguridad' => $p->codigo_seguridad,
+                'pago_movil_vinculado' => $p->notificacion_pago_movil_id !== null,
             ]),
             'fecha'              => $pedido->fecha?->toIso8601String(),
             'origen'             => $pedido->origen,

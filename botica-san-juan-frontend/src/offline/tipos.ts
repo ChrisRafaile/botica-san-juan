@@ -43,6 +43,8 @@ export interface PagoLocal {
   monto?: number
   monto_recibido?: number
   referencia?: string
+  /** Aviso real de Yape/Plin elegido en la caja (notificaciones_pago_movil). */
+  notificacion_id?: number
 }
 
 /** La nota de venta es interna: se numera e imprime, pero no va a la SUNAT. */

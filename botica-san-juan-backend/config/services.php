@@ -101,6 +101,16 @@ return [
         'timeout' => env('IZIPAY_TIMEOUT', 20),
     ],
 
+    /* Avisos de Yape y Plin que reenvía el celular de la botica (MacroDroid)
+       a POST /api/webhooks/pagos-moviles. El secreto viaja en la cabecera
+       X-Webhook-Token. Sin secreto configurado el webhook rechaza todo: nunca
+       se acepta una notificación sin autenticar. */
+    'pagos_moviles' => [
+        'webhook_secret' => env('PAGOS_MOVILES_WEBHOOK_SECRET'),
+        // Ventana que el POS mira para ofrecer pagos recién llegados.
+        'ventana_minutos' => (int) env('PAGOS_MOVILES_VENTANA_MINUTOS', 15),
+    ],
+
     /* Consulta de DNI (RENIEC) y RUC (SUNAT) para autocompletar clientes.
        Decolecta es el servicio que antes se llamaba apis.net.pe; el token se
        genera en decolecta.com/profile. Sin token la consulta responde 503 y

@@ -27,7 +27,7 @@
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import {
   Search, ShoppingCart, Trash2, User, Receipt, TriangleAlert,
-  Package, X, CircleCheck, Keyboard, Loader, QrCode, Printer, ScanBarcode, Pencil,
+  Package, X, CircleCheck, Keyboard, Loader, QrCode, Printer, ScanBarcode, Pencil, Smartphone,
 } from 'lucide-vue-next'
 import {
   usePuntoVenta, MEDIOS_PAGO, daVuelto, precioDeLinea,
@@ -49,6 +49,10 @@ import { imprimirTicketDeComprobante, imprimirTicketDeNotaVenta } from '../servi
 import { mensajeDeError } from '@/services/impresionNativa'
 import { esEscritorio } from '@/services/impresionNativa'
 import { cobrosConQr, obtenerMediosQr, type MediosQr } from '../services/mediosPagoQr'
+import {
+  coincideConTotal, descartarPagoMovil, haceCuanto, ETIQUETA_BILLETERA, type PagoMovilReciente,
+} from '../services/pagosMoviles'
+import { usePagosMovilesRecientes } from '../composables/usePagosMovilesRecientes'
 import { urlDeMedia } from '@/utils/media'
 import ImagenConRespaldo from '@/components/ImagenConRespaldo.vue'
 import api from '@/services/api'
@@ -219,6 +223,82 @@ async function cargarMediosQr() {
   }
 }
 
+/* ---------------------------------------------------------------------------
+   Avisos reales de Yape y Plin
+   ---------------------------------------------------------------------------
+   El celular de la botica reenvía cada notificación de pago al servidor y la
+   caja los muestra aquí. Elegir uno al cobrar deja la venta vinculada a ese
+   pago (remitente y código de seguridad incluidos).
+
+   REGLA: el aviso es una ayuda, nunca un requisito. Si el celular se queda
+   sin batería o sin datos, no llega nada y se cobra exactamente igual que
+   antes. Nada de lo que hay aquí entra en `cobroValido`.
+*/
+const pagosMoviles = usePagosMovilesRecientes()
+/** Aviso elegido para vincular en el cobro abierto. */
+const pagoMovilElegido = ref<number | null>(null)
+/** Aviso pulsado fuera del cobro: se aplica al abrir el panel. */
+const intencionPagoMovil = ref<PagoMovilReciente | null>(null)
+
+/** Lo que cubre la línea pagada con billetera en el cobro abierto. */
+const importeBilletera = computed(() => {
+  if (esBilletera(medioElegido.value)) return importePrimero.value
+  if (dividir.value && esBilletera(medioSecundario.value)) return importeSegundo.value
+  return 0
+})
+
+const hayBilleteraEnCobro = computed(() => importeBilletera.value > 0)
+
+/** Avisos coherentes con el carrito: monto exacto al total de la venta. */
+function coincideConCarrito(pago: Pick<PagoMovilReciente, 'monto'>): boolean {
+  return lineas.value.length > 0 && coincideConTotal(pago, totales.value.total)
+}
+
+/** Si solo un aviso cuadra con lo que se cobra por billetera, se propone él. */
+function proponerPagoMovil(): void {
+  if (pagoMovilElegido.value !== null || !hayBilleteraEnCobro.value) return
+  const candidatos = pagosMoviles.pagos.value.filter((p) => coincideConTotal(p, importeBilletera.value))
+  if (candidatos.length === 1) pagoMovilElegido.value = candidatos[0]!.id
+}
+
+watch([medioElegido, medioSecundario, dividir], () => {
+  if (!panelCobro.value) return
+  if (!hayBilleteraEnCobro.value) {
+    pagoMovilElegido.value = null
+    return
+  }
+  proponerPagoMovil()
+})
+
+/* Un aviso que llega con el cobro ya abierto también se propone. */
+watch(() => pagosMoviles.pagos.value.map((p) => p.id).join(','), () => {
+  if (panelCobro.value) proponerPagoMovil()
+})
+
+function elegirPagoMovil(id: number | null): void {
+  pagoMovilElegido.value = pagoMovilElegido.value === id ? null : id
+}
+
+/** «Usar al cobrar» desde el aviso flotante. */
+function usarPagoMovil(pago: PagoMovilReciente): void {
+  if (lineas.value.length === 0) {
+    notifyError('Venta vacía', 'Agrega los productos y luego elige el pago recibido.')
+    return
+  }
+  intencionPagoMovil.value = pago
+  void cobrar()
+}
+
+async function descartarAviso(pago: PagoMovilReciente): Promise<void> {
+  pagosMoviles.ocultar(pago.id)
+  try {
+    await descartarPagoMovil(pago.id)
+    pagosMoviles.quitar(pago.id)
+  } catch {
+    /* Si falla, queda oculto en esta caja y sigue elegible al cobrar. */
+  }
+}
+
 /** Billetes habituales, para no teclear el importe recibido. */
 const atajosEfectivo = computed(() => {
   const t = importePrimero.value
@@ -278,6 +358,15 @@ function abrirCobro(): void {
   medioSecundario.value = 'yape'
   montoPrimero.value = null
   tipoComprobante.value = 'boleta'
+  pagoMovilElegido.value = null
+
+  /* Viene de «Usar al cobrar»: el medio y el aviso ya están decididos. */
+  if (intencionPagoMovil.value !== null) {
+    medioElegido.value = intencionPagoMovil.value.billetera
+    pagoMovilElegido.value = intencionPagoMovil.value.id
+    intencionPagoMovil.value = null
+  }
+
   panelCobro.value = true
 
   nextTick(() => campoRecibido.value?.focus())
@@ -295,9 +384,19 @@ function armarPagos(): LineaPago[] {
 
   if (referenciaPago.value.trim()) primero.referencia = referenciaPago.value.trim()
 
+  /* El aviso va en la línea pagada con billetera. Si el servidor no puede
+     vincularlo (ya usado, monto distinto), registra la venta igual. */
+  const aviso = hayBilleteraEnCobro.value ? pagoMovilElegido.value : null
+  if (aviso !== null && esBilletera(medioElegido.value)) primero.notificacion_id = aviso
+
   if (!dividir.value) return [primero]
 
-  return [primero, { medio: medioSecundario.value, monto: importeSegundo.value }]
+  const segundo: LineaPago = { medio: medioSecundario.value, monto: importeSegundo.value }
+  if (aviso !== null && !esBilletera(medioElegido.value) && esBilletera(medioSecundario.value)) {
+    segundo.notificacion_id = aviso
+  }
+
+  return [primero, segundo]
 }
 
 /* ---------------------------------------------------------------------------
@@ -592,6 +691,12 @@ async function confirmarCobro(confirmarParcial = false) {
 
     panelCobro.value = false
     confirmacionParcial.value = null
+
+    if (pagoMovilElegido.value !== null) {
+      pagosMoviles.quitar(pagoMovilElegido.value)
+      pagoMovilElegido.value = null
+      void pagosMoviles.refrescar()
+    }
 
     if (resultado.via === 'servidor') {
       const venta = resultado.venta as { id: number; total: number }
@@ -2049,6 +2154,61 @@ const etiquetaForma: Record<string, string> = {
               </div>
             </div>
 
+            <!-- Avisos reales de Yape / Plin para vincular (opcional) -->
+            <fieldset
+              v-if="hayBilleteraEnCobro"
+              class="mt-4 rounded-xl border border-borde-sutil p-3"
+              data-prueba="pagos-moviles-cobro"
+            >
+              <legend class="px-1 text-xs font-medium uppercase tracking-wide text-texto-terciario">
+                Pagos recibidos en el celular
+              </legend>
+
+              <p
+                v-if="pagosMoviles.pagos.value.length === 0"
+                class="text-sm text-texto-secundario"
+              >
+                Aún no llega ningún aviso. Puedes cobrar igual.
+              </p>
+
+              <ul v-else class="space-y-2">
+                <li v-for="pago in pagosMoviles.pagos.value.slice(0, 5)" :key="pago.id">
+                  <button
+                    type="button"
+                    class="flex w-full items-center justify-between gap-3 rounded-lg border px-3 py-2 text-left text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-anillo-foco"
+                    :class="pagoMovilElegido === pago.id
+                      ? 'border-botica-600 bg-botica-50 dark:bg-botica-500/15'
+                      : 'border-borde-sutil hover:bg-superficie-hundida'"
+                    :aria-pressed="pagoMovilElegido === pago.id"
+                    :data-prueba="`pago-movil-${pago.id}`"
+                    @click="elegirPagoMovil(pago.id)"
+                  >
+                    <span class="min-w-0">
+                      <span class="font-semibold tabular-nums text-texto-primario">
+                        {{ ETIQUETA_BILLETERA[pago.billetera] }} · {{ soles(pago.monto) }}
+                      </span>
+                      <span class="block truncate text-xs text-texto-secundario">
+                        {{ pago.remitente ?? 'Remitente no indicado' }}
+                        <template v-if="pago.codigo_seguridad"> · Código {{ pago.codigo_seguridad }}</template>
+                        · {{ haceCuanto(pago.segundos_transcurridos) }}
+                      </span>
+                    </span>
+                    <BoticaBadge
+                      v-if="coincideConTotal(pago, importeBilletera)"
+                      tono="vigente"
+                      :punto="true"
+                    >
+                      Coincide con el total
+                    </BoticaBadge>
+                  </button>
+                </li>
+              </ul>
+
+              <p class="mt-2 text-xs text-texto-terciario">
+                Opcional. Si el aviso no llegó (celular sin batería o sin datos), cobra igual.
+              </p>
+            </fieldset>
+
             <!-- Tarjeta / billetera: referencia para conciliar -->
             <div v-if="!daVuelto(medioElegido)" class="mt-4">
               <label
@@ -2195,5 +2355,65 @@ const etiquetaForma: Record<string, string> = {
         </div>
       </Transition>
     </Teleport>
+    <!-- ============ Aviso discreto de pagos Yape / Plin ==================== -->
+    <aside
+      v-if="!panelCobro && pagosMoviles.enAviso.value.length > 0"
+      class="fixed bottom-4 right-4 z-40 w-80 max-w-[calc(100vw-2rem)] space-y-2"
+      role="status"
+      aria-live="polite"
+      aria-label="Pagos recibidos en el celular"
+      data-prueba="aviso-pagos-moviles"
+    >
+      <div
+        v-for="pago in pagosMoviles.enAviso.value"
+        :key="pago.id"
+        class="rounded-xl border border-borde-sutil bg-superficie-flotante p-3 shadow-lg"
+      >
+        <div class="flex items-start gap-3">
+          <Smartphone class="mt-0.5 size-5 shrink-0 text-texto-marca" aria-hidden="true" />
+          <div class="min-w-0 flex-1">
+            <p class="text-sm font-semibold tabular-nums text-texto-primario">
+              {{ ETIQUETA_BILLETERA[pago.billetera] }} · {{ soles(pago.monto) }}
+            </p>
+            <p class="truncate text-xs text-texto-secundario">
+              {{ pago.remitente ?? 'Remitente no indicado' }}
+            </p>
+            <p class="text-xs text-texto-terciario">
+              <template v-if="pago.codigo_seguridad">Código <strong class="font-semibold text-texto-secundario">{{ pago.codigo_seguridad }}</strong> · </template>
+              {{ haceCuanto(pago.segundos_transcurridos) }}
+            </p>
+            <BoticaBadge
+              v-if="coincideConCarrito(pago)"
+              tono="vigente"
+              :punto="true"
+              class="mt-1.5"
+            >
+              Coincide con el total
+            </BoticaBadge>
+          </div>
+          <button
+            type="button"
+            class="rounded p-1 text-texto-terciario hover:bg-superficie-hundida focus-visible:outline-2 focus-visible:outline-anillo-foco"
+            :aria-label="`Cerrar aviso de ${soles(pago.monto)}`"
+            @click="pagosMoviles.ocultar(pago.id)"
+          >
+            <X class="size-4" aria-hidden="true" />
+          </button>
+        </div>
+        <div class="mt-2 flex justify-end gap-2">
+          <BoticaButton tamano="sm" variante="fantasma" @click="descartarAviso(pago)">
+            No es de una venta
+          </BoticaButton>
+          <BoticaButton
+            tamano="sm"
+            :variante="coincideConCarrito(pago) ? 'primario' : 'secundario'"
+            :data-prueba="`usar-pago-movil-${pago.id}`"
+            @click="usarPagoMovil(pago)"
+          >
+            Usar al cobrar
+          </BoticaButton>
+        </div>
+      </div>
+    </aside>
   </div>
 </template>

@@ -59,6 +59,7 @@ class SincronizacionController extends Controller
             'ventas.*.pagos.*.monto'           => ['nullable', 'numeric', 'min:0.01'],
             'ventas.*.pagos.*.monto_recibido'  => ['nullable', 'numeric', 'min:0'],
             'ventas.*.pagos.*.referencia'      => ['nullable', 'string', 'max:60'],
+            'ventas.*.pagos.*.notificacion_id' => ['nullable', 'integer', 'min:1', 'max:999999999999999999'],
         ]);
 
         /* `producto_id` se valida como entero y no con `exists:productos,id`

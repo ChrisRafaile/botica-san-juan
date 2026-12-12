@@ -28,6 +28,8 @@ use App\Http\Controllers\ConfiguracionFiscalController;
 use App\Http\Controllers\MediosPagoQrController;
 use App\Http\Controllers\NotificacionController;
 use App\Http\Controllers\PosController;
+use App\Http\Controllers\PagoMovilPosController;
+use App\Http\Controllers\PagoMovilWebhookController;
 use App\Support\PatronesRuta;
 use App\Http\Controllers\SincronizacionController;
 use App\Http\Controllers\PedidoDetalleController;
@@ -454,6 +456,12 @@ Route::post(
 )->where('secreto', '[A-Za-z0-9\-_]{8,120}')
  ->middleware('throttle:api');
 
+// Avisos de Yape y Plin reenviados por el celular de la botica (MacroDroid).
+// Sin sesion por necesidad; lo protege el secreto de X-Webhook-Token, que el
+// controlador compara con hash_equals. Ver PagoMovilWebhookController.
+Route::post('webhooks/pagos-moviles', [PagoMovilWebhookController::class, 'recibir'])
+    ->middleware('throttle:webhook-pagos-moviles');
+
 // Documentos tributarios: exponen nombre y documento de identidad del cliente,
 // de modo que su lectura exige identidad. Antes eran de acceso anonimo.
 //
@@ -673,6 +681,11 @@ Route::middleware(['auth:sanctum', 'admin', 'throttle:api'])->prefix('pos')->gro
     /* La caja lo pide al abrirse para despertar al firmante en Render antes
        del primer cobro. Ver SunatClient::precalentar. */
     Route::get('/precalentar-sunat', [PosController::class, 'precalentarSunat']);
+    /* Avisos reales de Yape y Plin para vincular al cobro. Ver
+       PagoMovilPosController. */
+    Route::get('/pagos-moviles/recientes', [PagoMovilPosController::class, 'recientes']);
+    Route::post('/pagos-moviles/{notificacion}/descartar', [PagoMovilPosController::class, 'descartar'])
+        ->where('notificacion', PatronesRuta::ID);
 });
 
 /* Clientes de mostrador (DNI / RUC / CE) con consulta a RENIEC / SUNAT. El

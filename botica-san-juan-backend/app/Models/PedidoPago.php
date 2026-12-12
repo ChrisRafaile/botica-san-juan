@@ -18,6 +18,7 @@ class PedidoPago extends Model
 
     protected $fillable = [
         'pedido_id', 'medio', 'monto', 'monto_recibido', 'vuelto', 'referencia',
+        'remitente', 'codigo_seguridad', 'notificacion_pago_movil_id',
     ];
 
     protected function casts(): array

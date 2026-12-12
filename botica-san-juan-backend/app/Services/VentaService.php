@@ -4,12 +4,14 @@ namespace App\Services;
 
 use App\Exceptions\VentaSinStockException;
 use App\Models\IncidenciaVenta;
+use App\Models\NotificacionPagoMovil;
 use App\Models\Pedido;
 use App\Models\PedidoDetalle;
 use App\Models\PedidoDetalleLote;
 use App\Models\PedidoPago;
 use App\Models\Producto;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use RuntimeException;
 
 /**
@@ -389,6 +391,8 @@ class VentaService
         $suma = 0.0;
         $mediosVistos = [];
         $lineas = [];
+        /** @var array<int, NotificacionPagoMovil> $avisos */
+        $avisos = [];
 
         foreach ($pagos as $pago) {
             $medio = strtolower(trim((string) ($pago['medio'] ?? '')));
@@ -440,7 +444,7 @@ class VentaService
 
             $suma += $monto;
 
-            $lineas[] = [
+            $linea = [
                 'pedido_id'      => $pedido->id,
                 'medio'          => $medio,
                 'monto'          => $monto,
@@ -450,6 +454,16 @@ class VentaService
                     ? (trim((string) $pago['referencia']) ?: null)
                     : null,
             ];
+
+            $aviso = $this->avisoVinculable($pago, $medio, $monto, $avisos);
+            if ($aviso !== null) {
+                $avisos[$aviso->id] = $aviso;
+                $linea['remitente']                  = $aviso->remitente;
+                $linea['codigo_seguridad']           = $aviso->codigo_seguridad;
+                $linea['notificacion_pago_movil_id'] = $aviso->id;
+            }
+
+            $lineas[] = $linea;
         }
 
         /* Tolerancia de medio céntimo: es error de redondeo al sumar decimales,
@@ -464,9 +478,60 @@ class VentaService
             PedidoPago::create($linea);
         }
 
+        foreach ($avisos as $aviso) {
+            $aviso->update([
+                'estado'    => NotificacionPagoMovil::VINCULADO,
+                'pedido_id' => $pedido->id,
+            ]);
+        }
+
         $unicos = array_values(array_unique($mediosVistos));
 
         return count($unicos) === 1 ? $unicos[0] : 'mixto';
+    }
+
+    /**
+     * El aviso de Yape o Plin que el vendedor eligió para esta línea, si se
+     * puede vincular.
+     *
+     * NUNCA BLOQUEA EL COBRO. Si el aviso ya se usó en otra venta, se
+     * descartó, no existe o su monto no coincide con el de la línea, la venta
+     * se registra igual, solo que sin vínculo. El celular puede quedarse sin
+     * batería o sin datos y el cobro no puede depender de él.
+     *
+     * Se bloquea la fila (`lockForUpdate`) para que dos cajas que eligen el
+     * mismo aviso a la vez no lo vinculen a dos ventas: la segunda espera,
+     * lo encuentra ya vinculado y sigue sin él.
+     *
+     * @param  array<int, NotificacionPagoMovil>  $yaElegidos
+     */
+    private function avisoVinculable(array $pago, string $medio, float $monto, array $yaElegidos): ?NotificacionPagoMovil
+    {
+        $id = $pago['notificacion_id'] ?? null;
+
+        if ($id === null || ! in_array($medio, ['yape', 'plin'], true)) {
+            return null;
+        }
+
+        $id = (int) $id;
+        if ($id <= 0 || isset($yaElegidos[$id])) {
+            return null;
+        }
+
+        $aviso = NotificacionPagoMovil::whereKey($id)->lockForUpdate()->first();
+
+        if ($aviso === null
+            || $aviso->estado !== NotificacionPagoMovil::PENDIENTE
+            || abs((float) $aviso->monto - $monto) > 0.005) {
+            Log::notice('Pago móvil no vinculado a la venta', [
+                'notificacion_id' => $id,
+                'estado'          => $aviso?->estado,
+            ]);
+
+            return null;
+        }
+
+        return $aviso;
     }
 
     private function registrarIncidencia(

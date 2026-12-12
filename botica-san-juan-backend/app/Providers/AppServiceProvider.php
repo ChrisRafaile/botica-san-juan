@@ -120,6 +120,16 @@ class AppServiceProvider extends ServiceProvider
             ];
         });
 
+        /* Webhook de avisos de Yape y Plin. Un solo celular manda, a lo sumo,
+           unas cuantas notificaciones por minuto incluso en hora punta; el
+           tope frena a quien intente adivinar el token a fuerza de peticiones. */
+        RateLimiter::for('webhook-pagos-moviles', function (Request $request) {
+            return [
+                Limit::perMinute(30)->by('webhook-pm|'.$request->ip()),
+                Limit::perHour(600)->by('webhook-pm|'.$request->ip()),
+            ];
+        });
+
         /* Limitador para operaciones de pago, cancelación y simulación. */
         RateLimiter::for('pagos', function (Request $request) {
             $clave = $request->user()?->id ?: $request->ip();

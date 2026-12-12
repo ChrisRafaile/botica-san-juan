@@ -103,6 +103,8 @@ export interface LineaPago {
   monto_recibido?: number
   /** Últimos 4 de la tarjeta, código de operación de Yape/Plin. */
   referencia?: string
+  /** Aviso real de Yape/Plin que el vendedor vinculó al cobro. */
+  notificacion_id?: number
 }
 
 export const MEDIOS_PAGO: { valor: MedioPago; etiqueta: string; atajo: string }[] = [
