@@ -2,7 +2,7 @@
     "openapi": "3.1.0",
     "info": {
         "title": "API Botica San Juan",
-        "version": "0.13.0",
+        "version": "0.14.0",
         "description": "Servicios del sistema de gesti\u00f3n de la Botica San Juan: cat\u00e1logo, inventario, punto de venta, pedidos del portal, sincronizaci\u00f3n de ventas en contingencia y facturaci\u00f3n electr\u00f3nica. Las rutas protegidas esperan un token Bearer emitido por /api/login."
     },
     "servers": [
@@ -3817,7 +3817,7 @@
                 "security": []
             },
             "put": {
-                "operationId": "categoria.update_122",
+                "operationId": "categoria.update_123",
                 "tags": [
                     "Categoria"
                 ],
@@ -3860,7 +3860,7 @@
                 }
             },
             "patch": {
-                "operationId": "categoria.update_123",
+                "operationId": "categoria.update_124",
                 "tags": [
                     "Categoria"
                 ],
@@ -5536,7 +5536,7 @@
                 }
             },
             "put": {
-                "operationId": "compra.update_134",
+                "operationId": "compra.update_135",
                 "tags": [
                     "Compra"
                 ],
@@ -5790,7 +5790,7 @@
                 }
             },
             "patch": {
-                "operationId": "compra.update_135",
+                "operationId": "compra.update_136",
                 "tags": [
                     "Compra"
                 ],
@@ -8093,7 +8093,7 @@
                 "security": []
             },
             "put": {
-                "operationId": "digemidCatalogo.update_140",
+                "operationId": "digemidCatalogo.update_141",
                 "tags": [
                     "DigemidCatalogo"
                 ],
@@ -8179,7 +8179,7 @@
                 }
             },
             "patch": {
-                "operationId": "digemidCatalogo.update_141",
+                "operationId": "digemidCatalogo.update_142",
                 "tags": [
                     "DigemidCatalogo"
                 ],
@@ -11968,6 +11968,314 @@
                 "security": []
             }
         },
+        "/pos/pagos-moviles/recientes": {
+            "get": {
+                "operationId": "pagoMovilPos.recientes",
+                "tags": [
+                    "PagoMovilPos"
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "id": {
+                                                        "type": "integer"
+                                                    },
+                                                    "billetera": {
+                                                        "type": "string"
+                                                    },
+                                                    "monto": {
+                                                        "type": "number"
+                                                    },
+                                                    "remitente": {
+                                                        "type": [
+                                                            "string",
+                                                            "null"
+                                                        ]
+                                                    },
+                                                    "codigo_seguridad": {
+                                                        "type": [
+                                                            "string",
+                                                            "null"
+                                                        ]
+                                                    },
+                                                    "recibido_en": {
+                                                        "type": "string"
+                                                    },
+                                                    "segundos_transcurridos": {}
+                                                },
+                                                "required": [
+                                                    "id",
+                                                    "billetera",
+                                                    "monto",
+                                                    "remitente",
+                                                    "codigo_seguridad",
+                                                    "recibido_en",
+                                                    "segundos_transcurridos"
+                                                ]
+                                            }
+                                        },
+                                        "ventana_minutos": {}
+                                    },
+                                    "required": [
+                                        "data",
+                                        "ventana_minutos"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/pos/pagos-moviles/{notificacion}/descartar": {
+            "post": {
+                "operationId": "pagoMovilPos.descartar",
+                "summary": "Quita un aviso de la lista de la caja (p. ej., un pago de prueba o uno\nque no corresponde a una venta). No borra la fila: queda como descartado",
+                "tags": [
+                    "PagoMovilPos"
+                ],
+                "parameters": [
+                    {
+                        "name": "notificacion",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "id": {
+                                            "type": "integer"
+                                        },
+                                        "estado": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "required": [
+                                        "id",
+                                        "estado"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "const": "Ese pago ya no est\u00e1 pendiente."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/webhooks/pagos-moviles": {
+            "post": {
+                "operationId": "pagoMovilWebhook.recibir",
+                "tags": [
+                    "PagoMovilWebhook"
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "app": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "maxLength": 150
+                                    },
+                                    "titulo": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "maxLength": 300
+                                    },
+                                    "texto": {
+                                        "type": "string",
+                                        "maxLength": 1000
+                                    },
+                                    "texto_largo": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "description": "Texto ampliado ({not_text_big} en MacroDroid). Algunas apps\nrecortan el texto corto y dejan el c\u00f3digo de seguridad solo\nen el ampliado.",
+                                        "maxLength": 2000
+                                    },
+                                    "recibido_en": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ]
+                                    }
+                                },
+                                "required": [
+                                    "texto"
+                                ]
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "guardado": {
+                                            "type": "boolean"
+                                        },
+                                        "id": {
+                                            "type": "integer"
+                                        },
+                                        "billetera": {
+                                            "type": "string"
+                                        },
+                                        "monto": {
+                                            "type": "number"
+                                        }
+                                    },
+                                    "required": [
+                                        "guardado",
+                                        "id",
+                                        "billetera",
+                                        "monto"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "anyOf": [
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "guardado": {
+                                                    "type": "boolean"
+                                                },
+                                                "duplicado": {
+                                                    "type": "boolean"
+                                                }
+                                            },
+                                            "required": [
+                                                "guardado",
+                                                "duplicado"
+                                            ]
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "guardado": {
+                                                    "type": "boolean"
+                                                },
+                                                "duplicado": {
+                                                    "type": "boolean"
+                                                },
+                                                "id": {
+                                                    "type": "integer"
+                                                }
+                                            },
+                                            "required": [
+                                                "guardado",
+                                                "duplicado",
+                                                "id"
+                                            ]
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "guardado": {
+                                                    "type": "boolean"
+                                                },
+                                                "motivo": {
+                                                    "type": "string",
+                                                    "const": "No es un pago recibido de Yape o Plin."
+                                                }
+                                            },
+                                            "required": [
+                                                "guardado",
+                                                "motivo"
+                                            ]
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "const": "No autorizado."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                },
+                "security": []
+            }
+        },
         "/pedidos/confirmar": {
             "post": {
                 "operationId": "pedido.confirmar",
@@ -14616,6 +14924,14 @@
                                                         "null"
                                                     ],
                                                     "maxLength": 60
+                                                },
+                                                "notificacion_id": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ],
+                                                    "minimum": 1,
+                                                    "maximum": 1.0e+18
                                                 }
                                             },
                                             "required": [
@@ -14684,6 +15000,15 @@
                                                             },
                                                             "referencia": {
                                                                 "type": "string"
+                                                            },
+                                                            "remitente": {
+                                                                "type": "string"
+                                                            },
+                                                            "codigo_seguridad": {
+                                                                "type": "string"
+                                                            },
+                                                            "pago_movil_vinculado": {
+                                                                "type": "boolean"
                                                             }
                                                         },
                                                         "required": [
@@ -14692,7 +15017,10 @@
                                                             "monto",
                                                             "monto_recibido",
                                                             "vuelto",
-                                                            "referencia"
+                                                            "referencia",
+                                                            "remitente",
+                                                            "codigo_seguridad",
+                                                            "pago_movil_vinculado"
                                                         ]
                                                     }
                                                 },
@@ -15142,6 +15470,15 @@
                                                             },
                                                             "referencia": {
                                                                 "type": "string"
+                                                            },
+                                                            "remitente": {
+                                                                "type": "string"
+                                                            },
+                                                            "codigo_seguridad": {
+                                                                "type": "string"
+                                                            },
+                                                            "pago_movil_vinculado": {
+                                                                "type": "boolean"
                                                             }
                                                         },
                                                         "required": [
@@ -15150,7 +15487,10 @@
                                                             "monto",
                                                             "monto_recibido",
                                                             "vuelto",
-                                                            "referencia"
+                                                            "referencia",
+                                                            "remitente",
+                                                            "codigo_seguridad",
+                                                            "pago_movil_vinculado"
                                                         ]
                                                     }
                                                 },
@@ -15491,6 +15831,15 @@
                                                             },
                                                             "referencia": {
                                                                 "type": "string"
+                                                            },
+                                                            "remitente": {
+                                                                "type": "string"
+                                                            },
+                                                            "codigo_seguridad": {
+                                                                "type": "string"
+                                                            },
+                                                            "pago_movil_vinculado": {
+                                                                "type": "boolean"
                                                             }
                                                         },
                                                         "required": [
@@ -15499,7 +15848,10 @@
                                                             "monto",
                                                             "monto_recibido",
                                                             "vuelto",
-                                                            "referencia"
+                                                            "referencia",
+                                                            "remitente",
+                                                            "codigo_seguridad",
+                                                            "pago_movil_vinculado"
                                                         ]
                                                     }
                                                 },
@@ -16793,7 +17145,7 @@
                 "security": []
             },
             "put": {
-                "operationId": "producto.update_117",
+                "operationId": "producto.update_118",
                 "summary": "Update the specified resource in storage",
                 "tags": [
                     "Producto"
@@ -17034,7 +17386,7 @@
                 }
             },
             "patch": {
-                "operationId": "producto.update_118",
+                "operationId": "producto.update_119",
                 "summary": "Update the specified resource in storage",
                 "tags": [
                     "Producto"
@@ -17872,7 +18224,7 @@
                 }
             },
             "put": {
-                "operationId": "proveedor.update_130",
+                "operationId": "proveedor.update_131",
                 "tags": [
                     "Proveedor"
                 ],
@@ -17972,7 +18324,7 @@
                 }
             },
             "patch": {
-                "operationId": "proveedor.update_131",
+                "operationId": "proveedor.update_132",
                 "tags": [
                     "Proveedor"
                 ],
@@ -19674,6 +20026,14 @@
                                                                     "null"
                                                                 ],
                                                                 "maxLength": 60
+                                                            },
+                                                            "notificacion_id": {
+                                                                "type": [
+                                                                    "integer",
+                                                                    "null"
+                                                                ],
+                                                                "minimum": 1,
+                                                                "maximum": 1.0e+18
                                                             }
                                                         },
                                                         "required": [
@@ -20066,7 +20426,7 @@
                 "security": []
             },
             "put": {
-                "operationId": "subcategoria.update_126",
+                "operationId": "subcategoria.update_127",
                 "tags": [
                     "Subcategoria"
                 ],
@@ -20109,7 +20469,7 @@
                 }
             },
             "patch": {
-                "operationId": "subcategoria.update_127",
+                "operationId": "subcategoria.update_128",
                 "tags": [
                     "Subcategoria"
                 ],

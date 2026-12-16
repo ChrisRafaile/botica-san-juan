@@ -1,12 +1,12 @@
 {
     "sistema": "API Botica San Juan",
-    "version": "0.13.0",
-    "generado": "2026-12-11T15:07:58-05:00",
+    "version": "0.14.0",
+    "generado": "2026-12-16T13:09:19-05:00",
     "resumen": {
-        "dominios": 43,
-        "operaciones": 187,
-        "operaciones_con_token": 157,
-        "operaciones_publicas": 30
+        "dominios": 45,
+        "operaciones": 190,
+        "operaciones_con_token": 159,
+        "operaciones_publicas": 31
     },
     "dominios": {
         "AjusteInventario": [
@@ -195,13 +195,13 @@
                 "acceso": "publico"
             },
             {
-                "operacion": "categoria.update_122",
+                "operacion": "categoria.update_123",
                 "metodo": "PUT",
                 "ruta": "/api/categorias/{id}",
                 "acceso": "token Bearer"
             },
             {
-                "operacion": "categoria.update_123",
+                "operacion": "categoria.update_124",
                 "metodo": "PATCH",
                 "ruta": "/api/categorias/{id}",
                 "acceso": "token Bearer"
@@ -285,13 +285,13 @@
                 "acceso": "token Bearer"
             },
             {
-                "operacion": "compra.update_134",
+                "operacion": "compra.update_135",
                 "metodo": "PUT",
                 "ruta": "/api/compras/{id}",
                 "acceso": "token Bearer"
             },
             {
-                "operacion": "compra.update_135",
+                "operacion": "compra.update_136",
                 "metodo": "PATCH",
                 "ruta": "/api/compras/{id}",
                 "acceso": "token Bearer"
@@ -453,13 +453,13 @@
                 "acceso": "publico"
             },
             {
-                "operacion": "digemidCatalogo.update_140",
+                "operacion": "digemidCatalogo.update_141",
                 "metodo": "PUT",
                 "ruta": "/api/digemid-catalogo/{id}",
                 "acceso": "token Bearer"
             },
             {
-                "operacion": "digemidCatalogo.update_141",
+                "operacion": "digemidCatalogo.update_142",
                 "metodo": "PATCH",
                 "ruta": "/api/digemid-catalogo/{id}",
                 "acceso": "token Bearer"
@@ -660,6 +660,28 @@
                 "operacion": "Notificacion servidor a servidor de la pasarela",
                 "metodo": "POST",
                 "ruta": "/api/pagos/notificacion/{secreto}",
+                "acceso": "publico"
+            }
+        ],
+        "PagoMovilPos": [
+            {
+                "operacion": "pagoMovilPos.recientes",
+                "metodo": "GET",
+                "ruta": "/api/pos/pagos-moviles/recientes",
+                "acceso": "token Bearer"
+            },
+            {
+                "operacion": "Quita un aviso de la lista de la caja (p. ej., un pago de prueba o uno\nque no corresponde a una venta). No borra la fila: queda como descartado",
+                "metodo": "POST",
+                "ruta": "/api/pos/pagos-moviles/{notificacion}/descartar",
+                "acceso": "token Bearer"
+            }
+        ],
+        "PagoMovilWebhook": [
+            {
+                "operacion": "pagoMovilWebhook.recibir",
+                "metodo": "POST",
+                "ruta": "/api/webhooks/pagos-moviles",
                 "acceso": "publico"
             }
         ],
@@ -945,13 +967,13 @@
                 "acceso": "token Bearer"
             },
             {
-                "operacion": "proveedor.update_130",
+                "operacion": "proveedor.update_131",
                 "metodo": "PUT",
                 "ruta": "/api/proveedores/{id}",
                 "acceso": "token Bearer"
             },
             {
-                "operacion": "proveedor.update_131",
+                "operacion": "proveedor.update_132",
                 "metodo": "PATCH",
                 "ruta": "/api/proveedores/{id}",
                 "acceso": "token Bearer"
@@ -1083,13 +1105,13 @@
                 "acceso": "publico"
             },
             {
-                "operacion": "subcategoria.update_126",
+                "operacion": "subcategoria.update_127",
                 "metodo": "PUT",
                 "ruta": "/api/subcategorias/{id}",
                 "acceso": "token Bearer"
             },
             {
-                "operacion": "subcategoria.update_127",
+                "operacion": "subcategoria.update_128",
                 "metodo": "PATCH",
                 "ruta": "/api/subcategorias/{id}",
                 "acceso": "token Bearer"
