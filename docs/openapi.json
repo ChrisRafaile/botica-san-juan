@@ -2,7 +2,7 @@
     "openapi": "3.1.0",
     "info": {
         "title": "API Botica San Juan",
-        "version": "0.14.0",
+        "version": "0.15.0",
         "description": "Servicios del sistema de gesti\u00f3n de la Botica San Juan: cat\u00e1logo, inventario, punto de venta, pedidos del portal, sincronizaci\u00f3n de ventas en contingencia y facturaci\u00f3n electr\u00f3nica. Las rutas protegidas esperan un token Bearer emitido por /api/login."
     },
     "servers": [
@@ -151,6 +151,32 @@
                             "application/json": {
                                 "schema": {
                                     "type": "string"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": []
+            }
+        },
+        "/vivo": {
+            "get": {
+                "operationId": "sistema.vivo",
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "ok": {
+                                            "type": "boolean"
+                                        }
+                                    },
+                                    "required": [
+                                        "ok"
+                                    ]
                                 }
                             }
                         }
@@ -3817,7 +3843,7 @@
                 "security": []
             },
             "put": {
-                "operationId": "categoria.update_123",
+                "operationId": "categoria.update_124",
                 "tags": [
                     "Categoria"
                 ],
@@ -3860,7 +3886,7 @@
                 }
             },
             "patch": {
-                "operationId": "categoria.update_124",
+                "operationId": "categoria.update_125",
                 "tags": [
                     "Categoria"
                 ],
@@ -5536,7 +5562,7 @@
                 }
             },
             "put": {
-                "operationId": "compra.update_135",
+                "operationId": "compra.update_136",
                 "tags": [
                     "Compra"
                 ],
@@ -5790,7 +5816,7 @@
                 }
             },
             "patch": {
-                "operationId": "compra.update_136",
+                "operationId": "compra.update_137",
                 "tags": [
                     "Compra"
                 ],
@@ -8093,7 +8119,7 @@
                 "security": []
             },
             "put": {
-                "operationId": "digemidCatalogo.update_141",
+                "operationId": "digemidCatalogo.update_142",
                 "tags": [
                     "DigemidCatalogo"
                 ],
@@ -8179,7 +8205,7 @@
                 }
             },
             "patch": {
-                "operationId": "digemidCatalogo.update_142",
+                "operationId": "digemidCatalogo.update_143",
                 "tags": [
                     "DigemidCatalogo"
                 ],
@@ -17145,7 +17171,7 @@
                 "security": []
             },
             "put": {
-                "operationId": "producto.update_118",
+                "operationId": "producto.update_119",
                 "summary": "Update the specified resource in storage",
                 "tags": [
                     "Producto"
@@ -17386,7 +17412,7 @@
                 }
             },
             "patch": {
-                "operationId": "producto.update_119",
+                "operationId": "producto.update_120",
                 "summary": "Update the specified resource in storage",
                 "tags": [
                     "Producto"
@@ -18224,7 +18250,7 @@
                 }
             },
             "put": {
-                "operationId": "proveedor.update_131",
+                "operationId": "proveedor.update_132",
                 "tags": [
                     "Proveedor"
                 ],
@@ -18324,7 +18350,7 @@
                 }
             },
             "patch": {
-                "operationId": "proveedor.update_132",
+                "operationId": "proveedor.update_133",
                 "tags": [
                     "Proveedor"
                 ],
@@ -20426,7 +20452,7 @@
                 "security": []
             },
             "put": {
-                "operationId": "subcategoria.update_127",
+                "operationId": "subcategoria.update_128",
                 "tags": [
                     "Subcategoria"
                 ],
@@ -20469,7 +20495,7 @@
                 }
             },
             "patch": {
-                "operationId": "subcategoria.update_128",
+                "operationId": "subcategoria.update_129",
                 "tags": [
                     "Subcategoria"
                 ],
