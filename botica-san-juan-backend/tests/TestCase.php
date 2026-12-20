@@ -4,12 +4,30 @@ namespace Tests;
 
 use App\Models\Usuario;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
+use Illuminate\Support\Facades\Storage;
 
 abstract class TestCase extends BaseTestCase
 {
     // La limitacion de intentos se apoya en la cache. En pruebas, phpunit.xml
     // fija CACHE_STORE=array, por lo que cada caso arranca con la cache vacia
     // y no hace falta limpiarla manualmente.
+
+    /**
+     * Ninguna prueba sale a la nube. config/filesystems.php elige el disco de
+     * las fotos de producto según R2_BUCKET y R2_PUBLIC_URL, y un .env local
+     * con esas variables mandaba las subidas al bucket R2 real (y fallaba sin
+     * certificados CA). Las fotos van al disco `public`, que cada prueba
+     * falsea con Storage::fake('public'), y `productos_nube` queda falseado
+     * por si alguna lo pide. La prueba que necesite la nube la configura y la
+     * falsea ella misma (ver AlmacenImagenesProductosTest).
+     */
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        config(['filesystems.disco_imagenes_productos' => 'public']);
+        Storage::fake('productos_nube');
+    }
 
     /**
      * Crea un usuario administrador listo para autenticarse.

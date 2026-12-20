@@ -1,12 +1,12 @@
 {
     "sistema": "API Botica San Juan",
-    "version": "0.14.0",
-    "generado": "2026-12-16T13:09:19-05:00",
+    "version": "0.15.0",
+    "generado": "2026-12-19T20:17:34-05:00",
     "resumen": {
         "dominios": 45,
-        "operaciones": 190,
+        "operaciones": 191,
         "operaciones_con_token": 159,
-        "operaciones_publicas": 31
+        "operaciones_publicas": 32
     },
     "dominios": {
         "AjusteInventario": [
@@ -195,13 +195,13 @@
                 "acceso": "publico"
             },
             {
-                "operacion": "categoria.update_123",
+                "operacion": "categoria.update_124",
                 "metodo": "PUT",
                 "ruta": "/api/categorias/{id}",
                 "acceso": "token Bearer"
             },
             {
-                "operacion": "categoria.update_124",
+                "operacion": "categoria.update_125",
                 "metodo": "PATCH",
                 "ruta": "/api/categorias/{id}",
                 "acceso": "token Bearer"
@@ -285,13 +285,13 @@
                 "acceso": "token Bearer"
             },
             {
-                "operacion": "compra.update_135",
+                "operacion": "compra.update_136",
                 "metodo": "PUT",
                 "ruta": "/api/compras/{id}",
                 "acceso": "token Bearer"
             },
             {
-                "operacion": "compra.update_136",
+                "operacion": "compra.update_137",
                 "metodo": "PATCH",
                 "ruta": "/api/compras/{id}",
                 "acceso": "token Bearer"
@@ -453,13 +453,13 @@
                 "acceso": "publico"
             },
             {
-                "operacion": "digemidCatalogo.update_141",
+                "operacion": "digemidCatalogo.update_142",
                 "metodo": "PUT",
                 "ruta": "/api/digemid-catalogo/{id}",
                 "acceso": "token Bearer"
             },
             {
-                "operacion": "digemidCatalogo.update_142",
+                "operacion": "digemidCatalogo.update_143",
                 "metodo": "PATCH",
                 "ruta": "/api/digemid-catalogo/{id}",
                 "acceso": "token Bearer"
@@ -967,13 +967,13 @@
                 "acceso": "token Bearer"
             },
             {
-                "operacion": "proveedor.update_131",
+                "operacion": "proveedor.update_132",
                 "metodo": "PUT",
                 "ruta": "/api/proveedores/{id}",
                 "acceso": "token Bearer"
             },
             {
-                "operacion": "proveedor.update_132",
+                "operacion": "proveedor.update_133",
                 "metodo": "PATCH",
                 "ruta": "/api/proveedores/{id}",
                 "acceso": "token Bearer"
@@ -1105,13 +1105,13 @@
                 "acceso": "publico"
             },
             {
-                "operacion": "subcategoria.update_127",
+                "operacion": "subcategoria.update_128",
                 "metodo": "PUT",
                 "ruta": "/api/subcategorias/{id}",
                 "acceso": "token Bearer"
             },
             {
-                "operacion": "subcategoria.update_128",
+                "operacion": "subcategoria.update_129",
                 "metodo": "PATCH",
                 "ruta": "/api/subcategorias/{id}",
                 "acceso": "token Bearer"
@@ -1236,6 +1236,12 @@
                 "operacion": "sistema.salud",
                 "metodo": "GET",
                 "ruta": "/api/salud",
+                "acceso": "publico"
+            },
+            {
+                "operacion": "sistema.vivo",
+                "metodo": "GET",
+                "ruta": "/api/vivo",
                 "acceso": "publico"
             }
         ]

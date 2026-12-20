@@ -119,3 +119,8 @@ __pycache__/
 
 # Respaldos de la base sysvfarm y certificado digital de la botica: datos de clientes y clave de firma.
 /respaldos-botica/
+
+# Scripts de administración de la PC de la botica y de extracción de SYSVGES:
+# describen su infraestructura (SQL Server, rutas de SUNAT, acceso SSH) y el repo es público.
+/scripts/*-pc-botica*.ps1
+/scripts/extraer-sysvfarm.ps1

@@ -305,6 +305,9 @@ class ProductoApiTest extends TestCase
 
     public function test_el_administrador_puede_subir_reemplazar_y_quitar_imagen_de_producto(): void
     {
+        // Disco local falseado aunque el .env tenga un bucket R2: la prueba no
+        // debe depender de la red ni de certificados CA.
+        config(['filesystems.disco_imagenes_productos' => 'public']);
         Storage::fake('public');
         $token = $this->tokenAdministrador();
         $archivo = UploadedFile::fake()->image('caja.webp', 600, 600);

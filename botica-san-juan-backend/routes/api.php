@@ -135,6 +135,17 @@ Route::get('/salud', function () {
     ], $baseViva ? 200 : 503)->header('Cache-Control', 'no-store');
 })->middleware('throttle:api')->name('sistema.salud');
 
+/*
+| Latido mínimo: sólo dice que el proceso PHP está en pie.
+|
+| A diferencia de /api/salud no toca la base de datos, y por eso va sin
+| `throttle`: el limitador guarda sus contadores en la caché, que en Render
+| vive en PostgreSQL. Sirve para vigilar el servidor sin despertar a Neon;
+| para saber si la base y la cola responden, /api/salud.
+*/
+Route::get('/vivo', fn () => response()->json(['ok' => true])
+    ->header('Cache-Control', 'no-store'))->name('sistema.vivo');
+
 // Authentication routes
 Route::post('/login', [UsuarioController::class, 'login'])->middleware('throttle:login');
 Route::post('/register', [UsuarioController::class, 'register'])->middleware('throttle:register');

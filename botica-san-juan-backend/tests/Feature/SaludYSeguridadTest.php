@@ -98,4 +98,17 @@ class SaludYSeguridadTest extends TestCase
 
         $this->getJson('/api/salud')->assertOk()->assertJsonPath('cola', false);
     }
+
+    public function test_vivo_responde_sin_consultar_la_base(): void
+    {
+        $consultas = 0;
+        \Illuminate\Support\Facades\DB::listen(function () use (&$consultas) {
+            $consultas++;
+        });
+
+        $respuesta = $this->getJson('/api/vivo')->assertOk()->assertExactJson(['ok' => true]);
+
+        $this->assertSame(0, $consultas, '/api/vivo no debe despertar la base de datos');
+        $this->assertStringContainsString('no-store', (string) $respuesta->headers->get('Cache-Control'));
+    }
 }

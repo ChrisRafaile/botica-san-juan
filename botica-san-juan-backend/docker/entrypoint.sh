@@ -158,6 +158,14 @@ php artisan catalogo:poblar-imagenes --subir-a-nube \
 # Tambien atiende la cola `correos`: sin worker dedicado, es quien reintenta los
 # envios que fallaron justo despues de la respuesta.
 #
+# LA BASE DE DATOS
+#
+# Es el UNICO proceso de fondo del contenedor: no hay `queue:work` permanente
+# sondeando la tabla `jobs`. Las tareas que consultan PostgreSQL corren cada 10
+# minutos y solo de 07:00 a 23:00 (hora de Lima), y el worker de colas sale en
+# cuanto la cola queda vacia (ver routes/console.php). Fuera de esas pasadas el
+# planificador no consulta la base, y Neon puede suspender el computo.
+#
 # Si el planificador muere, la API sigue atendiendo: por eso va con `&` y no
 # encadenado al arranque. Una reserva que tarda en liberarse es stock que no
 # se ve; una botica caida no vende.
